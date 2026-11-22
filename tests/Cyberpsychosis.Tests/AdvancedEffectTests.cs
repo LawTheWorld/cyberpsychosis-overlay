@@ -170,6 +170,27 @@ public class AdvancedEffectTests
     }
 
     [Fact]
+    public void PixelBleeding_SmearsGrowAndFollowDirection()
+    {
+        (float W, float H, int N) Smears(double direction, int frames)
+        {
+            var engine = EngineFor(PixelBleedingEffect.Id, e => { e.Values["direction"] = direction; e.Values[ParamKeys.Duration] = 3; }, seed: 21);
+            engine.Spawn(_registry.Find(PixelBleedingEffect.Id)!, TestHelpers.Primary);
+            var batch = new QuadBatch(4096);
+            RenderFrames(engine, frames, batch);
+            // Smear segments are feathered solids that are much longer than wide (or wide than long).
+            var solids = batch.AsSpan().ToArray().Where(q => q.Mode == ShaderMode.Solid && q.Params.X > 0).ToArray();
+            return (solids.Sum(q => q.Rect.Z), solids.Sum(q => q.Rect.W), solids.Length);
+        }
+        var downEarly = Smears(0, 10);
+        var downLate = Smears(0, 120);
+        Assert.True(downLate.H > downEarly.H * 2, "drips should grow");
+        Assert.True(downLate.H > downLate.W, "down drips are vertical");
+        var side = Smears(1, 120);
+        Assert.True(side.W > side.H, "sideways smears are horizontal");
+    }
+
+    [Fact]
     public void FrameCollapse_TilesShrinkThenRestore_AndStaySmall()
     {
         float Area(int frames)
