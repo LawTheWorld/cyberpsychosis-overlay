@@ -37,6 +37,7 @@ for disabled effects too.
 | X6 | **Temporal Echo** — HUD shards dash between waypoints in stuttering steps, each trailed by fading red/cyan copies of its own past positions (our elements redrawn at earlier times, never other apps' pixels) | Neural Hallucinations | no | 10 | shards, echoes, echo lag, stutter |
 | X7 | **Data Rot** — corrupted cells spread slowly from one to three seeds with a ragged, glowing front; rotted cells turn dark with a shifting hex-digit-like segment texture, then the rot recedes and the cells heal | Desktop Interference | no | 15 | cell size, spread |
 | X8 | **Phantom Diagnostics** — fictional cyberware diagnostic panels scan in near the display edges (never the centre): scrambling title, three meters whose readings drift and spike, blinking status word. Invented wording only; text uses a private 3×5 font until A's glyph renderer is merged | HUD Effects | no | 10 | panels, scramble, text size |
+| X9 | **Ghost Signals** — faint dotted oscilloscope traces drift across the display, their amplitudes beating in and out against each other, over soft slowly rolling interference bands | Desktop Interference | yes (large-area) | 0 | waveforms, amplitude, bands |
 
 Card mapping (S1): strength = intensity, duration = engaged time, cooldown = recharge. State machine, driver and
 settings: `Effects/Sandevistan/`, `Core/Sandevistan/`. Emergency stop ends it instantly.

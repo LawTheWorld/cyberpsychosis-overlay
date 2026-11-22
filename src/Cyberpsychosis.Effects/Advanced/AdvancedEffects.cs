@@ -20,5 +20,6 @@ public static class AdvancedEffects
         r.Register(new TemporalEchoEffect());
         r.Register(new DataRotEffect());
         r.Register(new PhantomDiagnosticsEffect());
+        r.Register(new GhostSignalsEffect());
     }
 }

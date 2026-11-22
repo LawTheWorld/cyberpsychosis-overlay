@@ -236,6 +236,31 @@ public class AdvancedEffectTests
     }
 
     [Fact]
+    public void GhostSignals_TracesDrift_AndAreStaticInReducedMotion()
+    {
+        float[] TraceY(bool reduced, int frames)
+        {
+            var s = TestHelpers.DefaultSettings(_registry);
+            s.Experience.MasterIntensity = 1;
+            s.Global.Safety.ReducedMotion = reduced;
+            var es = s.Experience.Effects[GhostSignalsEffect.Id];
+            es.Values["waves"] = 1; es.Values["bands"] = 0; es.Values[ParamKeys.Duration] = 8;
+            var engine = TestHelpers.Engine(_registry, s, 51);
+            engine.Spawn(_registry.Find(GhostSignalsEffect.Id)!, TestHelpers.Primary);
+            var batch = new QuadBatch(4096);
+            RenderFrames(engine, frames, batch);
+            return batch.AsSpan().ToArray().Select(q => q.Rect.Y).ToArray();
+        }
+        var a = TraceY(false, 60);
+        var b = TraceY(false, 120);
+        Assert.True(a.Length > 100);
+        Assert.NotEqual(a.Take(100), b.Take(100));                     // moving
+        var spanY = a.Max() - a.Min();
+        Assert.InRange(spanY, 5, 2 * 120 + 10);                        // a wave, within the amplitude
+        Assert.Equal(TraceY(true, 60).Take(100), TraceY(true, 120).Take(100)); // reduced motion: static
+    }
+
+    [Fact]
     public void FrameCollapse_TilesShrinkThenRestore_AndStaySmall()
     {
         float Area(int frames)
