@@ -98,9 +98,16 @@ new code for them.
 
 - X1–X4 need nothing from A: they register through `AdvancedEffects`, get GUI cards from their
   `ParameterDescriptor`s and pass the generic `SafetyRenderTests`.
-- **Presets**: A's new `BuiltInPresets` (LOW/MEDIUM/HIGH/CYBERPSYCHO) normalises every registered effect, so
-  X1–X4 and S1 will appear in all four with their defaults (enabled). Per-preset values are planned in a
-  separate `AdvancedPresetValues.cs` (plan step 5) with a one-line hook for A to call from `Make(...)`.
+- **Presets**: per-tier values for S1 and X1–X4 live in `Effects/Presets/AdvancedPresetValues.cs`. In A's
+  `BuiltInPresets.Make(...)`, right after `tweak(e);` (before A's clamp loop), add:
+  ```csharp
+  AdvancedPresetValues.Apply(name, e);                       // Session B effects for LOW/MEDIUM/HIGH/CYBERPSYCHO
+  e.Episodes = AdvancedPresetValues.EpisodesFor(name);       // once ExperienceSettings.Episodes exists
+  ```
+  Without the hook the new effects appear in all four presets with their defaults (enabled; S1 never
+  auto-spawns). `Apply` only touches Session B's effects, never user profiles. Tested: values already in
+  range, tiers escalate, LOW has no shockwave and no episodes, safety caps hold at every tier, and old
+  settings JSON without any Session B keys loads with defaults.
 - **A's preset test** `SixPresets_…` in this branch still expects the old six names; it is A's test and
   will be replaced by A's four-preset version at merge (no conflict from this branch: tests untouched).
 - **AnomalyDirector**: X-effects are not referenced by A's templates. Episodes (plan step 4) will compose

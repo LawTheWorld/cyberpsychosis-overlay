@@ -1,0 +1,80 @@
+using Cyberpsychosis.Core.Effects;
+using Cyberpsychosis.Core.Episodes;
+using Cyberpsychosis.Core.Model;
+using Cyberpsychosis.Effects.Advanced;
+using Cyberpsychosis.Effects.Sandevistan;
+
+namespace Cyberpsychosis.Effects.Presets;
+
+/// <summary>
+/// Session B's values for the four official presets (LOW, MEDIUM, HIGH, CYBERPSYCHO). Kept out of the shared
+/// <c>BuiltInPresets.cs</c>: A calls <see cref="Apply"/> once per preset (see docs/INTEGRATION_SESSION_B.md).
+/// Only touches Session B's effects and returns the episode settings for the tier; it never edits user
+/// profiles. Unknown preset names leave everything at defaults.
+/// </summary>
+public static class AdvancedPresetValues
+{
+    public const string Low = "LOW", Medium = "MEDIUM", High = "HIGH", Cyberpsycho = "CYBERPSYCHO";
+    public static readonly IReadOnlyList<string> Names = [Low, Medium, High, Cyberpsycho];
+
+    /// <summary>Writes this tier's values for every Session B effect into <paramref name="e"/>. Returns false for an unknown name.</summary>
+    public static bool Apply(string presetName, ExperienceSettings e)
+    {
+        switch (presetName)
+        {
+            case Low:
+                Set(e, SandevistanEffect.Id, true, 0.55, null, 5, ("trails", 3), ("trailSpread", 14));
+                Set(e, RealityDesyncEffect.Id, true, 0.3, 1.0, 1.2, ("bands", 5), ("displacement", 20), ("drift", 0.9));
+                Set(e, SignalDecayEffect.Id, true, 0.3, 0.6, 2.5, ("size", 0.2), ("blockiness", 12));
+                Set(e, ChromaticShockwaveEffect.Id, false);
+                Set(e, FrameCollapseEffect.Id, false);
+                return true;
+            case Medium:
+                Set(e, SandevistanEffect.Id, true, 0.7, null, 6, ("trails", 4), ("trailSpread", 20));
+                Set(e, RealityDesyncEffect.Id, true, 0.5, 2.5, 1.6, ("bands", 7), ("displacement", 40));
+                Set(e, SignalDecayEffect.Id, true, 0.45, 1.2, 3.2, ("size", 0.3), ("blockiness", 18));
+                Set(e, ChromaticShockwaveEffect.Id, true, 0.35, 0.5, 1.6, ("echoes", 0), ("shards", 8));
+                Set(e, FrameCollapseEffect.Id, true, 0.45, 0.8, 2.2, ("tiles", 5), ("size", 0.35));
+                return true;
+            case High:
+                Set(e, SandevistanEffect.Id, true, 0.85, null, 7, ("trails", 6), ("trailSpread", 28));
+                Set(e, RealityDesyncEffect.Id, true, 0.75, 5, 1.8, ("bands", 10), ("displacement", 80), ("drift", 0.6));
+                Set(e, SignalDecayEffect.Id, true, 0.65, 2, 3.5, ("size", 0.4), ("blockiness", 26));
+                Set(e, ChromaticShockwaveEffect.Id, true, 0.55, 1, 1.6, ("echoes", 1), ("shards", 16));
+                Set(e, FrameCollapseEffect.Id, true, 0.65, 1.5, 2.2, ("tiles", 7), ("size", 0.45));
+                return true;
+            case Cyberpsycho:
+                Set(e, SandevistanEffect.Id, true, 1.0, null, 8, ("trails", 8), ("trailSpread", 36));
+                Set(e, RealityDesyncEffect.Id, true, 0.95, 8, 2.0, ("bands", 14), ("displacement", 140), ("drift", 0.45));
+                Set(e, SignalDecayEffect.Id, true, 0.85, 3, 4, ("size", 0.5), ("blockiness", 34));
+                Set(e, ChromaticShockwaveEffect.Id, true, 0.75, 2, 1.8, ("echoes", 2), ("shards", 24));
+                Set(e, FrameCollapseEffect.Id, true, 0.85, 2.5, 2.4, ("tiles", 9), ("size", 0.6));
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Episode settings for the tier. Episodes stay off on LOW. Frequencies are kept moderate because A's
+    /// director events also run on these presets (the two systems never overlap; see the integration guide).
+    /// </summary>
+    public static EpisodeSettings EpisodesFor(string presetName) => presetName switch
+    {
+        Medium => new EpisodeSettings { Enabled = true, Frequency = 0.15, Intensity = 0.7, MaxComplexity = 2, MinRecoverySeconds = 20 },
+        High => new EpisodeSettings { Enabled = true, Frequency = 0.35, Intensity = 0.9, MaxComplexity = 3, MinRecoverySeconds = 12 },
+        Cyberpsycho => new EpisodeSettings { Enabled = true, Frequency = 0.7, Intensity = 1.2, MaxComplexity = 4, MinRecoverySeconds = 8 },
+        _ => new EpisodeSettings { Enabled = false },
+    };
+
+    private static void Set(ExperienceSettings e, string id, bool enabled, double? strength = null, double? frequency = null,
+                            double? duration = null, params (string Key, double Value)[] values)
+    {
+        if (!e.Effects.TryGetValue(id, out var s) || s is null) return;
+        s.Enabled = enabled;
+        if (strength is { } st) s.Values[ParamKeys.Strength] = st;
+        if (frequency is { } f) s.Values[ParamKeys.Frequency] = f;
+        if (duration is { } d) s.Values[ParamKeys.Duration] = d;
+        foreach (var (k, v) in values) s.Values[k] = v;
+    }
+}
