@@ -108,7 +108,37 @@ new code for them.
 - After merge, effects that pick a region could prefer `SpawnContext.Focus` (A's addition) when set.
   Not done here because `Focus` does not exist on this branch.
 
-## 4. Capture
+## 4. Cyberpsychosis episodes — what A wires up
+
+Files: `Core/Episodes/EpisodeSettings.cs`, `Effects/Episodes/{EpisodeDefinition,EpisodeLibrary,EpisodeScheduler,EngineEpisodeSink}.cs`,
+tests in `EpisodeTests.cs`.
+
+- **Model**: `EpisodeDefinition` = timeline of `EpisodeCue`s (time, effect-id alternatives, duration,
+  strength, count, chance, jitter, target) + a `StrengthCurve` sampled when each cue fires + length +
+  recovery. Six built-ins in `EpisodeLibrary`: Total Desynchronization, Chrome Overload, Ghost Protocol,
+  Neural Collapse, Terminal Psychosis, Sandevistan Overdrive. Cues list A's effects first where they fit
+  (`rgb-desync`, `ghost-frames`, `block-corruption`, `warning-storm`); they resolve automatically after merge.
+- **Scheduler**: `EpisodeScheduler(rng)`; per render tick while a session runs:
+  `episodes.Update(engine.Now, dt, settings.Experience.Episodes, engine.InstabilityLevel, config.MasterFrequency, surfaces, sink)`.
+  Seeded, allocation-free, minimum recovery between episodes, `Trigger(id, …)` for previews,
+  `Cancel(...)`, and `EmergencyStop()` (drops pending cues instantly; call it next to `StopAll`).
+- **Settings**: add to `ExperienceSettings` (A's file): `public EpisodeSettings Episodes { get; set; } = new();`
+  (clone it in `Clone()`), sanitise with `.Sanitize()` in `SettingsStore.SanitizeExperience`. Old JSON without
+  the key loads `Enabled = false` (tested). GUI: Enabled, Frequency 0–3/min, Intensity 20–150%,
+  Max complexity 1–4, Min recovery 2–120 s — a small group next to A's event settings.
+- **Sink / relationship to `AnomalyDirector`**: episodes and A's events must not overlap. After merge,
+  replace `EngineEpisodeSink` with an adapter over A's engine:
+  - `Ready` → `engine.SessionActive && !engine.Paused && engine.Director.ActiveEvent is null && !engine.Director.Recovering(engine.Now)`
+  - `Spawn(id, surface, scale, duration)` → `engine.SpawnStage(id, surface, scale, duration, null, null) is not null`
+    (this restores per-cue strength and duration, which this branch's engine cannot apply)
+  - `Stabilize()` → cancel the instances returned by `SpawnStage` (or A's `Stabilize`, excluding Sandevistan).
+  And in A's `Schedule` / director: also hold off while `episodes.Active is not null || episodes.PhaseAt(now) == Recovering`.
+  Recommended: run either A's director events or episodes per profile, not both at high frequency; the
+  presets (step 5) set episode values with that in mind.
+- **Sandevistan Overdrive** spawns the `S1` visual as an ordinary (unattached) instance: it plays the
+  demo timeline and does **not** engage the manual controller or its cooldown.
+
+## 5. Capture
 
 No capture of any kind is used. Afterimages/trails are past positions of geometry the effect itself
 draws (computed analytically, no history buffers of other content).
