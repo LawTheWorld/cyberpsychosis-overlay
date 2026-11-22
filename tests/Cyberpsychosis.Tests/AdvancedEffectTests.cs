@@ -1,6 +1,7 @@
 using Cyberpsychosis.Core.Effects;
 using Cyberpsychosis.Core.Model;
 using Cyberpsychosis.Core.Rendering;
+using Cyberpsychosis.Core.Safety;
 using Cyberpsychosis.Effects.Advanced;
 using Cyberpsychosis.Effects.Engine;
 
@@ -258,6 +259,67 @@ public class AdvancedEffectTests
         var spanY = a.Max() - a.Min();
         Assert.InRange(spanY, 5, 2 * 120 + 10);                        // a wave, within the amplitude
         Assert.Equal(TraceY(true, 60).Take(100), TraceY(true, 120).Take(100)); // reduced motion: static
+    }
+
+    [Fact]
+    public void OpticalRecalibration_FocusRingPullsIn()
+    {
+        float RingRadius(int frames)
+        {
+            var engine = EngineFor(OpticalRecalibrationEffect.Id, e => e.Values[ParamKeys.Duration] = 3, seed: 61);
+            engine.Spawn(_registry.Find(OpticalRecalibrationEffect.Id)!, TestHelpers.Primary);
+            var batch = new QuadBatch(4096);
+            RenderFrames(engine, frames, batch);
+            return batch.AsSpan().ToArray().Single(q => q.Mode == ShaderMode.Ring).Params.X;
+        }
+        var early = RingRadius(10);
+        var late = RingRadius(140); // after lock (p ≈ 0.78)
+        Assert.True(late < early * 0.3f, $"early {early}, late {late}");
+    }
+
+    [Fact]
+    public void FalseWindowEcho_UsesOnlySmallElements_AndEchoesSlideOut()
+    {
+        var engine = EngineFor(FalseWindowEchoEffect.Id, e => { e.Values["frames"] = 1; e.Values["echoes"] = 6; e.Values["spread"] = 60; e.Values[ParamKeys.Duration] = 4; }, seed: 71);
+        var inst = engine.Spawn(_registry.Find(FalseWindowEchoEffect.Id)!, TestHelpers.Primary)!;
+        Assert.False(inst.IsLargeArea); // outlines are thin strips, never large-area quads
+        var batch = new QuadBatch(4096);
+        var extent = new List<float>();
+        for (var f = 0; f < 120; f++)
+        {
+            engine.Update(1 / 60.0, TestHelpers.OneDisplay);
+            batch.Clear();
+            engine.Render(TestHelpers.Primary, batch);
+            var quads = batch.AsSpan().ToArray();
+            foreach (var q in quads) Assert.True(q.Area / TestHelpers.Primary.Area < SafetyLimits.LargeAreaFraction);
+            // Total footprint of all outlines: grows as copies slide out, shrinks when they snap back.
+            extent.Add(quads.Max(q => q.Rect.X + q.Rect.Z) - quads.Min(q => q.Rect.X) + quads.Max(q => q.Rect.Y + q.Rect.W) - quads.Min(q => q.Rect.Y));
+        }
+        Assert.True(extent.Max() - extent.Min() > 40, $"footprint varied by only {extent.Max() - extent.Min():0}px");
+    }
+
+    [Fact]
+    public void NeuralIntrusion_GrowsFromEdges_NeverReachesCentre_AndRetracts()
+    {
+        var centre = new RectF(1920 * 0.4f, 1080 * 0.4f, 1920 * 0.2f, 1080 * 0.2f);
+        for (var seed = 0; seed < 10; seed++)
+        {
+            var engine = EngineFor(NeuralIntrusionEffect.Id, e => { e.Values[ParamKeys.Duration] = 5; e.Values["tendrils"] = 8; }, seed: seed);
+            engine.Spawn(_registry.Find(NeuralIntrusionEffect.Id)!, TestHelpers.Primary);
+            var batch = new QuadBatch(4096);
+            var counts = new List<int>();
+            for (var f = 0; f < 290; f++)
+            {
+                engine.Update(1 / 60.0, TestHelpers.OneDisplay);
+                batch.Clear();
+                counts.Add(engine.Render(TestHelpers.Primary, batch));
+                foreach (var q in batch.AsSpan())
+                    Assert.False(new RectF(q.Rect.X, q.Rect.Y, q.Rect.Z, q.Rect.W).Intersects(centre), $"seed {seed}: vein in the centre");
+            }
+            var peak = counts.Max();
+            Assert.True(counts[15] < peak, "veins should grow");
+            Assert.True(counts[^1] < peak, "veins should retract");
+        }
     }
 
     [Fact]
