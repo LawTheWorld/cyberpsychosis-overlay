@@ -22,6 +22,7 @@ dotnet build Cyberpsychosis.slnx
 dotnet test tests/Cyberpsychosis.Tests
 dotnet run --project src/Cyberpsychosis.App
 dotnet run --project tools/Cyberpsychosis.OverlaySmoke -- --seconds 5 --shot overlay.png   # draws on screen; --effects id1,id2 to filter
+dotnet run --project tools/Cyberpsychosis.RenderStill -- --out stills --quality 100 --effects id1  # off-screen PNGs, no desktop capture
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --selftest out.txt     # GUI → engine checks
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --render-pages .\pages # off-screen UI PNGs
 ```
@@ -47,6 +48,9 @@ own single-instance lock, so QA runs work while the user's copy is open.
 - Settings changes from the UI: mutate `host.Settings`, then `host.OnExperienceChanged()` (profile data)
   or `host.OnGlobalChanged()` (machine settings). Both publish a new `EngineConfig` immediately and debounce-save.
 - No per-frame allocations in effects or the render loop.
+- Graphics quality is not intensity: effects scale element counts with `ctx.Quality` (render detail) and
+  afterimage/echo samples with `ctx.Temporal`, never strength/frequency. Engine `Quality` is only the adaptive
+  scheduling-density factor. Settings JSON is camelCase (write test JSON that way).
 - File editing on this machine: use the Edit/Write tools. Windows PowerShell 5.1 `Get-Content`/`Set-Content`
   reads BOM-less UTF-8 as ANSI and corrupts non-ASCII glyphs (■ · — →) used in the XAML.
 

@@ -114,6 +114,13 @@ public sealed class SettingsStore
         g.Display.PreviewMonitor ??= "";
         g.Performance.FpsCap = Math.Clamp(g.Performance.FpsCap, 15, 144);
         g.Performance.RenderScale = Clamp(g.Performance.RenderScale, 0.5, 1.0, 1.0);
+        MigratePerformance(s.SchemaVersion, g.Performance);
+        g.Performance.VisualQuality = Clamp(g.Performance.VisualQuality, 0, 100, 70);
+        g.Performance.ShaderQuality = Clamp(g.Performance.ShaderQuality, 0, 100, 70);
+        g.Performance.ParticleDetail = Clamp(g.Performance.ParticleDetail, 0, 100, 80);
+        g.Performance.TemporalQuality = Clamp(g.Performance.TemporalQuality, 0, 100, 80);
+        if (!Enum.IsDefined(g.Performance.AntiAliasing)) g.Performance.AntiAliasing = Rendering.AntiAliasingMode.X4;
+        s.SchemaVersion = AppSettings.CurrentSchemaVersion;
         g.Safety.MaxLargeAreaOpacity = Clamp(g.Safety.MaxLargeAreaOpacity, 0.05, 0.5, 0.3);
         g.Safety.MaxFlashesPerSecond = Clamp(g.Safety.MaxFlashesPerSecond, 0, 3, 2);
         g.Safety.SessionLimitMinutes = Clamp(g.Safety.SessionLimitMinutes, 0, 24 * 60, 120);
@@ -121,6 +128,29 @@ public sealed class SettingsStore
         if (string.IsNullOrWhiteSpace(g.PauseHotkey.Key)) g.PauseHotkey = new HotkeySettings { Key = "F10" };
         g.Sandevistan = (g.Sandevistan ?? new()).Sanitize(g.EmergencyHotkey, g.PauseHotkey);
         return s;
+    }
+
+    /// <summary>
+    /// Schema 1 → 2: the three-step quality preset becomes the 0–100 Visual Quality slider. A custom render
+    /// scale below 1 is kept by switching to Advanced Graphics so the user's choice survives.
+    /// </summary>
+    private static void MigratePerformance(int schemaVersion, PerformanceSettings p)
+    {
+        if (schemaVersion >= 2) { p.Quality = null; return; }
+        p.VisualQuality = (p.Quality ?? QualityPreset.Balanced) switch
+        {
+            QualityPreset.Low => 20,
+            QualityPreset.High => 70,
+            _ => 45,
+        };
+        if (p.RenderScale < 0.999)
+        {
+            var baseline = Rendering.RenderQuality.FromSlider(p.VisualQuality);
+            p.AdvancedGraphics = true;
+            p.AntiAliasing = (Rendering.AntiAliasingMode)baseline.AaSamples;
+            p.ShaderQuality = p.VisualQuality;
+        }
+        p.Quality = null;
     }
 
     public static void SanitizeExperience(ExperienceSettings e)

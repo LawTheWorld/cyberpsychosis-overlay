@@ -16,10 +16,10 @@ public enum OverlayState { Stopped, Starting, Running, Stopping, Faulted }
 public sealed record OverlayOptions
 {
     public int FpsCap { get; init; } = 60;
-    public float RenderScale { get; init; } = 1f;
     public IReadOnlyCollection<string> DisabledMonitors { get; init; } = Array.Empty<string>();
     public bool AutoQuality { get; init; } = true;
-    public QualityPreset Quality { get; init; } = QualityPreset.Balanced;
+    /// <summary>Rendering quality requested by the user (slider / advanced overrides), before adaptive reductions.</summary>
+    public RenderQuality Quality { get; init; } = RenderQuality.FromSlider(70);
     /// <summary>Stop rendering while an exclusive fullscreen D3D app or presentation mode is active.</summary>
     public bool YieldToFullscreen { get; init; } = true;
     /// <summary>Exit the render thread (destroying the overlays) after a few idle seconds with no session.</summary>
@@ -30,10 +30,9 @@ public sealed record OverlayOptions
     public static OverlayOptions From(GlobalSettings g) => new()
     {
         FpsCap = Math.Clamp(g.Performance.FpsCap, 15, 144),
-        RenderScale = (float)Math.Clamp(g.Performance.RenderScale, 0.5, 1.0),
         DisabledMonitors = g.Display.DisabledMonitors.ToArray(),
         AutoQuality = g.Performance.AutoQuality,
-        Quality = g.Performance.Quality,
+        Quality = RenderQuality.Resolve(g.Performance),
         TrackWindows = g.Display.TrackWindows,
     };
 }
@@ -73,8 +72,8 @@ public sealed class OverlayManager : IDisposable
     {
         var old = _options;
         _options = options;
-        if (Math.Abs(old.RenderScale - options.RenderScale) > 0.001f || !old.DisabledMonitors.SequenceEqual(options.DisabledMonitors))
-            _rebuildRequested = true;
+        if (!old.DisabledMonitors.SequenceEqual(options.DisabledMonitors))
+            _rebuildRequested = true; // render-scale changes are picked up by the render loop itself
         _wake.Set();
     }
 
@@ -159,11 +158,16 @@ public sealed class OverlayManager : IDisposable
             var tracker = new WindowTracker();
             var needsClear = true;
             var consecutiveErrors = 0;
+            uint frameIndex = 0;
 
             while (!_stopRequested)
             {
                 if (!OverlayWindow.PumpMessages()) { exitReason = "WM_QUIT"; break; }
                 var opts = _options;
+
+                // Effective quality: the user's request reduced by the adaptive pressure level.
+                var quality = RenderQuality.ApplyAdaptive(opts.Quality, opts.AutoQuality ? perf.AdaptiveLevel : 0);
+                if (Math.Abs(quality.RenderScale - _builtScale) > 0.001f) _rebuildRequested = true;
 
                 if (_rebuildRequested)
                 {
@@ -199,7 +203,10 @@ public sealed class OverlayManager : IDisposable
                     }
                 }
 
-                _engine.Quality = Math.Min(PerformanceMonitor.PresetCap(opts.Quality), perf.AdaptiveQuality);
+                _engine.Quality = quality.DensityFactor; // scheduling density: < 1 only as a last adaptive resort
+                _engine.Detail = quality.Detail;
+                _engine.TemporalDetail = quality.Temporal;
+                _effective = quality;
                 _engine.Update(dt, surfaces);
                 var hasContent = _engine.HasVisibleContent && !yielding;
 
@@ -207,13 +214,14 @@ public sealed class OverlayManager : IDisposable
                 {
                     var frameStart = clock.Elapsed.TotalMilliseconds;
                     var quads = 0;
+                    frameIndex++;
                     try
                     {
                         foreach (var t in targets)
                         {
                             batch.Clear();
                             if (hasContent) quads += _engine.Render(t.Display, batch);
-                            var r = t.Surface.RenderAndPresent(batch.AsSpan(), new Vector2(t.Display.Bounds.X, t.Display.Bounds.Y), (float)now);
+                            var r = t.Surface.RenderAndPresent(batch.AsSpan(), new Vector2(t.Display.Bounds.X, t.Display.Bounds.Y), (float)now, quality, frameIndex);
                             if (r.Failure)
                             {
                                 if (GraphicsDevice.IsDeviceLost(r)) throw new DeviceLostException(r);
@@ -246,6 +254,7 @@ public sealed class OverlayManager : IDisposable
                         Log.Error("Render frame failed", ex);
                     }
                     perf.RecordFrame(clock.Elapsed.TotalMilliseconds - frameStart, dt, opts.FpsCap, opts.AutoQuality);
+                    _lastAdaptiveLevel = perf.AdaptiveLevel;
                     if (quads > 0 || hasContent) PublishPerf(perf, quads, targets.Count, gd, yielding, false);
                 }
                 else
@@ -306,13 +315,13 @@ public sealed class OverlayManager : IDisposable
     {
         var old = _perf;
         if (Math.Abs(old.Fps - perf.Fps) < 0.5 && Math.Abs(old.CpuFrameMs - perf.CpuFrameMs) < 0.05 && old.QuadsLastFrame == quads
-            && old.Displays == displays && old.YieldingToFullscreen == yielding && old.Idle == idle && Math.Abs(old.Quality - perf.AdaptiveQuality) < 0.01)
+            && old.Displays == displays && old.YieldingToFullscreen == yielding && old.Idle == idle && Equals(old.Quality, _effective))
             return;
         _perf = new PerformanceSnapshot
         {
             Fps = perf.Fps,
             CpuFrameMs = perf.CpuFrameMs,
-            Quality = Math.Min(PerformanceMonitor.PresetCap(_options.Quality), perf.AdaptiveQuality),
+            Quality = _effective,
             QuadsLastFrame = quads,
             Displays = displays,
             Adapter = gd?.AdapterName ?? "",
@@ -322,9 +331,15 @@ public sealed class OverlayManager : IDisposable
         };
     }
 
+    private float _builtScale = -1;
+    private int _lastAdaptiveLevel;
+    private volatile RenderQuality _effective = RenderQuality.FromSlider(70);
+
     private void Build(GraphicsDevice gd, List<Target> targets, List<DisplaySurface> surfaces)
     {
         var opts = _options;
+        var scale = RenderQuality.ApplyAdaptive(opts.Quality, opts.AutoQuality ? _lastAdaptiveLevel : 0).RenderScale;
+        _builtScale = scale;
         var monitors = Monitors.Enumerate();
         for (var i = 0; i < monitors.Count; i++)
         {
@@ -335,13 +350,13 @@ public sealed class OverlayManager : IDisposable
             {
                 w = new OverlayWindow(m);
                 w.DisplayChanged += () => _rebuildRequested = true;
-                var cs = new CompositionSurface(gd, w.Handle, m.Bounds.Width, m.Bounds.Height, opts.RenderScale);
+                var cs = new CompositionSurface(gd, w.Handle, m.Bounds.Width, m.Bounds.Height, scale);
                 w.Show();
                 var display = m.ToSurface(i);
                 targets.Add(new Target(w, cs, display));
                 surfaces.Add(display);
                 if (!w.VerifyClickThrough()) Log.Warn($"Click-through verification failed on {m.DeviceName}.");
-                Log.Info($"Overlay on {m.DeviceName}: {m.Bounds.Width}x{m.Bounds.Height} at ({m.Bounds.Left},{m.Bounds.Top}), DPI {m.Dpi}, render scale {opts.RenderScale:0.00}.");
+                Log.Info($"Overlay on {m.DeviceName}: {m.Bounds.Width}x{m.Bounds.Height} at ({m.Bounds.Left},{m.Bounds.Top}), DPI {m.Dpi}, render scale {scale:0.00}.");
             }
             catch (Exception ex)
             {

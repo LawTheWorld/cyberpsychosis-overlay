@@ -242,6 +242,8 @@ public sealed partial class EffectsViewModel : PageViewModel
         RefreshMonitors();
         Monitor = new EffectMonitorService(System.Windows.Application.Current.Dispatcher, host.Registry, host.Engine.Config);
         host.ConfigPublished += Monitor.Publish;
+        Monitor.Quality = Cyberpsychosis.Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance);
+        host.ConfigPublished += _ => Monitor.Quality = Cyberpsychosis.Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance);
         Monitor.StateChanged += () => { OnPropertyChanged(nameof(MonitorTitle)); OnPropertyChanged(nameof(MonitorError)); };
         if (Cards.Count > 0) Watch(Cards[0].Id);
     }

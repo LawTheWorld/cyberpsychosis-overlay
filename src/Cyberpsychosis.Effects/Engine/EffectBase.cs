@@ -22,7 +22,10 @@ public sealed class SpawnContext
     public required IRandomSource Random { get; init; }
     public required bool IsPreview { get; init; }
     public required bool ReducedMotion { get; init; }
+    /// <summary>Geometric render detail 0.4..1 from the graphics quality system (fragment/shard/particle counts). Not intensity.</summary>
     public double Quality { get; init; } = 1;
+    /// <summary>Temporal detail 0.3..1 (afterimage/echo/trail samples).</summary>
+    public double TemporalDetail { get; init; } = 1;
     /// <summary>Latest window positions (bounds only). Empty when window tracking is unavailable.</summary>
     public WindowSnapshot Windows { get; init; } = WindowSnapshot.Empty;
     /// <summary>Screen coverage 0.1..1 from the active profile: scales region sizes.</summary>
@@ -131,7 +134,10 @@ public sealed class EffectRenderContext
     public float Strength { get; private set; }
     public float Time { get; private set; }
     public bool ReducedMotion { get; private set; }
+    /// <summary>Geometric render detail 0.4..1 (graphics quality). Scale fragment/particle counts with it, never strength.</summary>
     public double Quality { get; private set; } = 1;
+    /// <summary>Temporal detail 0.3..1 (graphics quality): afterimage/echo/trail sample counts.</summary>
+    public double Temporal { get; private set; } = 1;
     public double MaxLargeAreaOpacity { get; private set; } = 0.3;
     public Vector4 Primary => Config.Primary;
     public Vector4 Secondary => Config.Secondary;
@@ -146,8 +152,9 @@ public sealed class EffectRenderContext
 
     internal void Begin(QuadBatch batch, DisplaySurface surface, EffectInstance inst, ResolvedEffectConfig cfg,
                         bool reducedMotion, double quality, double maxLargeAreaOpacity,
-                        WindowSnapshot? windows = null, double coverage = 0.5)
+                        WindowSnapshot? windows = null, double coverage = 0.5, double temporal = 1)
     {
+        Temporal = Math.Clamp(temporal, 0.3, 1);
         Windows = windows ?? WindowSnapshot.Empty;
         Coverage = (float)Math.Clamp(coverage, 0.1, 1);
         _batch = batch;

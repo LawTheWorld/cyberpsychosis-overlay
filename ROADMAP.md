@@ -36,6 +36,18 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
 - ✅ Four official presets LOW / MEDIUM / HIGH / CYBERPSYCHO (legacy preset names migrate automatically)
 - ✅ Pause/Resume (engine freeze, dashboard, tray, global hotkey)
 
+## Expansion (branch `feature/expansion`) 🟡
+
+- ✅ Session A + B merged on this branch; Sandevistan, episodes and advanced presets wired into engine and host
+  (Sandevistan hotkey Ctrl+Alt+Shift+F9; no dedicated GUI page yet)
+- ✅ M1 Rendering fidelity: analytic edge AA, supersampled digital patterns, quality-dependent grain (fixes the
+  4 px mosaic on waves/bands/rings), dithering, glyph scan accent per glyph row; off-screen still renderer
+- ✅ M2 Graphics quality: Visual Quality 0–100 (5 tiers), Advanced Graphics overrides, stepped adaptive quality
+  (rendering first, density last), schema 2 migration, effective tier in the UI
+- ⬜ M3 Profile studio (creative profiles, startup profile, full CRUD audit)
+- ⬜ M4 Timeline studio · ⬜ M5 Audio engine · ⬜ M6 Effect improvements + new effects · ⬜ M7 Episode editor
+- ⬜ M8 GUI redesign (Sandevistan / episodes / audio pages) · ⬜ M9 QA + optimisation
+
 ## Session B branch — advanced effects + Sandevistan 🟡
 
 Branch `feature/advanced-effects-sandevistan`, not merged. See docs/SESSION_B_PLAN.md and

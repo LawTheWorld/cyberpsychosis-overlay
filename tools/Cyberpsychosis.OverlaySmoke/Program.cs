@@ -1,6 +1,6 @@
 ﻿// Overlay smoke test: renders every effect on the real overlay, verifies click-through with the
 // system hit test, captures a screenshot, measures cost and verifies that stopping removes every
-// overlay window. Usage: OverlaySmoke [--shot <png>] [--seconds <n>] [--session] [--effects id1,id2]
+// overlay window. Usage: OverlaySmoke [--shot <png>] [--seconds <n>] [--session] [--effects id1,id2] [--quality 0..100] [--no-adaptive]
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -9,6 +9,7 @@ using System.Text;
 using Cyberpsychosis.Core.Diagnostics;
 using Cyberpsychosis.Core.Effects;
 using Cyberpsychosis.Core.Model;
+using Cyberpsychosis.Core.Rendering;
 using Cyberpsychosis.Effects.Engine;
 using Cyberpsychosis.Effects.Presets;
 using Cyberpsychosis.Overlay;
@@ -39,6 +40,9 @@ if (session)
     settings.Experience.MasterFrequency = 2;
 }
 
+// --quality <0..100>: Visual Quality slider for the run (default: settings default).
+if (Arg("--quality") is { } qa) settings.Global.Performance.VisualQuality = double.Parse(qa, System.Globalization.CultureInfo.InvariantCulture);
+settings.Global.Performance.AutoQuality = !args.Contains("--no-adaptive");
 var engine = new EffectEngine(registry, EngineConfig.Build(settings, registry));
 using var overlay = new OverlayManager(engine, OverlayOptions.From(settings.Global) with { AutoStopWhenIdle = !session });
 overlay.StateChanged += s => Console.WriteLine($"[smoke] overlay state: {s}");
@@ -98,7 +102,7 @@ while (sw.Elapsed.TotalSeconds < seconds)
         statsLog.Restart();
         var perf = overlay.Performance;
         var st = engine.Stats;
-        Console.WriteLine($"[smoke] fps={perf.Fps:0.0} cpuFrame={perf.CpuFrameMs:0.00}ms quads={perf.QuadsLastFrame} quality={perf.Quality:0.00} active={st.ActiveInstances} level={st.InstabilityLevel:0} spawns={st.TotalSpawns} adapter='{perf.Adapter}'");
+        Console.WriteLine($"[smoke] fps={perf.Fps:0.0} cpuFrame={perf.CpuFrameMs:0.00}ms quads={perf.QuadsLastFrame} quality={RenderQuality.TierName(perf.Quality.Tier)}/aa{perf.Quality.AaSamples}/lvl{perf.Quality.AdaptiveLevel} active={st.ActiveInstances} level={st.InstabilityLevel:0} spawns={st.TotalSpawns} adapter='{perf.Adapter}'");
     }
 }
 proc.Refresh();

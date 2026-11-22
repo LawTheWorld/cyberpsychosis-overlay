@@ -17,8 +17,24 @@ public struct FrameConstants
     public Vector2 Viewport;
     public float GlobalTime;
     public float GlobalAlpha;
-    public Vector2 Pad;
-    public const int SizeInBytes = 32;
+    public float PixelScale;
+    public float AaSamples;
+    public float Grain;
+    public float Dither;
+    public float EdgeAa;
+    public float FrameIndex;
+    public const int SizeInBytes = 48;
+
+    /// <summary>Fills the fidelity fields from a resolved <see cref="RenderQuality"/>.</summary>
+    public void Apply(RenderQuality q, float pixelScale, uint frameIndex)
+    {
+        PixelScale = pixelScale;
+        AaSamples = q.AaSamples;
+        Grain = q.Grain;
+        Dither = q.Dither ? 1 : 0;
+        EdgeAa = q.EdgeAa ? 1 : 0;
+        FrameIndex = frameIndex % 65536;
+    }
 }
 
 /// <summary>

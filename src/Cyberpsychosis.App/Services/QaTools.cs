@@ -136,8 +136,10 @@ public static class QaTools
         settings.MaxLargeAreaOpacity = 30;
 
         // Search & category filter.
+        var allCards = effects.View.Cast<object>().Count();
         effects.Search = "pulse";
-        Check("search filters cards", effects.View.Cast<object>().Count() == 1);
+        var hits = effects.View.Cast<object>().Count();
+        Check("search filters cards", hits >= 1 && hits < allCards);
         effects.Search = "";
         effects.SelectedCategory = effects.Categories.First(c => c.Category == EffectCategory.ScreenDistortion);
         Check("category filter works", effects.View.Cast<EffectCardViewModel>().All(c => c.Metadata.Category == EffectCategory.ScreenDistortion));

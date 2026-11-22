@@ -106,8 +106,17 @@ public sealed class EffectEngine
     public IReadOnlyList<EffectInstance> Instances => _instances;
     public double InstabilityLevel => _instability.Current;
     public double Now => _now;
-    /// <summary>Adaptive quality factor (0.3..1) set by the performance monitor; scales density.</summary>
+    /// <summary>
+    /// Scheduling density factor (0.3..1). 1 normally; adaptive quality lowers it only as a last resort after
+    /// all rendering reductions. Graphics quality itself never changes it (quality is independent of intensity).
+    /// </summary>
     public double Quality { get; set; } = 1;
+    /// <summary>Geometric render detail (0.4..1) from the graphics quality system; passed to effects.</summary>
+    public double Detail { get => _detail; set => _detail = double.IsFinite(value) ? Math.Clamp(value, 0.4, 1) : 1; }
+    private double _detail = 1;
+    /// <summary>Temporal render detail (0.3..1): afterimage/echo/trail sample counts.</summary>
+    public double TemporalDetail { get => _temporal; set => _temporal = double.IsFinite(value) ? Math.Clamp(value, 0.3, 1) : 1; }
+    private double _temporal = 1;
     /// <summary>Animation-speed multiplier for instances (0.1..1, render thread). Set by the Sandevistan driver; visual only.</summary>
     public double TimeScale { get => _timeScale; set => _timeScale = double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : 1; }
     private double _timeScale = 1;
@@ -189,7 +198,7 @@ public sealed class EffectEngine
             var cfg = _config.Effects.GetValueOrDefault(inst.Id);
             if (cfg is null) continue;
             _ctx.ResetCounters();
-            _ctx.Begin(batch, surface, inst, cfg, _config.ReducedMotion, Quality, _config.MaxLargeAreaOpacity, _windows, _config.Coverage);
+            _ctx.Begin(batch, surface, inst, cfg, _config.ReducedMotion, _detail, _config.MaxLargeAreaOpacity, _windows, _config.Coverage, _temporal);
             inst.Render(_ctx);
             added += _ctx.QuadsAdded;
         }
@@ -278,7 +287,7 @@ public sealed class EffectEngine
         var inst = def.CreateInstance(new SpawnContext
         {
             Surface = surface, Config = cfg, Random = _rng, IsPreview = true,
-            ReducedMotion = _config.ReducedMotion, Quality = Quality,
+            ReducedMotion = _config.ReducedMotion, Quality = _detail, TemporalDetail = _temporal,
             Windows = _windows, Coverage = _config.Coverage,
         });
         if (inst.IsLargeArea && !_flashGuard.TryAcquire(_now))
@@ -368,7 +377,7 @@ public sealed class EffectEngine
         var inst = def.CreateInstance(new SpawnContext
         {
             Surface = surface, Config = cfg, Random = _rng, IsPreview = false,
-            ReducedMotion = _config.ReducedMotion, Quality = Quality,
+            ReducedMotion = _config.ReducedMotion, Quality = _detail, TemporalDetail = _temporal,
             Windows = _windows, Coverage = _config.Coverage,
         });
         if (inst.IsLargeArea && !_flashGuard.TryAcquire(_now)) return null;
@@ -399,7 +408,7 @@ public sealed class EffectEngine
         var inst = def.CreateInstance(new SpawnContext
         {
             Surface = surface, Config = cfg, Random = _rng, IsPreview = false,
-            ReducedMotion = _config.ReducedMotion, Quality = Quality,
+            ReducedMotion = _config.ReducedMotion, Quality = _detail, TemporalDetail = _temporal,
             Windows = _windows, Coverage = _config.Coverage,
             StrengthScale = strengthScale, DurationOverride = dur, Focus = focus, FocusWindow = focusWindow,
         });

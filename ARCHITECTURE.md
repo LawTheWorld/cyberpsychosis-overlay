@@ -125,7 +125,7 @@ More than three losses in a minute stops the overlay safely (state `Faulted`, us
 - `EngineConfig.Build(settings)` resolves every effect into an immutable `ResolvedEffectConfig`
   (effective strength = configured × master, 0 when disabled). Instances read the *current* config
   each frame, so every GUI change is visible immediately, including on running instances.
-- Scheduler per update: Poisson probability from `frequency/min × master frequency × density(instability) × quality`,
+- Scheduler per update: Poisson probability from `frequency/min × master frequency × density(instability) × adaptive density factor`,
   filtered by enable state, minimum instability, per-effect cooldown, global cooldown, simultaneous budget,
   one screen-wide instance per type, and a 0.4× penalty for the two most recent effects; one weighted pick per tick.
 - Previews bypass scheduling, use the configured strength, and are queued (not dropped) when the
@@ -136,3 +136,30 @@ More than three losses in a minute stops the overlay safely (state `Faulted`, us
 `AppSettings` = `ExperienceSettings` (what profiles store) + `GlobalSettings` (performance, safety,
 hotkey, displays, general). JSON via System.Text.Json, written atomically (temp + rename), sanitised and
 clamped on load; an unreadable file is backed up as `settings.json.corrupt-*` and replaced by defaults.
+
+## Rendering fidelity and quality (expansion, 2026-11)
+
+- `RenderQuality` (Core) resolves Visual Quality / Advanced Graphics / adaptive level into: render scale, AA taps,
+  grain, dither, edge AA, render detail, temporal detail and a scheduling density factor (1 unless adaptive
+  quality reached its last resort). `OverlayOptions.Quality` carries the request; the render loop applies the
+  adaptive level each frame and rebuilds swap chains when the effective render scale changes.
+- `FrameConstants` (48 bytes) passes PixelScale, AaSamples, Grain, Dither, EdgeAa and FrameIndex to the shader.
+- Engine: `Quality` = scheduling density factor; `Detail` / `TemporalDetail` = render detail passed to effects as
+  `ctx.Quality` / `ctx.Temporal` and `SpawnContext.Quality` / `TemporalDetail`. Effects must scale counts with
+  these, never strength.
+- Shader: quads are expanded by one device pixel with analytic edge coverage; hard-edged patterns
+  (modes 1, 5, 7, 8, 9) are supersampled; smooth modes use quality-dependent grain; optional dithering.
+  Pixelation is now explicit: block/codec/glyph modes keep their cells (deliberate), smooth modes never
+  quantise to coarse cells above PERFORMANCE.
+- `tools/Cyberpsychosis.RenderStill` renders effects off-screen (same pipeline, synthetic backdrop, fixed seed)
+  to PNG plus a 4× nearest-neighbour crop — visual QA without drawing on or capturing the desktop.
+
+## Sandevistan and episodes wiring
+
+- `EffectEngine` owns the `EpisodeScheduler` and drives an attached `SandevistanController`
+  (`AttachSandevistan`) through `SandevistanDriver` at the end of every `Update`.
+- Episodes and director events never overlap (director runs only while episodes are idle; the episode sink is
+  not ready during director events/recovery). Pause cancels a running episode; StopAll drops pending cues.
+- Director stabilisation never cancels the manual Sandevistan visual.
+- Host: Sandevistan hotkey (default Ctrl+Alt+Shift+F9, never equal to a safety hotkey), pause/resume/emergency
+  forwarding, `TriggerEpisode`.

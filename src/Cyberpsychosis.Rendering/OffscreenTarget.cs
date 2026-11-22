@@ -46,10 +46,12 @@ public sealed class OffscreenTarget : IDisposable
     public int Stride => Width * 4;
 
     /// <summary>Renders the quads (logical coordinate space <paramref name="logicalSize"/>) and copies pixels into <paramref name="destination"/>.</summary>
-    public unsafe void RenderAndRead(ReadOnlySpan<QuadInstance> quads, Vector2 origin, Vector2 logicalSize, float time, Span<byte> destination)
+    public unsafe void RenderAndRead(ReadOnlySpan<QuadInstance> quads, Vector2 origin, Vector2 logicalSize, float time, Span<byte> destination,
+                                     RenderQuality? quality = null, uint frameIndex = 0)
     {
         if (destination.Length < Stride * Height) throw new ArgumentException("Destination buffer too small.", nameof(destination));
         var frame = new FrameConstants { Origin = origin, Viewport = logicalSize, GlobalTime = time, GlobalAlpha = 1 };
+        frame.Apply(quality ?? RenderQuality.FromSlider(70), Width / logicalSize.X, frameIndex);
         _gd.Draw(_rtv, Width, Height, quads, frame);
         var ctx = _gd.Context;
         ctx.CopyResource(_staging, _texture);

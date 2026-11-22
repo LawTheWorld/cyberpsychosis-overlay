@@ -55,6 +55,10 @@ public sealed class EffectMonitorService : IDisposable
 
     public void Publish(EngineConfig config) => _engine.Publish(config);
 
+    /// <summary>Rendering quality used by the monitor (same resolution as the overlay settings; thread-safe).</summary>
+    public RenderQuality Quality { get => _quality; set => _quality = value ?? RenderQuality.FromSlider(70); }
+    private volatile RenderQuality _quality = RenderQuality.FromSlider(70);
+
     /// <summary>Shows and loops <paramref name="effectId"/> (null stops).</summary>
     public void Watch(string? effectId)
     {
@@ -109,9 +113,12 @@ public sealed class EffectMonitorService : IDisposable
 
                 batch.Clear();
                 DrawBackdrop(batch, (float)now);
+                var q = _quality;
+                _engine.Detail = q.Detail;
+                _engine.TemporalDetail = q.Temporal;
                 _engine.Render(Surface, batch);
                 var buf = _buffers[write];
-                target!.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(1920, 1080), (float)now, buf);
+                target!.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(1920, 1080), (float)now, buf, q, (uint)(now * 60));
                 if (Interlocked.Exchange(ref _pendingFrame, write) == -1)
                     _ui.BeginInvoke(Present, DispatcherPriority.Render);
                 write ^= 1;

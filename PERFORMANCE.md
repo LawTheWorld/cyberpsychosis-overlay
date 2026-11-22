@@ -11,10 +11,26 @@
 - **Idle = no frames.** With nothing on screen the render thread presents a final transparent frame and
   then only wakes 10× per second to schedule. With no session or preview, the render thread exits and
   no overlay windows exist.
-- Render scale (50–100%) shrinks the back buffers; DirectComposition scales them up.
-- Adaptive quality: when the CPU frame cost exceeds 80% of the frame budget for 1.5 s, quality drops
-  by 15% (min 35%), reducing spawn density, simultaneous budget and per-effect element counts; it
-  recovers by 5% after 6 s of headroom. The quality preset caps it (Low 55%, Balanced 85%, High 100%).
+- **Visual Quality (0–100)** is independent of intensity (`Core/Rendering/RenderQuality.cs`). It maps to
+  real renderer parameters; it never changes strength, frequency, coverage or the simultaneous budget.
+
+  | Tier | Slider | Render scale | AA taps | Edge AA | Grain | Dither | Detail / Temporal |
+  |---|---|---|---|---|---|---|---|
+  | PERFORMANCE | 0–24 | 70–85 % | 1 | off | 0–24 % | off | 55 % / 40 % → ~60 % / ~45 % |
+  | BALANCED | 25–49 | 100 % | 4 | on | 25–49 % | off | rises smoothly |
+  | HIGH | 50–74 | 100 % | 4 | on | 50–74 % | on | rises smoothly |
+  | ULTRA | 75–94 | 100 % | 8 | on | 75–94 % | on | rises smoothly |
+  | CINEMATIC | 95–100 | 100 % | 8 | on | 95–100 % | on | 100 % / 100 % |
+
+  *AA taps* supersample only hard-edged digital patterns (noise blocks, grids, frames, codec blocks, glyphs);
+  frame interiors are skipped. *Edge AA* expands every quad by one device pixel and computes analytic coverage.
+  *Grain* sets the noise cell size of soft effects (4 px hash cells → ~1 px interpolated grain). *Detail* scales
+  fragment/shard/particle counts, *Temporal* afterimage/echo samples. **Advanced Graphics** overrides each value.
+- **Adaptive quality** keeps a pressure level 0–9: +1 after 1.5 s over 80 % of the frame budget, −1 after 6 s
+  below 35 %. Levels remove fidelity in a fixed order — AA 8→4 (1), AA off (2), render scale ≤ 85 % (3),
+  temporal ≤ 50 % (4), detail ≤ 60 % (5), grain/dither/scale ≤ 70 % (6) — and only levels 7–9 lower scheduling
+  density (80/60/40 %). The UI shows the effective tier, the step and any density reduction.
+- Render-scale changes recreate the swap chains (rare: adaptive steps are ≥ 1.5 s apart).
 - Shader bytecode is cached on disk by content hash.
 - The in-app monitor renders 480×270 at 30 FPS only while the Effects page is visible.
 
@@ -42,6 +58,17 @@ window fragmentation, ghost frames, HUD corruption, border instability, warning 
 | Quads per frame | ~550 (HUD text is one quad per glyph) |
 | Stop → all overlay windows destroyed | 35 ms |
 
+Same machine, 2026-11-22, after the fidelity overhaul: every registered effect (24) previewed at once,
+`OverlaySmoke --seconds 4 --no-adaptive`:
+
+| Quality | FPS (60 cap) | CPU / frame | Quads |
+|---|---|---|---|
+| 100 (CINEMATIC, 8× AA, dither) | 58.7 | 0.47 ms | ~1850 |
+| 10 (PERFORMANCE, 1×, 77 % scale) | 58.6–58.7 | 0.44–0.47 ms | ~1650–1720 |
+
+GPU time is not measured directly; at the cap FPS only shows the GPU is not the bottleneck on this card.
+Weaker GPUs (integrated, 4K) are unverified — adaptive quality exists for them.
+
 Window tracking adds one `EnumWindows` pass about every 250 ms while a session runs (≤ 24 windows kept,
 one small array allocated per capture); it is skipped while paused or idle.
 
@@ -51,5 +78,5 @@ Not yet measured: multi-monitor, high-DPI, WARP fallback, long-session memory pr
 ## Tuning tips
 
 - Lower the FPS cap to 30 on laptops; effects are designed to read well at 30 FPS.
-- Lower render scale if the GPU is weak or on 4K displays.
+- Lower Visual Quality (or, in Advanced Graphics, AA and render scale) if the GPU is weak or on 4K displays.
 - Keep adaptive quality on.

@@ -7,6 +7,7 @@ using Cyberpsychosis.Core.Effects;
 using Cyberpsychosis.Core.Instability;
 using Cyberpsychosis.Core.Model;
 using Cyberpsychosis.Core.Profiles;
+using Cyberpsychosis.Core.Rendering;
 using Cyberpsychosis.Core.Settings;
 using Cyberpsychosis.Effects.Presets;
 using Cyberpsychosis.Overlay;
@@ -165,7 +166,9 @@ public sealed partial class DashboardViewModel : PageViewModel
     private PerformanceSnapshot P => Host.Overlay.Performance;
     public string Fps => Host.Overlay.IsRunning ? (P.Idle ? "IDLE" : $"{P.Fps:0}") : "—";
     public string FrameMs => Host.Overlay.IsRunning && !P.Idle ? $"{P.CpuFrameMs:0.00} ms" : "—";
-    public string Quality => Host.Overlay.IsRunning ? $"{P.Quality * 100:0}%" : "—";
+    public string Quality => Host.Overlay.IsRunning
+        ? RenderQuality.TierName(P.Quality.Tier) + (P.Quality.AdaptiveLevel > 0 ? " (ADAPTIVE)" : "")
+        : RenderQuality.TierName(RenderQuality.TierOf(Host.Settings.Global.Performance.VisualQuality));
     public string Adapter => string.IsNullOrEmpty(P.Adapter) ? "GPU initialises when effects start" : P.Adapter + (P.SoftwareRenderer ? " (software)" : "");
     public string OverlayStatus => Host.Overlay.State switch
     {
@@ -572,16 +575,67 @@ public sealed partial class DisplaysViewModel : PageViewModel
 public sealed partial class PerformanceViewModel : PageViewModel
 {
     public PerformanceViewModel(ApplicationHost host) : base(host) { }
-    public override string Title => "PERFORMANCE";
-    public override string Subtitle => "Frame rate, resolution and adaptive quality of the overlay renderer.";
+    public override string Title => "GRAPHICS & PERFORMANCE";
+    public override string Subtitle => "Visual quality (rendering fidelity — independent of intensity), frame rate and adaptive quality.";
 
     private PerformanceSettings Perf => Host.Settings.Global.Performance;
 
-    public double FpsCap { get => Perf.FpsCap; set { Perf.FpsCap = (int)Math.Clamp(Math.Round(value), 15, 144); Host.OnGlobalChanged(); OnPropertyChanged(); } }
-    public double RenderScale { get => Perf.RenderScale * 100; set { Perf.RenderScale = Math.Clamp(Math.Round(value / 5) * 5 / 100, 0.5, 1); Host.OnGlobalChanged(); OnPropertyChanged(); } }
-    public bool AutoQuality { get => Perf.AutoQuality; set { Perf.AutoQuality = value; Host.OnGlobalChanged(); OnPropertyChanged(); } }
-    public IReadOnlyList<QualityPreset> QualityPresets { get; } = Enum.GetValues<QualityPreset>();
-    public QualityPreset Quality { get => Perf.Quality; set { Perf.Quality = value; Host.OnGlobalChanged(); OnPropertyChanged(); } }
+    public double FpsCap { get => Perf.FpsCap; set { Perf.FpsCap = (int)Math.Clamp(Math.Round(value), 15, 144); Changed(); } }
+    public bool AutoQuality { get => Perf.AutoQuality; set { Perf.AutoQuality = value; Changed(); } }
+
+    /// <summary>Visual Quality slider 0–100. Changes rendering fidelity only; never effect strength or frequency.</summary>
+    public double VisualQuality { get => Perf.VisualQuality; set { Perf.VisualQuality = Math.Clamp(Math.Round(value), 0, 100); Changed(); } }
+    public string TierText => RenderQuality.TierName(RenderQuality.TierOf(Perf.VisualQuality));
+    public string ResolvedText
+    {
+        get
+        {
+            var q = RenderQuality.Resolve(Perf);
+            return $"RENDER {q.RenderScale * 100:0}% · AA {(q.AaSamples > 1 ? q.AaSamples + "×" : "OFF")} · EDGE AA {(q.EdgeAa ? "ON" : "OFF")} · GRAIN {q.Grain * 100:0}% · "
+                 + $"DITHER {(q.Dither ? "ON" : "OFF")} · DETAIL {q.Detail * 100:0}% · TEMPORAL {q.Temporal * 100:0}%";
+        }
+    }
+
+    // ---- Advanced graphics (replace the values derived from the slider)
+    public bool AdvancedGraphics
+    {
+        get => Perf.AdvancedGraphics;
+        set
+        {
+            if (value && !Perf.AdvancedGraphics)
+            {
+                // Start the overrides from what the slider currently produces, so enabling changes nothing visible.
+                var q = RenderQuality.FromSlider(Perf.VisualQuality);
+                Perf.RenderScale = Math.Round(q.RenderScale * 20) / 20;
+                Perf.AntiAliasing = (AntiAliasingMode)q.AaSamples;
+                Perf.ShaderQuality = Math.Round(q.Grain * 100);
+                Perf.ParticleDetail = Math.Round((q.Detail - 0.4) / 0.6 * 100);
+                Perf.TemporalQuality = Math.Round((q.Temporal - 0.3) / 0.7 * 100);
+                Perf.Dither = q.Dither;
+            }
+            Perf.AdvancedGraphics = value;
+            Changed();
+            OnPropertyChanged(nameof(RenderScale)); OnPropertyChanged(nameof(AntiAliasing)); OnPropertyChanged(nameof(ShaderQuality));
+            OnPropertyChanged(nameof(ParticleDetail)); OnPropertyChanged(nameof(TemporalQuality)); OnPropertyChanged(nameof(Dither));
+        }
+    }
+    public double RenderScale { get => Perf.RenderScale * 100; set { Perf.RenderScale = Math.Clamp(Math.Round(value / 5) * 5 / 100, 0.5, 1); Changed(); } }
+    public IReadOnlyList<AntiAliasingMode> AntiAliasingModes { get; } = Enum.GetValues<AntiAliasingMode>();
+    public AntiAliasingMode AntiAliasing { get => Perf.AntiAliasing; set { Perf.AntiAliasing = value; Changed(); } }
+    public double ShaderQuality { get => Perf.ShaderQuality; set { Perf.ShaderQuality = Math.Clamp(Math.Round(value), 0, 100); Changed(); } }
+    public double ParticleDetail { get => Perf.ParticleDetail; set { Perf.ParticleDetail = Math.Clamp(Math.Round(value), 0, 100); Changed(); } }
+    public double TemporalQuality { get => Perf.TemporalQuality; set { Perf.TemporalQuality = Math.Clamp(Math.Round(value), 0, 100); Changed(); } }
+    public bool Dither { get => Perf.Dither; set { Perf.Dither = value; Changed(); } }
+
+    [RelayCommand] private void SetQuality(string q) => VisualQuality = double.Parse(q, System.Globalization.CultureInfo.InvariantCulture);
+
+    private void Changed([System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    {
+        Host.OnGlobalChanged();
+        OnPropertyChanged(name);
+        OnPropertyChanged(nameof(TierText));
+        OnPropertyChanged(nameof(ResolvedText));
+    }
     public bool ReducedMotion
     {
         get => Host.Settings.Global.Safety.ReducedMotion;
@@ -593,7 +647,18 @@ public sealed partial class PerformanceViewModel : PageViewModel
     private PerformanceSnapshot P => Host.Overlay.Performance;
     public string Fps => Host.Overlay.IsRunning ? (P.Idle ? "IDLE (0 frames — nothing to draw)" : $"{P.Fps:0.0}") : "OVERLAY OFFLINE";
     public string FrameMs => Host.Overlay.IsRunning && !P.Idle ? $"{P.CpuFrameMs:0.000} ms" : "—";
-    public string QualityNow => Host.Overlay.IsRunning ? $"{P.Quality * 100:0}%" : "—";
+    public string QualityNow
+    {
+        get
+        {
+            if (!Host.Overlay.IsRunning) return "—";
+            var q = P.Quality;
+            var text = $"{RenderQuality.TierName(q.Tier)}  ·  render {q.RenderScale * 100:0}%  ·  AA {(q.AaSamples > 1 ? q.AaSamples + "×" : "off")}";
+            if (q.AdaptiveLevel == 0) return text;
+            text += $"  ·  ADAPTIVE STEP {q.AdaptiveLevel}/{RenderQuality.MaxAdaptiveLevel}";
+            return q.DensityFactor < 1 ? text + $"  ·  EFFECT DENSITY REDUCED TO {q.DensityFactor * 100:0}%" : text;
+        }
+    }
     public string Quads => Host.Overlay.IsRunning ? P.QuadsLastFrame.ToString() : "—";
     public string Adapter => string.IsNullOrEmpty(P.Adapter) ? "Not initialised (starts with effects)" : P.Adapter + (P.SoftwareRenderer ? "  — WARP software fallback" : "");
 

@@ -139,7 +139,7 @@ public class IntegrationWiringTests
         Assert.Equal(1.5, back.Experience.Episodes.Frequency);
         Assert.False(back.Global.Sandevistan.ToggleEndsEarly);
 
-        var old = SettingsStore.Deserialize("""{"SchemaVersion":1,"Experience":{"MasterIntensity":0.4},"Global":{}}""");
+        var old = SettingsStore.Deserialize("""{"schemaVersion":1,"experience":{"masterIntensity":0.4},"global":{}}""");
         Assert.False(old.Experience.Episodes.Enabled);
         Assert.True(old.Global.Sandevistan.HotkeyEnabled);
     }

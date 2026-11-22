@@ -7,7 +7,7 @@ namespace Cyberpsychosis.Core.Model;
 /// <summary>Root persisted settings document.</summary>
 public sealed class AppSettings
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     /// <summary>Name of the profile the current experience was loaded from.</summary>
@@ -139,16 +139,35 @@ public sealed class GlobalSettings
     public SandevistanSettings Sandevistan { get; set; } = new();
 }
 
+/// <summary>Legacy (schema 1) quality preset; migrated to <see cref="PerformanceSettings.VisualQuality"/>.</summary>
 public enum QualityPreset { Low, Balanced, High }
 
+/// <summary>Machine-level rendering settings. Independent of profiles and of effect intensity.</summary>
 public sealed class PerformanceSettings
 {
     /// <summary>Frame rate cap for the overlay renderer (15..144).</summary>
     public int FpsCap { get; set; } = 60;
-    /// <summary>Overlay back-buffer resolution scale (0.5..1).</summary>
-    public double RenderScale { get; set; } = 1.0;
-    public QualityPreset Quality { get; set; } = QualityPreset.Balanced;
+    /// <summary>Visual Quality slider, 0–100 (PERFORMANCE / BALANCED / HIGH / ULTRA / CINEMATIC). Controls fidelity only.</summary>
+    public double VisualQuality { get; set; } = 70;
+    /// <summary>Adaptive quality: lower rendering fidelity (and, as a last resort, density) when frames get expensive.</summary>
     public bool AutoQuality { get; set; } = true;
+
+    /// <summary>When true the values below replace the ones derived from <see cref="VisualQuality"/>.</summary>
+    public bool AdvancedGraphics { get; set; }
+    /// <summary>Overlay back-buffer resolution scale (0.5..1). Used only with <see cref="AdvancedGraphics"/>.</summary>
+    public double RenderScale { get; set; } = 1.0;
+    public Rendering.AntiAliasingMode AntiAliasing { get; set; } = Rendering.AntiAliasingMode.X4;
+    /// <summary>Grain/noise fidelity of smooth effects, 0–100.</summary>
+    public double ShaderQuality { get; set; } = 70;
+    /// <summary>Fragments, shards, slices and particles per effect, 0–100.</summary>
+    public double ParticleDetail { get; set; } = 80;
+    /// <summary>Afterimage / echo / trail samples (Sandevistan, temporal effects), 0–100.</summary>
+    public double TemporalQuality { get; set; } = 80;
+    public bool Dither { get; set; } = true;
+
+    /// <summary>Schema 1 only; read for migration, never written back.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public QualityPreset? Quality { get; set; }
 }
 
 public sealed class SafetySettings

@@ -1,4 +1,4 @@
-using Cyberpsychosis.Core.Model;
+using Cyberpsychosis.Core.Rendering;
 
 namespace Cyberpsychosis.Overlay;
 
@@ -6,7 +6,8 @@ public sealed record PerformanceSnapshot
 {
     public double Fps { get; init; }
     public double CpuFrameMs { get; init; }
-    public double Quality { get; init; } = 1;
+    /// <summary>Effective rendering quality (after adaptive reductions).</summary>
+    public RenderQuality Quality { get; init; } = new();
     public int QuadsLastFrame { get; init; }
     public int Displays { get; init; }
     public string Adapter { get; init; } = "";
@@ -17,8 +18,9 @@ public sealed record PerformanceSnapshot
 }
 
 /// <summary>
-/// Measures frame cost and adapts the engine's quality factor. Quality drops quickly when frames take
-/// longer than ~80% of the budget and recovers slowly when there is plenty of headroom.
+/// Measures frame cost and maintains the adaptive pressure level (0..<see cref="RenderQuality.MaxAdaptiveLevel"/>).
+/// The level rises one step after ~1.5 s over ~80 % of the frame budget and falls one step after ~6 s with
+/// lots of headroom. <see cref="RenderQuality.ApplyAdaptive"/> turns the level into concrete reductions.
 /// </summary>
 public sealed class PerformanceMonitor
 {
@@ -30,14 +32,7 @@ public sealed class PerformanceMonitor
 
     public double Fps { get; private set; }
     public double CpuFrameMs => _emaMs;
-    public double AdaptiveQuality { get; private set; } = 1;
-
-    public static double PresetCap(QualityPreset p) => p switch
-    {
-        QualityPreset.Low => 0.55,
-        QualityPreset.Balanced => 0.85,
-        _ => 1.0,
-    };
+    public int AdaptiveLevel { get; private set; }
 
     /// <summary>Records one rendered frame.</summary>
     public void RecordFrame(double cpuMs, double dt, int fpsCap, bool autoQuality)
@@ -50,12 +45,12 @@ public sealed class PerformanceMonitor
             else if (_emaMs < budget * 0.35) { _underBudgetSeconds += dt; _overBudgetSeconds = 0; }
             else { _overBudgetSeconds = 0; _underBudgetSeconds = 0; }
 
-            if (_overBudgetSeconds > 1.5) { AdaptiveQuality = Math.Max(0.35, AdaptiveQuality - 0.15); _overBudgetSeconds = 0; }
-            if (_underBudgetSeconds > 6) { AdaptiveQuality = Math.Min(1.0, AdaptiveQuality + 0.05); _underBudgetSeconds = 0; }
+            if (_overBudgetSeconds > 1.5) { AdaptiveLevel = Math.Min(RenderQuality.MaxAdaptiveLevel, AdaptiveLevel + 1); _overBudgetSeconds = 0; }
+            if (_underBudgetSeconds > 6) { AdaptiveLevel = Math.Max(0, AdaptiveLevel - 1); _underBudgetSeconds = 0; }
         }
         else
         {
-            AdaptiveQuality = 1;
+            AdaptiveLevel = 0;
         }
         _framesThisSecond++;
         Tick(dt);
