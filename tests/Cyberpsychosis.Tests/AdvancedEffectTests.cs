@@ -155,4 +155,17 @@ public class AdvancedEffectTests
         }
         Assert.Equal(Quads(0) + 6, Quads(2));
     }
+
+    [Fact]
+    public void SignalDecay_ShowsCalibrationPlateOnlyAtTotalLoss()
+    {
+        // Duration 4 s: decay creeps until 72%, holds at total loss until 90%, then recovers.
+        var engine = EngineFor(SignalDecayEffect.Id, e => { e.Values[ParamKeys.Duration] = 4; e.Values[ParamKeys.Strength] = 1; }, seed: 9);
+        engine.Spawn(_registry.Find(SignalDecayEffect.Id)!, TestHelpers.Primary);
+        var batch = new QuadBatch(4096);
+        var early = RenderFrames(engine, 60, batch);          // t = 1.0 s
+        var lost = RenderFrames(engine, 150, batch);          // t = 3.5 s (87%)
+        Assert.Equal(early + 3, lost);                        // plate: shadow + grid + frame
+        Assert.Contains(batch.AsSpan().ToArray(), q => q.Mode == ShaderMode.Grid);
+    }
 }

@@ -14,5 +14,6 @@ public static class AdvancedEffects
         r.Register(new SandevistanEffect());
         r.Register(new RealityDesyncEffect());
         r.Register(new ChromaticShockwaveEffect());
+        r.Register(new SignalDecayEffect());
     }
 }
