@@ -1,0 +1,69 @@
+# Safety
+
+## Non-destructive guarantees
+
+CYBERPSYCHOSIS only ever draws into its own windows. By design and by implementation it does **not**:
+
+- read, edit or delete files other than its own settings, profiles, logs and shader cache;
+- move, resize, focus, minimise, close, hide or otherwise change other applications' windows;
+- read other applications' contents (no screen capture exists in the current build);
+- inject code, hook input, install drivers/services/scheduled tasks, or change display, wallpaper,
+  audio-device, registry-policy or security settings;
+- imitate real Windows dialogs (all diagnostics text is fictional and stylised);
+- send any data over the network (there is no networking code).
+
+The only registry write is the **opt-in** "Launch at Windows sign-in" value under
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, written when you enable it and removed when you
+disable it. Imports and resets never enable it.
+
+Overlay windows are click-through (`WS_EX_LAYERED | WS_EX_TRANSPARENT`, `HTTRANSPARENT`), never
+activate (`WS_EX_NOACTIVATE`), and exist only while effects or a preview run. If the process exits,
+crashes or is killed, Windows destroys the windows immediately; nothing persists.
+
+The overlay cannot appear on the secure desktop (UAC, lock screen) and steps aside for exclusive
+fullscreen Direct3D apps and presentation mode.
+
+## Stopping
+
+| Mechanism | Where | Notes |
+|---|---|---|
+| Emergency hotkey | anywhere | Default Ctrl+Alt+Shift+F12. Fallbacks if taken: …+F11, …+End, …+Pause. Configurable in Settings. Runs on its own thread. |
+| Tray → EMERGENCY STOP | tray icon | Same path as the hotkey. |
+| ■ STOP | title bar (visible on every page while active) | |
+| STOP EFFECTS | dashboard and navigation rail | |
+| Session time limit | automatic | Default 120 min; 0 disables. |
+| Exit | tray menu, or closing the window with "close to tray" off | Stops and saves first. |
+
+Emergency stop removes all instances and destroys every overlay window. If the render thread does not
+exit within 1.5 s, the process terminates itself so the OS removes the windows.
+
+A UI exception triggers the same stop as a precaution. Render errors are retried; repeated device loss or
+repeated frame failures stop the overlay and notify you.
+
+## Photosensitivity policy
+
+This app intentionally simulates visual instability, so limits are enforced centrally in
+`EffectRenderContext.Add` (effects cannot bypass them) and in the engine:
+
+- **No full-screen flashes.** Any element covering more than 10% of a display is a *large-area element*.
+- **Opacity cap for large-area elements**, default 30% (adjustable 5–50%).
+- **Hard per-element ceiling** of 95% opacity.
+- **Onset limiter** (`FlashGuard`): at most N large-area effects may *begin* within any sliding second;
+  default 2, user range 0–3, hard-capped at 3 (WCAG 2.3.1 general flash threshold).
+- **Minimum fades**: large-area instances fade in and out over at least 0.25 s (most use 0.6–1.2 s).
+- **Flicker only at small scale**: fast flicker is limited to small noise cells, thin bars and strips;
+  large patterns scroll or drift instead of blinking.
+- **Strength gate**: an effect at 0% effective strength renders nothing.
+- **Reduced motion**: removes jitter, hopping and scrolling, halves animation speed, lowers opacity by 30%
+  and slows flicker. Defaults to on when Windows "Animation effects" is off.
+- **Screen-wide switch**: one toggle disables all display-covering effects.
+- High-intensity presets require confirmation before they are applied.
+
+These limits are tested automatically for every registered effect at maximum settings
+(`SafetyRenderTests`).
+
+## Privacy
+
+No telemetry, no analytics, no network. Logs contain app events only (no window titles, no screen content).
+"Copy diagnostics" copies version, OS, GPU name, display layout and recent log lines to the clipboard
+only when you press it.

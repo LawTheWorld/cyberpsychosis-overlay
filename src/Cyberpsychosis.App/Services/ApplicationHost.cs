@@ -1,0 +1,358 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Threading;
+using Cyberpsychosis.Core.Diagnostics;
+using Cyberpsychosis.Core.Model;
+using Cyberpsychosis.Core.Profiles;
+using Cyberpsychosis.Core.Settings;
+using Cyberpsychosis.Effects.Engine;
+using Cyberpsychosis.Effects.Presets;
+using Cyberpsychosis.Overlay;
+using Cyberpsychosis.Platform.Windows;
+
+namespace Cyberpsychosis.App.Services;
+
+/// <summary>
+/// Owns the application's long-lived services and lifecycle: settings, presets, the effect engine, the
+/// overlay render thread, the emergency hotkey and safe shutdown. All public methods except
+/// <see cref="EmergencyStop"/> are called on the UI thread.
+/// </summary>
+public sealed class ApplicationHost : IDisposable
+{
+    private readonly Dispatcher _ui;
+    private readonly SettingsStore _store = new(AppPaths.SettingsFile);
+    private readonly DispatcherTimer _saveTimer;
+    private GlobalHotkeyService? _hotkeys;
+    private int _emergencyInProgress;
+
+    public ApplicationHost(Dispatcher ui)
+    {
+        _ui = ui;
+        _saveTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(600), DispatcherPriority.Background, (_, _) => SaveNow(), ui) { IsEnabled = false };
+        Registry = EffectRegistry.CreateDefault();
+        Profiles = new ProfileManager(AppPaths.ProfilesDir, () => BuiltInPresets.Create(Registry), Registry.NormalizeExperience);
+        Settings = new AppSettings();
+        Engine = null!;
+        Overlay = null!;
+    }
+
+    public EffectRegistry Registry { get; }
+    public ProfileManager Profiles { get; }
+    public AppSettings Settings { get; private set; }
+    public EffectEngine Engine { get; private set; }
+    public OverlayManager Overlay { get; private set; }
+    public HotkeySettings? ActiveHotkey => _hotkeys?.Active;
+    public bool SessionRequested { get; private set; }
+    public string? LastOverlayError { get; private set; }
+    public bool IsShuttingDown { get; private set; }
+
+    /// <summary>Session started/stopped (UI thread).</summary>
+    public event Action? SessionStateChanged;
+    /// <summary>The whole settings object or experience was replaced (profile, import, reset) (UI thread).</summary>
+    public event Action? SettingsReplaced;
+    /// <summary>User-facing notification (title, message) (UI thread).</summary>
+    public event Action<string, string>? Notification;
+    /// <summary>Overlay state changed (UI thread).</summary>
+    public event Action<OverlayState>? OverlayStateChanged;
+    /// <summary>A new engine configuration was published (UI thread).</summary>
+    public event Action<EngineConfig>? ConfigPublished;
+
+    public void Initialize()
+    {
+        Settings = _store.Load();
+        var firstRun = Settings.Global.General.FirstRun;
+        if (firstRun || Settings.Experience.Effects.Count == 0)
+        {
+            Settings.Experience = BuiltInPresets.DefaultExperience(Registry);
+            Settings.ActiveProfile = BuiltInPresets.Default;
+            Settings.ProfileModified = false;
+        }
+        if (firstRun)
+        {
+            // Respect the Windows "Animation effects" accessibility preference on first launch.
+            Settings.Global.Safety.ReducedMotion = !SystemPreferences.ClientAreaAnimationsEnabled();
+            Log.Info($"First run. Reduced motion defaulted to {Settings.Global.Safety.ReducedMotion}.");
+        }
+        Registry.NormalizeExperience(Settings.Experience);
+        try { Settings.Global.General.LaunchAtStartup = StartupRegistration.IsEnabled(); }
+        catch (Exception ex) { Log.Warn($"Could not read startup registration: {ex.Message}"); }
+
+        Engine = new EffectEngine(Registry, EngineConfig.Build(Settings, Registry));
+        Overlay = new OverlayManager(Engine, OverlayOptions.From(Settings.Global));
+        Overlay.StateChanged += OnOverlayStateChanged;
+
+        _hotkeys = new GlobalHotkeyService();
+        _hotkeys.Pressed += () => EmergencyStop("hotkey");
+        var active = _hotkeys.Register(Settings.Global.EmergencyHotkey);
+        if (active is null)
+            _ui.BeginInvoke(() => Notification?.Invoke("Emergency hotkey unavailable",
+                "No emergency hotkey could be registered. Use the tray icon or the STOP button to stop effects."));
+        else if (active.ToString() != Settings.Global.EmergencyHotkey.ToString())
+            _ui.BeginInvoke(() => Notification?.Invoke("Emergency hotkey changed",
+                $"{Settings.Global.EmergencyHotkey} is used by another application. Using {active} instead."));
+        SaveNow();
+    }
+
+    // ---------------------------------------------------------------- session control
+
+    public void StartEffects()
+    {
+        if (IsShuttingDown) return;
+        LastOverlayError = null;
+        SessionRequested = true;
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.StartSession));
+        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
+        Overlay.EnsureRunning();
+        Log.Info("Effects started.");
+        SessionStateChanged?.Invoke();
+    }
+
+    public void StopEffects()
+    {
+        SessionRequested = false;
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.StopAll));
+        if (!Overlay.Stop(TimeSpan.FromMilliseconds(1500))) Escalate("stop");
+        Log.Info("Effects stopped.");
+        SessionStateChanged?.Invoke();
+    }
+
+    public void ToggleEffects()
+    {
+        if (SessionRequested) StopEffects(); else StartEffects();
+    }
+
+    /// <summary>
+    /// Thread-safe emergency stop (called from the hotkey thread, tray or UI). Removes every overlay
+    /// immediately; if the render thread does not exit in time the process terminates itself, which
+    /// destroys all overlay windows at the OS level.
+    /// </summary>
+    public void EmergencyStop(string source)
+    {
+        if (Interlocked.Exchange(ref _emergencyInProgress, 1) == 1) return;
+        try
+        {
+            Log.Warn($"EMERGENCY STOP ({source}).");
+            Engine.Enqueue(new EngineCommand(EngineCommandKind.StopAll));
+            if (!Overlay.Stop(TimeSpan.FromMilliseconds(1500))) Escalate("emergency stop");
+            _ui.BeginInvoke(() =>
+            {
+                SessionRequested = false;
+                SessionStateChanged?.Invoke();
+                Notification?.Invoke("Emergency stop", "All effects were stopped and the overlay was removed.");
+            });
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _emergencyInProgress, 0);
+        }
+    }
+
+    private static void Escalate(string what)
+    {
+        Log.Error($"Render thread did not respond to {what}; terminating the process so no overlay can remain.");
+        Log.Shutdown();
+        Process.GetCurrentProcess().Kill();
+    }
+
+    private void OnOverlayStateChanged(OverlayState s)
+    {
+        _ui.BeginInvoke(() =>
+        {
+            if (s == OverlayState.Faulted)
+            {
+                LastOverlayError = Overlay.LastError;
+                if (SessionRequested)
+                {
+                    SessionRequested = false;
+                    SessionStateChanged?.Invoke();
+                }
+                Notification?.Invoke("Overlay stopped after an error", LastOverlayError ?? "See diagnostics for details.");
+            }
+            OverlayStateChanged?.Invoke(s);
+        });
+    }
+
+    /// <summary>Called periodically by the UI to reconcile session state (time limit reached etc.).</summary>
+    public void Poll()
+    {
+        if (!SessionRequested) return;
+        var st = Engine.Stats;
+        if (st.SessionLimitReached && !st.SessionActive)
+        {
+            SessionRequested = false;
+            SessionStateChanged?.Invoke();
+            Notification?.Invoke("Session time limit reached", "Effects stopped automatically. Adjust the limit under Settings → Safety.");
+        }
+    }
+
+    // ---------------------------------------------------------------- previews
+
+    public string PreviewDevice
+    {
+        get
+        {
+            var mons = Monitors.Enumerate();
+            var want = Settings.Global.Display.PreviewMonitor;
+            return mons.FirstOrDefault(m => m.DeviceName == want)?.DeviceName ?? mons.FirstOrDefault(m => m.IsPrimary)?.DeviceName ?? "";
+        }
+    }
+
+    public void Preview(string effectId)
+    {
+        if (IsShuttingDown) return;
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.Preview, effectId, PreviewDevice));
+        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global) with { DisabledMonitors = PreviewSafeDisabledMonitors() });
+        Overlay.EnsureRunning();
+    }
+
+    /// <summary>Make sure the preview display is not excluded, even if it is disabled for sessions.</summary>
+    private IReadOnlyCollection<string> PreviewSafeDisabledMonitors()
+    {
+        var device = PreviewDevice;
+        return Settings.Global.Display.DisabledMonitors.Where(d => d != device).ToArray();
+    }
+
+    public void StopPreview()
+    {
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.StopPreview));
+        Overlay.Wake();
+    }
+
+    // ---------------------------------------------------------------- settings
+
+    /// <summary>Publishes the experience to the engine immediately and schedules a save.</summary>
+    public void OnExperienceChanged(bool markModified = true)
+    {
+        if (markModified) Settings.ProfileModified = true;
+        PublishConfig();
+        ScheduleSave();
+    }
+
+    public void OnGlobalChanged()
+    {
+        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
+        PublishConfig();
+        ScheduleSave();
+    }
+
+    private void PublishConfig()
+    {
+        var cfg = EngineConfig.Build(Settings, Registry);
+        Engine.Publish(cfg);
+        Overlay.Wake();
+        ConfigPublished?.Invoke(cfg);
+    }
+
+    private void ScheduleSave()
+    {
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    public void SaveNow()
+    {
+        _saveTimer.Stop();
+        try { _store.Save(Settings); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Saving settings failed", ex);
+            Notification?.Invoke("Could not save settings", ex.Message);
+        }
+    }
+
+    public void ApplyProfile(Profile p)
+    {
+        Settings.Experience = p.Experience.Clone();
+        Registry.NormalizeExperience(Settings.Experience);
+        Settings.ActiveProfile = p.Name;
+        Settings.ProfileModified = false;
+        PublishConfig();
+        SaveNow();
+        Log.Info($"Applied profile '{p.Name}'.");
+        SettingsReplaced?.Invoke();
+    }
+
+    public void ResetEffect(string id)
+    {
+        var def = Registry.Find(id);
+        if (def is null) return;
+        Settings.Experience.Effects[id] = def.Metadata.CreateDefaultSettings();
+        OnExperienceChanged();
+    }
+
+    public void ResetAllEffects()
+    {
+        foreach (var def in Registry.All) Settings.Experience.Effects[def.Metadata.Id] = def.Metadata.CreateDefaultSettings();
+        OnExperienceChanged();
+        SettingsReplaced?.Invoke();
+    }
+
+    public void ResetEverything()
+    {
+        var hotkey = Settings.Global.EmergencyHotkey;
+        var startup = Settings.Global.General.LaunchAtStartup;
+        Settings = new AppSettings { Experience = BuiltInPresets.DefaultExperience(Registry), ActiveProfile = BuiltInPresets.Default };
+        Settings.Global.EmergencyHotkey = hotkey;           // keep a working emergency stop
+        Settings.Global.General.LaunchAtStartup = startup;  // reflects the registry; changed only via its toggle
+        Registry.NormalizeExperience(Settings.Experience);
+        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
+        PublishConfig();
+        SaveNow();
+        SettingsReplaced?.Invoke();
+    }
+
+    public void ExportSettings(string path) => File.WriteAllText(path, SettingsStore.Serialize(Settings));
+
+    public void ImportSettings(string path)
+    {
+        var imported = SettingsStore.Deserialize(File.ReadAllText(path));
+        Registry.NormalizeExperience(imported.Experience);
+        imported.Global.General.LaunchAtStartup = Settings.Global.General.LaunchAtStartup; // never change autostart via import
+        Settings = imported;
+        var hk = _hotkeys?.Register(Settings.Global.EmergencyHotkey);
+        if (hk is not null) Settings.Global.EmergencyHotkey = hk;
+        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
+        PublishConfig();
+        SaveNow();
+        SettingsReplaced?.Invoke();
+    }
+
+    /// <summary>Registers a new emergency hotkey. Returns false (keeping the old one) if it is unavailable.</summary>
+    public bool SetHotkey(HotkeySettings hk)
+    {
+        if (_hotkeys is null) return false;
+        var ok = _hotkeys.RegisterExact(hk);
+        if (ok is null) return false;
+        Settings.Global.EmergencyHotkey = ok;
+        SaveNow();
+        return true;
+    }
+
+    public void SetLaunchAtStartup(bool enabled)
+    {
+        var exe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? "";
+        StartupRegistration.SetEnabled(enabled, exe);
+        Settings.Global.General.LaunchAtStartup = StartupRegistration.IsEnabled();
+        SaveNow();
+    }
+
+    // ---------------------------------------------------------------- shutdown
+
+    public void Shutdown()
+    {
+        if (IsShuttingDown) return;
+        IsShuttingDown = true;
+        Log.Info("Shutting down.");
+        try { Engine?.Enqueue(new EngineCommand(EngineCommandKind.StopAll)); } catch { }
+        try { if (Overlay is not null && !Overlay.Stop(TimeSpan.FromMilliseconds(1500))) Escalate("shutdown"); } catch (Exception ex) { Log.Error("Overlay stop failed", ex); }
+        SaveNow();
+        _hotkeys?.Dispose();
+        _hotkeys = null;
+    }
+
+    public void Dispose()
+    {
+        Shutdown();
+        Overlay?.Dispose();
+    }
+}

@@ -1,0 +1,38 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>Cyberpsychosis</AssemblyName>
+    <RootNamespace>Cyberpsychosis.App</RootNamespace>
+    <ApplicationIcon>..\..\assets\cyberpsychosis.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- WinForms is only used for the tray icon; keep WPF types unambiguous. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\assets\cyberpsychosis.ico" Link="Assets\cyberpsychosis.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cyberpsychosis.Core\Cyberpsychosis.Core.csproj" />
+    <ProjectReference Include="..\Cyberpsychosis.Effects\Cyberpsychosis.Effects.csproj" />
+    <ProjectReference Include="..\Cyberpsychosis.Overlay\Cyberpsychosis.Overlay.csproj" />
+    <ProjectReference Include="..\Cyberpsychosis.Platform.Windows\Cyberpsychosis.Platform.Windows.csproj" />
+    <ProjectReference Include="..\Cyberpsychosis.Rendering\Cyberpsychosis.Rendering.csproj" />
+  </ItemGroup>
+
+</Project>

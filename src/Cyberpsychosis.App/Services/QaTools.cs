@@ -1,0 +1,211 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Cyberpsychosis.App.ViewModels;
+using Cyberpsychosis.Core.Effects;
+using Cyberpsychosis.Core.Diagnostics;
+using Cyberpsychosis.Effects.Library;
+
+namespace Cyberpsychosis.App.Services;
+
+/// <summary>
+/// Developer QA helpers, only active with explicit command-line flags:
+///   --render-pages &lt;dir&gt;   render every page of the real UI to PNG from an off-screen window
+///   --selftest &lt;file&gt;      drive the real view-models and check that the engine receives every change
+/// Neither starts the overlay.
+/// </summary>
+public static class QaTools
+{
+    public static async Task RenderPagesAsync(MainWindow window, MainViewModel vm, string dir, bool expandFirstCard)
+    {
+        Directory.CreateDirectory(dir);
+        window.ShowActivated = false;
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = -30000;
+        window.Top = -30000;
+        window.Width = 1360;
+        window.Height = 900;
+        window.Show();
+        foreach (var nav in vm.Nav)
+        {
+            vm.SelectedNav = nav;
+            if (nav.Page is EffectsViewModel e && expandFirstCard && e.Cards.Count > 0) e.Cards[0].IsExpanded = true;
+            await Idle(window, 600);
+            var content = (FrameworkElement)window.Content;
+            Save(content, Path.Combine(dir, $"{vm.Nav.ToList().IndexOf(nav):00}-{nav.Key}.png"));
+            // Also capture the full scrollable height of the page.
+            if (window.FindName("PageScroller") is System.Windows.Controls.ScrollViewer sv && sv.Content is FrameworkElement page)
+            {
+                page.Measure(new Size(sv.ViewportWidth, double.PositiveInfinity));
+                page.Arrange(new Rect(page.DesiredSize));
+                var bg = new System.Windows.Controls.Border { Background = (Brush)Application.Current.Resources["B.Bg"], Child = null };
+                SaveWithBackground(page, Path.Combine(dir, $"{vm.Nav.ToList().IndexOf(nav):00}-{nav.Key}-full.png"));
+                sv.InvalidateMeasure();
+            }
+        }
+    }
+
+    public static string RunSelfTest(ApplicationHost host, MainViewModel vm)
+    {
+        var results = new List<string>();
+        var failures = 0;
+        void Check(string name, bool ok) { results.Add($"{(ok ? "PASS" : "FAIL")}  {name}"); if (!ok) failures++; }
+        void Pump() => host.Engine.Update(0.001, Array.Empty<Core.Rendering.DisplaySurface>());
+
+        var effects = vm.Effects;
+        Check("every registered effect has a card", effects.Cards.Count == host.Registry.All.Count);
+        foreach (var card in effects.Cards)
+        {
+            Check($"{card.Id}: has strength control", card.BasicParameters.Any(p => p.Descriptor.Key == ParamKeys.Strength));
+            Check($"{card.Id}: has frequency control", card.BasicParameters.Any(p => p.Descriptor.Key == ParamKeys.Frequency));
+            foreach (var key in new[] { ParamKeys.Duration, ParamKeys.Cooldown, ParamKeys.Opacity, ParamKeys.Speed })
+                Check($"{card.Id}: has {key} control", card.AdvancedParameters.Any(p => p.Descriptor.Key == key));
+        }
+
+        // Strength slider -> engine (live).
+        var noise = effects.Cards.First(c => c.Id == DigitalNoiseEffect.Id);
+        var strength = noise.BasicParameters.First(p => p.Descriptor.Key == ParamKeys.Strength);
+        strength.DisplayValue = 70;
+        vm.Dashboard.MasterIntensity = 50;
+        Pump();
+        var cfg = host.Engine.Config.Effects[DigitalNoiseEffect.Id];
+        Check("strength 70% x master 50% = effective 35%", Math.Abs(cfg.EffectiveStrength - 0.35) < 1e-6);
+        vm.Dashboard.MasterIntensity = 100;
+        Pump();
+        Check("master back to 100% restores 70%", Math.Abs(host.Engine.Config.Effects[DigitalNoiseEffect.Id].EffectiveStrength - 0.70) < 1e-6);
+
+        noise.Enabled = false;
+        Pump();
+        Check("disable toggle overrides master (effective 0)", host.Engine.Config.Effects[DigitalNoiseEffect.Id].EffectiveStrength == 0);
+        noise.Enabled = true;
+        Pump();
+
+        // Advanced controls -> engine.
+        var opacity = noise.AdvancedParameters.First(p => p.Descriptor.Key == ParamKeys.Opacity);
+        opacity.DisplayValue = 33;
+        var duration = noise.AdvancedParameters.First(p => p.Descriptor.Key == ParamKeys.Duration);
+        duration.DisplayValue = 2.5;
+        var cooldown = noise.AdvancedParameters.First(p => p.Descriptor.Key == ParamKeys.Cooldown);
+        cooldown.DisplayValue = 12;
+        var speed = noise.AdvancedParameters.First(p => p.Descriptor.Key == ParamKeys.Speed);
+        speed.DisplayValue = 150;
+        var color = noise.AdvancedParameters.First(p => p.Descriptor.Key == ParamKeys.PrimaryColor);
+        color.Hex = "#39FF88";
+        Pump();
+        cfg = host.Engine.Config.Effects[DigitalNoiseEffect.Id];
+        Check("opacity control reaches engine", Math.Abs(cfg.Opacity - 0.33) < 1e-6);
+        Check("duration control reaches engine", Math.Abs(cfg.Duration - 2.5) < 1e-6);
+        Check("cooldown control reaches engine", Math.Abs(cfg.Cooldown - 12) < 1e-6);
+        Check("speed control reaches engine", Math.Abs(cfg.Speed - 1.5) < 1e-6);
+        Check("colour control reaches engine", Math.Abs(cfg.Primary.Y - 1f) < 0.01 && cfg.Primary.X < 0.3f);
+
+        var pulse = effects.Cards.First(c => c.Id == NeuralPulseEffect.Id);
+        var style = pulse.AdvancedParameters.First(p => p.Descriptor.Key == "style");
+        style.SelectedIndex = 1;
+        Pump();
+        Check("choice control reaches engine", host.Engine.Config.Effects[NeuralPulseEffect.Id].Get("style") == 1);
+
+        // Reset.
+        noise.ResetCommand.Execute(null);
+        Pump();
+        Check("reset restores defaults", Math.Abs(host.Engine.Config.Effects[DigitalNoiseEffect.Id].Opacity - 0.8) < 1e-6);
+
+        // Instability + safety + performance controls.
+        var inst = (InstabilityViewModel)vm.Nav.First(n => n.Key == "instability").Page;
+        inst.IsProgressive = true;
+        inst.ProgressiveMax = 77;
+        inst.MaxSimultaneous = 3;
+        Pump();
+        Check("instability mode reaches engine", host.Engine.Config.Instability.Mode == Core.Model.InstabilityMode.Progressive);
+        Check("progressive max reaches engine", host.Engine.Config.Instability.ProgressiveMax == 77);
+        Check("max simultaneous reaches engine", host.Engine.Config.MaxSimultaneous == 3);
+        inst.IsManual = true;
+
+        var settings = (SettingsViewModel)vm.Nav.First(n => n.Key == "settings").Page;
+        settings.ReducedMotion = true;
+        settings.MaxLargeAreaOpacity = 20;
+        settings.AllowScreenWide = false;
+        Pump();
+        Check("reduced motion reaches engine", host.Engine.Config.ReducedMotion);
+        Check("large-area cap reaches engine", Math.Abs(host.Engine.Config.MaxLargeAreaOpacity - 0.2) < 1e-6);
+        Check("screen-wide switch reaches engine", !host.Engine.Config.AllowScreenWide);
+        settings.ReducedMotion = false;
+        settings.AllowScreenWide = true;
+        settings.MaxLargeAreaOpacity = 30;
+
+        // Search & category filter.
+        effects.Search = "pulse";
+        Check("search filters cards", effects.View.Cast<object>().Count() == 1);
+        effects.Search = "";
+        effects.SelectedCategory = effects.Categories.First(c => c.Category == EffectCategory.ScreenDistortion);
+        Check("category filter works", effects.View.Cast<EffectCardViewModel>().All(c => c.Metadata.Category == EffectCategory.ScreenDistortion));
+        effects.SelectedCategory = effects.Categories[0];
+        Check("six categories + all exposed", effects.Categories.Count == 7);
+
+        // Presets: apply a built-in, then save/reload a user profile.
+        var profiles = (ProfilesViewModel)vm.Nav.First(n => n.Key == "profiles").Page;
+        var edgerunner = host.Profiles.Find("Edgerunner")!;
+        host.ApplyProfile(edgerunner);
+        Pump();
+        Check("applying a preset updates the engine", Math.Abs(host.Engine.Config.MasterIntensity - edgerunner.Experience.MasterIntensity) < 1e-6
+                                                     && host.Engine.Config.Instability.Mode == Core.Model.InstabilityMode.Progressive);
+        vm.Dashboard.MasterIntensity = 42;
+        profiles.NewName = "QA Selftest";
+        profiles.SaveCurrentAsCommand.Execute(null);
+        var saved = host.Profiles.Find("QA Selftest");
+        Check("save current as profile", saved is not null && Math.Abs(saved.Experience.MasterIntensity - 0.42) < 1e-6);
+        host.ApplyProfile(host.Profiles.Find("Stable Chrome")!);
+        host.ApplyProfile(host.Profiles.Find("QA Selftest")!);
+        Pump();
+        Check("saved profile reloads", Math.Abs(host.Engine.Config.MasterIntensity - 0.42) < 1e-6);
+        try { host.Profiles.Delete("QA Selftest"); } catch (Exception ex) { Log.Warn(ex.Message); }
+
+        // Persistence across launches: save and load the settings file.
+        host.SaveNow();
+        var reloaded = new Core.Settings.SettingsStore(Core.Settings.AppPaths.SettingsFile).Load();
+        Check("settings persist to disk", Math.Abs(reloaded.Experience.MasterIntensity - 0.42) < 1e-6 && reloaded.ActiveProfile == "QA Selftest");
+
+        results.Add(failures == 0 ? $"ALL {results.Count} CHECKS PASSED" : $"{failures} OF {results.Count} CHECKS FAILED");
+        return string.Join(Environment.NewLine, results);
+    }
+
+    private static async Task Idle(Window w, int ms)
+    {
+        await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        await Task.Delay(ms);
+        await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+    }
+
+    private static void Save(FrameworkElement el, string path)
+    {
+        var dpi = VisualTreeHelper.GetDpi(el);
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(el.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(el.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        bmp.Render(el);
+        Write(bmp, path);
+    }
+
+    private static void SaveWithBackground(FrameworkElement el, string path)
+    {
+        var w = Math.Max(1, el.ActualWidth);
+        var h = Math.Max(1, el.ActualHeight);
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle((Brush)Application.Current.Resources["B.Bg"], null, new Rect(0, 0, w, h));
+            dc.DrawRectangle(new VisualBrush(el), null, new Rect(0, 0, w, h));
+        }
+        var bmp = new RenderTargetBitmap((int)w, (int)h, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(dv);
+        Write(bmp, path);
+    }
+
+    private static void Write(BitmapSource bmp, string path)
+    {
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+}

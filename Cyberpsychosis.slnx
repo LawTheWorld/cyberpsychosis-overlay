@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Cyberpsychosis.App/Cyberpsychosis.App.csproj" />
+    <Project Path="src/Cyberpsychosis.Core/Cyberpsychosis.Core.csproj" />
+    <Project Path="src/Cyberpsychosis.Effects/Cyberpsychosis.Effects.csproj" />
+    <Project Path="src/Cyberpsychosis.Overlay/Cyberpsychosis.Overlay.csproj" />
+    <Project Path="src/Cyberpsychosis.Platform.Windows/Cyberpsychosis.Platform.Windows.csproj" />
+    <Project Path="src/Cyberpsychosis.Rendering/Cyberpsychosis.Rendering.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Cyberpsychosis.Tests/Cyberpsychosis.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Cyberpsychosis.OverlaySmoke/Cyberpsychosis.OverlaySmoke.csproj" />
+  </Folder>
+</Solution>

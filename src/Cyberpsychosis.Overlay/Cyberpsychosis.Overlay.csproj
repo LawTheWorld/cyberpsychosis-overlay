@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cyberpsychosis.Core\Cyberpsychosis.Core.csproj" />
+    <ProjectReference Include="..\Cyberpsychosis.Effects\Cyberpsychosis.Effects.csproj" />
+    <ProjectReference Include="..\Cyberpsychosis.Platform.Windows\Cyberpsychosis.Platform.Windows.csproj" />
+    <ProjectReference Include="..\Cyberpsychosis.Rendering\Cyberpsychosis.Rendering.csproj" />
+  </ItemGroup>
+</Project>

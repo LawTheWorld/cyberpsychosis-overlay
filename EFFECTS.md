@@ -1,0 +1,60 @@
+# Effects
+
+Every effect exposes, in the Effects Library: enable, **strength**, **frequency** (on the card), and
+under *Advanced*: **duration**, **cooldown**, **opacity**, **speed**, **primary/secondary colour** and
+effect-specific settings. All changes apply live. Effective strength = strength × master intensity;
+disabled effects are always off.
+
+Previews use the effect's configured strength (ignoring master intensity), run for one duration, and work
+for disabled effects too.
+
+## Implemented
+
+| Code | Effect | Category | Screen-wide | Min. instability | Specific settings |
+|---|---|---|---|---|---|
+| B1 | **Digital Noise** — clusters of corrupted signal blocks that flicker, hop sideways in quantised steps and dissolve, with thin chromatic bars | Desktop Interference | no | 0 | cluster size, noise grain |
+| A4 | **Horizontal Data Tearing** (synthetic) — thin displaced strips inside a horizontal band, each with a dark shadow and separated red/cyan copies | Screen Distortion | no | 0 | strips, displacement |
+| B2 | **Scanline Disruption** — faint scrolling scanlines over a display plus slowly rolling soft interference bands with a bright tracking line | Desktop Interference | yes | 0 | line spacing, interference bands |
+| B4 | **Corrupted Grid** — a calibration grid with dropped segments, corner brackets, ruler ticks and a scanning sweep | Desktop Interference | no (large-area if big) | 15 | cell size, coverage |
+| B5 | **Red Neural Pulse** — a soft red wave sweeping across a display, or an expanding ring from a random point | Desktop Interference | yes | 10 | style (sweep / ring / random) |
+| B8 | **Peripheral Interference** — noise concentrated at the display edges that creeps in and recedes, keeping the centre readable | Desktop Interference | yes | 5 | edge depth, noise grain |
+
+"Screen-wide" effects can be disabled globally (Settings → Safety). All large elements are subject to the
+large-area opacity cap and the onset limiter (see SAFETY.md).
+
+## Planned (see ROADMAP.md)
+
+- **Window Glitches** (Phase 4, needs the WindowTracker): RGB channel separation, edge corruption,
+  afterimages, fragmentation, temporal ghosting, border instability, localized pixel dissolve —
+  attached to real window bounds without touching the windows.
+- **Neural Hallucinations / HUD** (Phase 3 remainder): fictional cyberware diagnostics with glitching
+  typography, scrambling, loading indicators and corrupted progress bars (needs a glyph atlas).
+- **Desktop Interference**: datamosh-style smearing (synthetic), screen desynchronization, digital rain.
+- **Cyberpsychosis Events** (Phase 5): Neural Desync, Optical Breakdown, Critical Instability.
+- **Capture-based distortion** (Phase 7, opt-in only).
+
+## Adding an effect
+
+1. Create a class in `src/Cyberpsychosis.Effects/Library/` deriving from `EffectDefinition`.
+2. Define `EffectMetadata`: unique `Id`, `Code`, name, description, category, flags, and the parameter
+   list. Start with the standard factories (`StrengthParam`, `FrequencyParam`, `DurationParam`,
+   `CooldownParam`, `OpacityParam`, `SpeedParam`, `ColorParam`) and add custom sliders/choices.
+3. Implement a nested `EffectInstance`:
+   - Pick random layout in the constructor using `Random` (seeded per instance).
+   - Override `IsLargeArea` if any element can exceed 10% of a display.
+   - In `Render(ctx)`, emit quads through `ctx.Add(Quads.…)`. Read live values from `ctx.Strength`,
+     `ctx.Get("key")`, `ctx.Primary`/`Secondary`, `ctx.Time`. Respect `ctx.ReducedMotion`
+     (no jitter/scrolling). Do not allocate per frame; use `Hash.F/S` for per-step randomness.
+4. Register it in `EffectRegistry.CreateDefault()`.
+5. Run the tests: the generic safety tests render every registered effect at max settings and verify the
+   opacity caps, finite geometry, zero output at zero strength and reduced-motion output automatically.
+
+The GUI card, preview, reset, presets normalisation and settings persistence pick the new effect up with
+no further code.
+
+### Shader modes
+
+`ShaderMode` (C#) ↔ `overlay.hlsl`: Solid (feather), NoiseBlocks (cell, density, flicker Hz, secondary mix),
+Scanlines (spacing, thickness, scroll), SoftBand (centre, half-width, axis, noise), Ring (radius, thickness,
+noise), Grid (cell, line, dropout, flicker), EdgeNoise (edge depth, cell, density, flicker), Frame
+(thickness, dash, dropout, flicker). Factories in `Effects/Drawing/Quads.cs`.

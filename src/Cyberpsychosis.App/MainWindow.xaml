@@ -1,0 +1,160 @@
+﻿<Window x:Class="Cyberpsychosis.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Cyberpsychosis.App.Controls"
+        Title="CYBERPSYCHOSIS" Width="1360" Height="900" MinWidth="1080" MinHeight="680"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource B.Bg}"
+        Icon="pack://application:,,,/Assets/cyberpsychosis.ico"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <c:BoolToVisibilityConverter x:Key="BoolVis"/>
+        <c:BoolToVisibilityConverter x:Key="InvBoolVis" Invert="True"/>
+
+        <Style x:Key="NavListItem" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Foreground" Value="{StaticResource B.TextMuted}"/>
+            <Setter Property="FontFamily" Value="{StaticResource F.Mono}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid Background="Transparent">
+                            <Border x:Name="glow" Background="{StaticResource B.CrimsonGlow}" Opacity="0"/>
+                            <Rectangle x:Name="bar" Width="3" HorizontalAlignment="Left" Fill="{StaticResource B.Crimson}" Opacity="0"/>
+                            <StackPanel Orientation="Horizontal" Margin="22,0,8,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="idx" Text="›" Foreground="{StaticResource B.TextFaint}" Margin="0,0,10,0"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                <Setter TargetName="glow" Property="Opacity" Value="0.25"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                <Setter TargetName="bar" Property="Opacity" Value="1"/>
+                                <Setter TargetName="glow" Property="Opacity" Value="0.55"/>
+                                <Setter TargetName="idx" Property="Foreground" Value="{StaticResource B.Crimson}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="Frame" Background="{StaticResource B.Bg}" BorderBrush="{StaticResource B.LineBright}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="40"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="236"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ============ Title bar ============ -->
+            <Border Grid.ColumnSpan="2" Background="{StaticResource B.Void}" BorderBrush="{StaticResource B.Line}" BorderThickness="0,0,0,1"/>
+            <Grid Grid.Column="0" Margin="18,0,0,0" VerticalAlignment="Center" ClipToBounds="False">
+                <TextBlock x:Name="LogoCyan" Text="CYBERPSYCHOSIS" FontFamily="{StaticResource F.Display}" FontSize="19" FontWeight="Bold" Foreground="{StaticResource B.Cyan}" Opacity="0.55">
+                    <TextBlock.RenderTransform><TranslateTransform x:Name="CyanShift" X="-1"/></TextBlock.RenderTransform>
+                </TextBlock>
+                <TextBlock x:Name="LogoRed" Text="CYBERPSYCHOSIS" FontFamily="{StaticResource F.Display}" FontSize="19" FontWeight="Bold" Foreground="{StaticResource B.Crimson}" Opacity="0.75">
+                    <TextBlock.RenderTransform><TranslateTransform x:Name="RedShift" X="1"/></TextBlock.RenderTransform>
+                </TextBlock>
+                <TextBlock Text="CYBERPSYCHOSIS" FontFamily="{StaticResource F.Display}" FontSize="19" FontWeight="Bold" Foreground="{StaticResource B.Text}"/>
+            </Grid>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                <TextBlock Text="{Binding VersionText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" VerticalAlignment="Center"/>
+                <TextBlock Text="  //  NEURAL INTERFERENCE SUITE" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                <!-- Persistent status + stop, visible on every page -->
+                <Border x:Name="StatusPill" VerticalAlignment="Center" Padding="10,3" Margin="0,0,10,0" BorderThickness="1" BorderBrush="{StaticResource B.LineBright}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="{StaticResource B.TextFaint}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource T.Mono}" FontSize="11" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+                <Button Content="■ STOP" Style="{StaticResource Btn.Primary}" Padding="12,4" Margin="0,0,10,0" VerticalAlignment="Center"
+                        Command="{Binding StopCommand}" WindowChrome.IsHitTestVisibleInChrome="True"
+                        Visibility="{Binding IsActive, Converter={StaticResource BoolVis}}" ToolTip="Stop all effects now"/>
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}" Margin="0,0,14,0">
+                    <Run Text="EMERGENCY STOP "/><Run Text="{Binding HotkeyText, Mode=OneWay}" Foreground="{StaticResource B.Crimson}"/>
+                </TextBlock>
+                <Button Content="&#xE921;" Style="{StaticResource Btn.Chrome}" Click="Minimize_Click" ToolTip="Minimise"/>
+                <Button x:Name="MaxButton" Content="&#xE922;" Style="{StaticResource Btn.Chrome}" Click="Maximize_Click" ToolTip="Maximise"/>
+                <Button Content="&#xE8BB;" Style="{StaticResource Btn.ChromeClose}" Click="Close_Click" ToolTip="Close"/>
+            </StackPanel>
+
+            <!-- ============ Navigation rail ============ -->
+            <Border Grid.Row="1" Background="{StaticResource B.Void}" BorderBrush="{StaticResource B.Line}" BorderThickness="0,0,1,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="// INTERFACE" Style="{StaticResource T.Section}" Foreground="{StaticResource B.TextFaint}" Margin="22,18,0,6"/>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}" ItemContainerStyle="{StaticResource NavListItem}" DisplayMemberPath="Label"
+                             KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                    <StackPanel Grid.Row="2" Margin="16,0,16,18">
+                        <Button Command="{Binding ToggleSessionCommand}" Height="58" Cursor="Hand">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <c:ChamferBorder x:Name="bd" Chamfer="10" BorderThickness="1.5" Background="#FF0A2124" BorderBrush="{StaticResource B.Cyan}" AccentBrush="{StaticResource B.Cyan}">
+                                        <TextBlock x:Name="t" Text="START EFFECTS" FontFamily="{StaticResource F.Display}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource B.Cyan}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </c:ChamferBorder>
+                                    <ControlTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                            <Setter TargetName="bd" Property="Background" Value="{StaticResource B.CrimsonDeep}"/>
+                                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource B.Crimson}"/>
+                                            <Setter TargetName="bd" Property="AccentBrush" Value="{StaticResource B.Crimson}"/>
+                                            <Setter TargetName="t" Property="Text" Value="STOP EFFECTS"/>
+                                            <Setter TargetName="t" Property="Foreground" Value="#FFFFE3E8"/>
+                                        </DataTrigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="bd" Property="BorderThickness" Value="2.5"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" Margin="2,10,0,0" TextWrapping="Wrap">
+                            <Run Text="OVERLAY "/><Run Text="{Binding OverlayText, Mode=OneWay}"/>
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" Margin="2,2,0,0" TextWrapping="Wrap"
+                                   Text="NON-DESTRUCTIVE VISUAL OVERLAY · CLICK-THROUGH"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ============ Content ============ -->
+            <Grid Grid.Row="1" Grid.Column="1">
+                <Border Background="{StaticResource B.ScanlineTexture}" IsHitTestVisible="False"/>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="32,22,32,16" DataContext="{Binding CurrentPage}">
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource T.PageTitle}"/>
+                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource T.Body}" Margin="0,2,0,0"/>
+                        <Rectangle Height="1" Fill="{StaticResource B.CrimsonGlow}" Margin="0,14,0,0" HorizontalAlignment="Stretch"/>
+                    </StackPanel>
+                    <ScrollViewer x:Name="PageScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="32,0,22,28">
+                        <ContentControl Content="{Binding CurrentPage}" Focusable="False"/>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

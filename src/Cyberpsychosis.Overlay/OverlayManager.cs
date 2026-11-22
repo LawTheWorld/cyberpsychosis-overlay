@@ -1,0 +1,357 @@
+using System.Diagnostics;
+using System.Numerics;
+using Cyberpsychosis.Core.Diagnostics;
+using Cyberpsychosis.Core.Model;
+using Cyberpsychosis.Core.Rendering;
+using Cyberpsychosis.Effects.Engine;
+using Cyberpsychosis.Platform.Windows;
+using Cyberpsychosis.Platform.Windows.Native;
+using Cyberpsychosis.Rendering;
+using SharpGen.Runtime;
+
+namespace Cyberpsychosis.Overlay;
+
+public enum OverlayState { Stopped, Starting, Running, Stopping, Faulted }
+
+public sealed record OverlayOptions
+{
+    public int FpsCap { get; init; } = 60;
+    public float RenderScale { get; init; } = 1f;
+    public IReadOnlyCollection<string> DisabledMonitors { get; init; } = Array.Empty<string>();
+    public bool AutoQuality { get; init; } = true;
+    public QualityPreset Quality { get; init; } = QualityPreset.Balanced;
+    /// <summary>Stop rendering while an exclusive fullscreen D3D app or presentation mode is active.</summary>
+    public bool YieldToFullscreen { get; init; } = true;
+    /// <summary>Exit the render thread (destroying the overlays) after a few idle seconds with no session.</summary>
+    public bool AutoStopWhenIdle { get; init; } = true;
+
+    public static OverlayOptions From(GlobalSettings g) => new()
+    {
+        FpsCap = Math.Clamp(g.Performance.FpsCap, 15, 144),
+        RenderScale = (float)Math.Clamp(g.Performance.RenderScale, 0.5, 1.0),
+        DisabledMonitors = g.Display.DisabledMonitors.ToArray(),
+        AutoQuality = g.Performance.AutoQuality,
+        Quality = g.Performance.Quality,
+    };
+}
+
+/// <summary>
+/// Runs the overlay on a dedicated render thread: one click-through window + composition swap chain per
+/// enabled monitor, all sharing one Direct3D device. Windows exist only while the thread runs, so
+/// stopping (or the process dying) removes every visual immediately and leaves nothing behind.
+/// </summary>
+public sealed class OverlayManager : IDisposable
+{
+    private readonly EffectEngine _engine;
+    private readonly object _gate = new();
+    private readonly AutoResetEvent _wake = new(false);
+    private Thread? _thread;
+    private volatile bool _stopRequested;
+    private volatile bool _rebuildRequested;
+    private volatile OverlayOptions _options;
+    private volatile PerformanceSnapshot _perf = PerformanceSnapshot.Empty;
+    private volatile OverlayState _state = OverlayState.Stopped;
+
+    public OverlayManager(EffectEngine engine, OverlayOptions options)
+    {
+        _engine = engine;
+        _options = options;
+    }
+
+    public OverlayState State => _state;
+    public PerformanceSnapshot Performance => _perf;
+    public bool IsRunning => _state is OverlayState.Running or OverlayState.Starting;
+    public string? LastError { get; private set; }
+
+    /// <summary>Raised on the render thread whenever the state changes.</summary>
+    public event Action<OverlayState>? StateChanged;
+
+    public void UpdateOptions(OverlayOptions options)
+    {
+        var old = _options;
+        _options = options;
+        if (Math.Abs(old.RenderScale - options.RenderScale) > 0.001f || !old.DisabledMonitors.SequenceEqual(options.DisabledMonitors))
+            _rebuildRequested = true;
+        _wake.Set();
+    }
+
+    /// <summary>Wakes the render thread so queued engine commands are processed right away.</summary>
+    public void Wake() => _wake.Set();
+
+    /// <summary>Starts the render thread if it is not running. Safe to call repeatedly.</summary>
+    public void EnsureRunning()
+    {
+        lock (_gate)
+        {
+            if (_thread is { IsAlive: true } && !_stopRequested) { _wake.Set(); return; }
+            if (_thread is { IsAlive: true }) _thread.Join(TimeSpan.FromSeconds(2));
+            _stopRequested = false;
+            SetState(OverlayState.Starting);
+            _thread = new Thread(RenderThread) { IsBackground = true, Name = "Cyberpsychosis.Render" };
+            _thread.SetApartmentState(ApartmentState.MTA);
+            _thread.Start();
+        }
+    }
+
+    /// <summary>
+    /// Stops rendering and destroys all overlay windows. Returns false if the render thread did not
+    /// exit within the timeout (the caller should then escalate, e.g. terminate the process).
+    /// </summary>
+    public bool Stop(TimeSpan timeout)
+    {
+        Thread? t;
+        lock (_gate)
+        {
+            t = _thread;
+            if (t is null || !t.IsAlive) { SetState(OverlayState.Stopped); return true; }
+            _stopRequested = true;
+            SetState(OverlayState.Stopping);
+        }
+        _wake.Set();
+        var ok = t.Join(timeout);
+        if (!ok) Log.Error($"Render thread did not stop within {timeout.TotalMilliseconds} ms.");
+        return ok;
+    }
+
+    private void SetState(OverlayState s)
+    {
+        if (_state == s) return;
+        _state = s;
+        try { StateChanged?.Invoke(s); } catch (Exception ex) { Log.Error("StateChanged handler failed", ex); }
+    }
+
+    private sealed class Target(OverlayWindow window, CompositionSurface surface, DisplaySurface display) : IDisposable
+    {
+        public OverlayWindow Window { get; } = window;
+        public CompositionSurface Surface { get; } = surface;
+        public DisplaySurface Display { get; } = display;
+        public void Dispose() { Surface.Dispose(); Window.Dispose(); }
+    }
+
+    private void RenderThread()
+    {
+        NativeMethods.SetThreadDpiAwarenessContext(NativeMethods.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        var targets = new List<Target>();
+        var surfaces = new List<DisplaySurface>();
+        GraphicsDevice? gd = null;
+        var batch = new QuadBatch(2048);
+        var perf = new PerformanceMonitor();
+        var deviceLossTimes = new Queue<double>();
+        var clock = Stopwatch.StartNew();
+        var exitReason = "stop requested";
+        try
+        {
+            using var timer = new FrameTimer(_wake);
+            gd = GraphicsDevice.Create();
+            Build(gd, targets, surfaces);
+            SetState(OverlayState.Running);
+            Log.Info($"Overlay running on {targets.Count} display(s).");
+
+            var last = clock.Elapsed.TotalSeconds;
+            var topmostTimer = 0.0;
+            var fullscreenTimer = 1.0;
+            var yielding = false;
+            var idleSeconds = 0.0;
+            var needsClear = true;
+            var consecutiveErrors = 0;
+
+            while (!_stopRequested)
+            {
+                if (!OverlayWindow.PumpMessages()) { exitReason = "WM_QUIT"; break; }
+                var opts = _options;
+
+                if (_rebuildRequested)
+                {
+                    _rebuildRequested = false;
+                    Teardown(targets, surfaces);
+                    Build(gd, targets, surfaces);
+                    needsClear = true;
+                }
+
+                var now = clock.Elapsed.TotalSeconds;
+                var dt = now - last;
+                last = now;
+
+                fullscreenTimer += dt;
+                if (opts.YieldToFullscreen && fullscreenTimer >= 1.0)
+                {
+                    fullscreenTimer = 0;
+                    var y = FullscreenDetector.ShouldYield();
+                    if (y != yielding) Log.Info(y ? "Exclusive fullscreen detected: pausing overlay." : "Fullscreen ended: resuming overlay.");
+                    yielding = y;
+                }
+
+                _engine.Quality = Math.Min(PerformanceMonitor.PresetCap(opts.Quality), perf.AdaptiveQuality);
+                _engine.Update(dt, surfaces);
+                var hasContent = _engine.InstanceCount > 0 && !yielding;
+
+                if (hasContent || needsClear)
+                {
+                    var frameStart = clock.Elapsed.TotalMilliseconds;
+                    var quads = 0;
+                    try
+                    {
+                        foreach (var t in targets)
+                        {
+                            batch.Clear();
+                            if (hasContent) quads += _engine.Render(t.Display, batch);
+                            var r = t.Surface.RenderAndPresent(batch.AsSpan(), new Vector2(t.Display.Bounds.X, t.Display.Bounds.Y), (float)now);
+                            if (r.Failure)
+                            {
+                                if (GraphicsDevice.IsDeviceLost(r)) throw new DeviceLostException(r);
+                                Log.Warn($"Present returned 0x{r.Code:X8}.");
+                            }
+                        }
+                        consecutiveErrors = 0;
+                        needsClear = hasContent; // render one final transparent frame after content ends
+                    }
+                    catch (Exception ex) when (ex is DeviceLostException or SharpGenException)
+                    {
+                        var reason = ex is DeviceLostException dl ? dl.Result : gd.DeviceRemovedReason;
+                        Log.Warn($"Graphics device lost or failed (0x{reason.Code:X8}); recovering.");
+                        deviceLossTimes.Enqueue(now);
+                        while (deviceLossTimes.Count > 0 && now - deviceLossTimes.Peek() > 60) deviceLossTimes.Dequeue();
+                        if (deviceLossTimes.Count > 3) throw new InvalidOperationException("Graphics device lost repeatedly; stopping overlay safely.", ex);
+                        Teardown(targets, surfaces);
+                        gd.Dispose();
+                        gd = null;
+                        Thread.Sleep(250);
+                        gd = GraphicsDevice.Create();
+                        Build(gd, targets, surfaces);
+                        _engine.Enqueue(new EngineCommand(EngineCommandKind.ClearInstances));
+                        needsClear = true;
+                        continue;
+                    }
+                    catch (Exception ex)
+                    {
+                        if (++consecutiveErrors > 5) throw;
+                        Log.Error("Render frame failed", ex);
+                    }
+                    perf.RecordFrame(clock.Elapsed.TotalMilliseconds - frameStart, dt, opts.FpsCap, opts.AutoQuality);
+                    if (quads > 0 || hasContent) PublishPerf(perf, quads, targets.Count, gd, yielding, false);
+                }
+                else
+                {
+                    perf.Tick(dt);
+                    PublishPerf(perf, 0, targets.Count, gd, yielding, true);
+                }
+
+                topmostTimer += dt;
+                if (topmostTimer > 2.0)
+                {
+                    topmostTimer = 0;
+                    foreach (var t in targets) t.Window.ReassertTopmost();
+                }
+
+                // Self-stop when idle (no session, no preview) so no windows linger.
+                if (opts.AutoStopWhenIdle && !_engine.SessionActive && _engine.InstanceCount == 0) idleSeconds += dt;
+                else idleSeconds = 0;
+                if (idleSeconds > 2.5)
+                {
+                    lock (_gate)
+                    {
+                        // Re-check under the lock so a racing EnsureRunning() is not lost.
+                        if (!_engine.SessionActive && _engine.InstanceCount == 0 && !_engine.HasPendingCommands)
+                        {
+                            _stopRequested = true;
+                            exitReason = "idle";
+                            break;
+                        }
+                    }
+                }
+
+                var frameBudget = 1.0 / Math.Max(15, opts.FpsCap);
+                var spent = clock.Elapsed.TotalSeconds - now;
+                timer.Wait(hasContent ? frameBudget - spent : 0.1);
+            }
+        }
+        catch (Exception ex)
+        {
+            LastError = ex.Message;
+            Log.Error("Overlay render thread failed; overlays removed", ex);
+            exitReason = "error";
+        }
+        finally
+        {
+            Teardown(targets, surfaces);
+            try { gd?.Dispose(); } catch (Exception ex) { Log.Warn($"Device dispose failed: {ex.Message}"); }
+            _perf = PerformanceSnapshot.Empty;
+            Log.Info($"Overlay stopped ({exitReason}).");
+            lock (_gate)
+            {
+                SetState(exitReason == "error" ? OverlayState.Faulted : OverlayState.Stopped);
+            }
+        }
+    }
+
+    private void PublishPerf(PerformanceMonitor perf, int quads, int displays, GraphicsDevice? gd, bool yielding, bool idle)
+    {
+        var old = _perf;
+        if (Math.Abs(old.Fps - perf.Fps) < 0.5 && Math.Abs(old.CpuFrameMs - perf.CpuFrameMs) < 0.05 && old.QuadsLastFrame == quads
+            && old.Displays == displays && old.YieldingToFullscreen == yielding && old.Idle == idle && Math.Abs(old.Quality - perf.AdaptiveQuality) < 0.01)
+            return;
+        _perf = new PerformanceSnapshot
+        {
+            Fps = perf.Fps,
+            CpuFrameMs = perf.CpuFrameMs,
+            Quality = Math.Min(PerformanceMonitor.PresetCap(_options.Quality), perf.AdaptiveQuality),
+            QuadsLastFrame = quads,
+            Displays = displays,
+            Adapter = gd?.AdapterName ?? "",
+            SoftwareRenderer = gd?.IsWarp ?? false,
+            YieldingToFullscreen = yielding,
+            Idle = idle,
+        };
+    }
+
+    private void Build(GraphicsDevice gd, List<Target> targets, List<DisplaySurface> surfaces)
+    {
+        var opts = _options;
+        var monitors = Monitors.Enumerate();
+        for (var i = 0; i < monitors.Count; i++)
+        {
+            var m = monitors[i];
+            if (opts.DisabledMonitors.Contains(m.DeviceName)) continue;
+            OverlayWindow? w = null;
+            try
+            {
+                w = new OverlayWindow(m);
+                w.DisplayChanged += () => _rebuildRequested = true;
+                var cs = new CompositionSurface(gd, w.Handle, m.Bounds.Width, m.Bounds.Height, opts.RenderScale);
+                w.Show();
+                var display = m.ToSurface(i);
+                targets.Add(new Target(w, cs, display));
+                surfaces.Add(display);
+                if (!w.VerifyClickThrough()) Log.Warn($"Click-through verification failed on {m.DeviceName}.");
+                Log.Info($"Overlay on {m.DeviceName}: {m.Bounds.Width}x{m.Bounds.Height} at ({m.Bounds.Left},{m.Bounds.Top}), DPI {m.Dpi}, render scale {opts.RenderScale:0.00}.");
+            }
+            catch (Exception ex)
+            {
+                w?.Dispose();
+                Log.Error($"Could not create overlay on {m.DeviceName}; skipping that display", ex);
+            }
+        }
+    }
+
+    private static void Teardown(List<Target> targets, List<DisplaySurface> surfaces)
+    {
+        foreach (var t in targets)
+        {
+            try { t.Window.Hide(); t.Dispose(); }
+            catch (Exception ex) { Log.Warn($"Overlay teardown error: {ex.Message}"); }
+        }
+        targets.Clear();
+        surfaces.Clear();
+    }
+
+    public void Dispose()
+    {
+        Stop(TimeSpan.FromSeconds(2));
+        _wake.Dispose();
+    }
+
+    private sealed class DeviceLostException(Result result) : Exception($"Device lost: 0x{result.Code:X8}")
+    {
+        public Result Result { get; } = result;
+    }
+}

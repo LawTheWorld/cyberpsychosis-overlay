@@ -1,0 +1,123 @@
+# Architecture
+
+## Solution layout
+
+```
+Cyberpsychosis.slnx
+src/
+  Cyberpsychosis.Core              net10.0   settings model, JSON store, profiles, instability, safety, logging, render primitives
+  Cyberpsychosis.Effects           net10.0   effect definitions, effect engine/scheduler, built-in presets (no Windows/GPU deps)
+  Cyberpsychosis.Platform.Windows  win       Win32 interop: overlay window, monitors/DPI, hotkey thread, startup opt-in, frame timer
+  Cyberpsychosis.Rendering         win       Direct3D 11 device, DirectComposition swap chains, HLSL compile + cache, offscreen target
+  Cyberpsychosis.Overlay           win       OverlayManager (render thread, multi-monitor, device-loss recovery), PerformanceMonitor
+  Cyberpsychosis.App               win/WPF   ApplicationHost, tray, MVVM view-models, themed views, QA tools
+shaders/overlay.hlsl                         the single overlay shader (embedded into Rendering)
+tests/Cyberpsychosis.Tests                   xUnit tests for Core + Effects (no GPU needed)
+tools/Cyberpsychosis.OverlaySmoke            real-overlay smoke test
+tools/make-icon.ps1                          regenerates assets/cyberpsychosis.ico (procedural, original)
+```
+
+Effects never touch Windows or the GPU: they emit `QuadInstance` records through an
+`EffectRenderContext`. That keeps them unit-testable and lets the same code drive the screen overlay
+and the in-app monitor.
+
+## Mapping to the requested components
+
+| Requested component | Implementation |
+|---|---|
+| ApplicationHost | `App/Services/ApplicationHost.cs` (+ `App.xaml.cs` for single instance, tray, startup flags) |
+| OverlayManager | `Overlay/OverlayManager.cs` |
+| GraphicsRenderer | `Rendering/GraphicsDevice.cs`, `CompositionSurface.cs`, `OffscreenTarget.cs`, `ShaderCompiler.cs` |
+| EffectManager / AnomalyDirector (basic) | `Effects/Engine/EffectEngine.cs` (registry, instances, scheduler) — a richer director is Phase 5 |
+| InstabilityController | `Core/Instability/InstabilityController.cs` |
+| WindowTracker | not yet (Phase 4) |
+| CaptureManager | not yet (Phase 7, opt-in) |
+| ProfileManager | `Core/Profiles/ProfileManager.cs`, presets in `Effects/Presets/BuiltInPresets.cs` |
+| AudioManager | not yet (Phase 8) |
+| PerformanceMonitor | `Overlay/PerformanceMonitor.cs` |
+| ControlPanel | `App/MainWindow.xaml`, `App/Views/Pages.xaml`, `App/ViewModels/*` |
+| SafetyController | `ApplicationHost.EmergencyStop` + `GlobalHotkeyService` + `Core/Safety/FlashGuard.cs` + `EffectRenderContext.Add` caps |
+
+## Threads
+
+| Thread | Owns | Notes |
+|---|---|---|
+| UI (WPF dispatcher) | view-models, settings object, tray icon | Publishes immutable `EngineConfig` snapshots and enqueues `EngineCommand`s. |
+| `Cyberpsychosis.Render` | overlay windows, D3D device, swap chains, `EffectEngine` updates | Exists only while effects or a preview run. Exits by itself after ~2.5 s idle. |
+| `Cyberpsychosis.Hotkey` | `RegisterHotKey` + its message loop | Independent, so the emergency stop works if UI or render thread stall. |
+| `Cyberpsychosis.Monitor` | private engine + offscreen D3D target | Runs only while the Effects page is visible. |
+
+Cross-thread communication is limited to: `EffectEngine.Publish` (volatile swap of an immutable config),
+`EffectEngine.Enqueue` (concurrent queue), and read-only stats/performance snapshots (immutable records).
+
+## Overlay technique
+
+Each enabled monitor gets one popup window:
+
+```
+WS_POPUP
+WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP
+SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA)
+WM_NCHITTEST -> HTTRANSPARENT, WM_MOUSEACTIVATE -> MA_NOACTIVATE
+```
+
+- `WS_EX_LAYERED | WS_EX_TRANSPARENT` makes the system hit test skip the window, so all mouse input
+  reaches the windows underneath. Verified at runtime with `WindowFromPoint` (logged) and by the smoke test.
+- `WS_EX_NOREDIRECTIONBITMAP`: the window has no GDI surface; its content is a DirectComposition visual
+  whose content is a `CreateSwapChainForComposition` swap chain (`B8G8R8A8`, flip-sequential,
+  **premultiplied alpha**). DWM composes it with per-pixel transparency.
+- `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`: never takes focus, never appears in Alt+Tab or the taskbar.
+- The render thread is per-monitor-v2 DPI aware, so windows and swap chains are sized in physical pixels.
+- Topmost order is re-asserted every 2 s without activation. Other topmost windows can still appear above.
+- `WM_DISPLAYCHANGE` / `WM_DPICHANGED` trigger a rebuild of all windows and swap chains.
+
+### Known Windows constraints
+
+- The secure desktop (UAC, Ctrl+Alt+Del, lock screen) is a different desktop: the overlay cannot and
+  does not attempt to appear there.
+- Exclusive-fullscreen Direct3D apps bypass DWM composition. The overlay detects this
+  (`SHQueryUserNotificationState`) and stops drawing until it ends. It never tries to inject into games.
+  Borderless-windowed games are normal windows, so the overlay draws over them.
+- `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` is intentionally **not** used yet, so screenshots
+  and recordings include the effects. Phase 7 will use it on overlays to avoid capture recursion.
+
+## Rendering pipeline
+
+One draw call per monitor per frame:
+
+1. `EffectEngine.Render(surface, batch)` → each instance emits `QuadInstance`s (80 bytes: rect, two
+   colours, 8 params incl. mode, seed, additive factor, animation time).
+2. `GraphicsDevice.Draw` copies the batch into a dynamic structured buffer (`Map(WriteDiscard)`),
+   binds it as an SRV and issues `DrawInstanced(4, n)` with a triangle strip generated from
+   `SV_VertexID` — there is no vertex buffer or input layout.
+3. `overlay.hlsl` picks a procedural pattern per instance: solid/feathered, noise blocks, scanlines,
+   soft band, ring, grid, edge noise, dashed frame. Output is premultiplied; the additive factor lowers
+   output alpha so colour adds light instead of covering.
+4. `Present(0)` on the composition swap chain. Frame pacing uses a high-resolution waitable timer.
+
+When no effect is active the thread renders one final transparent frame and then stops presenting.
+
+Shaders are compiled at runtime with the system `d3dcompiler_47.dll` and cached by content hash in
+`%APPDATA%\Cyberpsychosis\shadercache`.
+
+Device loss (`DXGI_ERROR_DEVICE_REMOVED/RESET`) tears down and recreates the device and every swap chain.
+More than three losses in a minute stops the overlay safely (state `Faulted`, user notified).
+
+## Effect engine
+
+- `EffectRegistry` lists definitions; the GUI and presets are generated from their `EffectMetadata`
+  (parameters are data: slider/colour/choice descriptors with ranges and defaults).
+- `EngineConfig.Build(settings)` resolves every effect into an immutable `ResolvedEffectConfig`
+  (effective strength = configured × master, 0 when disabled). Instances read the *current* config
+  each frame, so every GUI change is visible immediately, including on running instances.
+- Scheduler per update: Poisson probability from `frequency/min × master frequency × density(instability) × quality`,
+  filtered by enable state, minimum instability, per-effect cooldown, global cooldown, simultaneous budget,
+  one screen-wide instance per type, and a 0.4× penalty for the two most recent effects; one weighted pick per tick.
+- Previews bypass scheduling, use the configured strength, and are queued (not dropped) when the
+  photosensitivity guard defers a large-area onset.
+
+## Settings
+
+`AppSettings` = `ExperienceSettings` (what profiles store) + `GlobalSettings` (performance, safety,
+hotkey, displays, general). JSON via System.Text.Json, written atomically (temp + rename), sanitised and
+clamped on load; an unreadable file is backed up as `settings.json.corrupt-*` and replaced by defaults.
