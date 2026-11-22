@@ -134,6 +134,31 @@ public class ImprovedEffectTests
         });
     }
 
+    private int NoiseQuads(double shatter, bool reduced = false)
+    {
+        var s = TestHelpers.DefaultSettings(_registry);
+        s.Experience.MasterIntensity = 1;
+        s.Global.Safety.ReducedMotion = reduced;
+        var es = s.Experience.Effects[DigitalNoiseEffect.Id];
+        es.Enabled = true;
+        es.Values[ParamKeys.Strength] = 1;
+        es.Values[ParamKeys.Duration] = 3;
+        es.Values["cluster"] = 1;
+        es.Values["shatter"] = shatter;
+        var engine = TestHelpers.Engine(_registry, s, 12);
+        engine.Spawn(_registry.Find(DigitalNoiseEffect.Id)!, TestHelpers.Primary);
+        return Frames(engine, new QuadBatch(4096), 150);
+    }
+
+    [Fact]
+    public void DigitalNoise_ShatterSplitsBlocksIntoShards_OffInReducedMotion()
+    {
+        var whole = NoiseQuads(0);
+        var shattered = NoiseQuads(1);
+        Assert.True(shattered > whole * 1.3, $"shattered {shattered} vs whole {whole}");
+        Assert.Equal(NoiseQuads(0, reduced: true), NoiseQuads(1, reduced: true));
+    }
+
     [Fact]
     public void DataTearing_OldSettingsWithoutFragmentation_GetDefault()
     {

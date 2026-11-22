@@ -32,6 +32,8 @@ public sealed class DigitalNoiseEffect : EffectDefinition
             ParameterDescriptor.ColorParam(ParamKeys.SecondaryColor, "Secondary", "#29F3FF"),
             new() { Key = "cluster", Label = "Cluster size", Min = 0.2, Max = 1, Default = 0.5, DisplayScale = 100, Unit = "%", DisplayFormat = "0", Description = "Spread and number of blocks in a cluster." },
             new() { Key = "cell", Label = "Noise grain", Min = 2, Max = 16, Default = 4, Step = 1, Unit = "px", DisplayFormat = "0", Description = "Size of individual noise cells." },
+            new() { Key = "shatter", Label = "Shatter", Min = 0, Max = 1, Default = 0.4, DisplayScale = 100, Unit = "%", DisplayFormat = "0",
+                    Description = "How often blocks split into scattered shards that snap back together (0 = original behaviour)." },
         ],
     };
 
@@ -78,6 +80,7 @@ public sealed class DigitalNoiseEffect : EffectDefinition
             var cell = ctx.Get("cell", 4) * ctx.Dpi;
             var step = ctx.ReducedMotion ? 0 : (int)(ctx.Time * 9);
             var flicker = ctx.ReducedMotion ? 2f : 12f;
+            var shatter = MathUtil.Clamp01(ctx.Get("shatter", 0.4f));
             for (var i = 0; i < _blocks.Length; i++)
             {
                 ref readonly var bl = ref _blocks[i];
@@ -89,6 +92,23 @@ public sealed class DigitalNoiseEffect : EffectDefinition
                 {
                     var c = Hash.F(Seed, i) < 0.6f ? ctx.Primary : ctx.Secondary;
                     ctx.Add(Quads.Solid(r, c, 0.75f, 0, 0.5f));
+                }
+                else if (!ctx.ReducedMotion && Hash.F(Seed + 11, i, step / 2) < shatter * 0.6f)
+                {
+                    // Pixel fragmentation (Session B, §A): the block splits into shards that scatter by quantised
+                    // offsets and snap back on the next step pair. Same colours and alpha as the whole block.
+                    var cols = 2 + (int)(Hash.F(Seed + 12, i, step / 2) * 1.999f);
+                    var rows = r.Height > 12 * ctx.Dpi ? 2 : 1;
+                    var sw = r.Width / cols;
+                    var sh = r.Height / rows;
+                    var scatter = (4 + 10 * s) * ctx.Dpi;
+                    for (var k = 0; k < cols * rows; k++)
+                    {
+                        var dx = MathF.Round(Hash.S(Seed + 13, i * 8 + k, step) * scatter / cell) * cell;
+                        var dy = MathF.Round(Hash.S(Seed + 14, i * 8 + k, step) * scatter * 0.5f / cell) * cell;
+                        var shard = new RectF(r.X + (k % cols) * sw + dx, r.Y + (k / cols) * sh + dy, sw - ctx.Dpi, sh - ctx.Dpi);
+                        ctx.Add(Quads.NoiseBlocks(shard, ctx.Primary, ctx.Secondary, 0.9f, cell, 0.35f + 0.4f * s, flicker, 0.28f, Seed + i * 13 + k, ctx.Time));
+                    }
                 }
                 else
                 {

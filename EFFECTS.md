@@ -12,7 +12,7 @@ for disabled effects too.
 
 | Code | Effect | Category | Screen-wide | Min. instability | Specific settings |
 |---|---|---|---|---|---|
-| B1 | **Digital Noise** — clusters of corrupted signal blocks that flicker, hop sideways in quantised steps and dissolve, with thin chromatic bars | Desktop Interference | no | 0 | cluster size, noise grain |
+| B1 | **Digital Noise** — clusters of corrupted signal blocks that flicker, hop sideways in quantised steps and dissolve, with thin chromatic bars | Desktop Interference | no | 0; blocks also shatter into scattered shards that snap back (Session B) | cluster size, noise grain, shatter |
 | A4 | **Horizontal Data Tearing** (synthetic) — thin strips inside a horizontal band that break into separately displaced fragments, shear across the band and occasionally snap in hard tear frames, each with a dark shadow and asymmetric red/cyan copies | Screen Distortion | no | 0 | strips, displacement, fragmentation |
 | B2 | **Scanline Disruption** — faint scrolling scanlines over a display plus slowly rolling soft interference bands with a bright tracking line, plus broken chroma-split scanline segments and thin hold slips (line corruption) | Desktop Interference | yes | 0 | line spacing, interference bands, line corruption |
 | B4 | **Corrupted Grid** — a calibration grid with dropped segments, corner brackets, ruler ticks and a scanning sweep | Desktop Interference | no (large-area if big) | 15 | cell size, coverage |
