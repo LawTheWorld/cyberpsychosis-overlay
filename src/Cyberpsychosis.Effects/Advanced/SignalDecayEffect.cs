@@ -27,7 +27,7 @@ public sealed class SignalDecayEffect : EffectDefinition
         Code = "X3",
         Name = "Signal Decay",
         Description = "A region loses signal step by step: grey veil, growing dropout blocks, thickening snow, rolling hold lines and a draining signal meter, then snaps back.",
-        Category = EffectCategory.DesktopInterference,
+        Category = AdvancedCategories.Interference,
         MinInstability = 5,
         Weight = 0.9,
         Parameters =

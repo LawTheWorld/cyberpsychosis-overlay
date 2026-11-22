@@ -25,7 +25,7 @@ public sealed class OpticalRecalibrationEffect : EffectDefinition
         Code = "X10",
         Name = "Optical Recalibration",
         Description = "Misaligned focus brackets converge on a target with a damped wobble while a calibration line sweeps across, rulers tick and a focus ring pulls in to lock.",
-        Category = EffectCategory.HudEffects,
+        Category = AdvancedCategories.Hud,
         MinInstability = 0,
         Weight = 0.8,
         Parameters =

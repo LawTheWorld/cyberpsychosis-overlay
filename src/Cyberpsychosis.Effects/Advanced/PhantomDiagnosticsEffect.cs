@@ -30,7 +30,7 @@ public sealed class PhantomDiagnosticsEffect : EffectDefinition
         Code = "X8",
         Name = "Phantom Diagnostics",
         Description = "Fictional cyberware diagnostic panels scan in near the edges with scrambling titles, drifting and spiking meters and blinking status words.",
-        Category = EffectCategory.HudEffects,
+        Category = AdvancedCategories.Hud,
         MinInstability = 10,
         Weight = 0.9,
         Parameters =

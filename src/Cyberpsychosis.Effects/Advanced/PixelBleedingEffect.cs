@@ -27,7 +27,7 @@ public sealed class PixelBleedingEffect : EffectDefinition
         Code = "X5",
         Name = "Pixel Bleeding",
         Description = "Corrupted colour blocks leak their colour as smears that drip down or bleed sideways, fading along their length.",
-        Category = EffectCategory.DesktopInterference,
+        Category = AdvancedCategories.Interference,
         MinInstability = 5,
         Weight = 0.9,
         Parameters =

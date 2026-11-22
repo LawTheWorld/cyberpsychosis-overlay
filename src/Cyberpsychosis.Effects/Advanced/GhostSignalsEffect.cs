@@ -24,7 +24,7 @@ public sealed class GhostSignalsEffect : EffectDefinition
         Code = "X9",
         Name = "Ghost Signals",
         Description = "Faint dotted waveforms drift across the display, beating in and out against each other over soft rolling interference bands.",
-        Category = EffectCategory.DesktopInterference,
+        Category = AdvancedCategories.Interference,
         ScreenWide = true,
         MinInstability = 0,
         Weight = 0.8,

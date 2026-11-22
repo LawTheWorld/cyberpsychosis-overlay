@@ -23,7 +23,7 @@ public sealed class DataRotEffect : EffectDefinition
         Code = "X7",
         Name = "Data Rot",
         Description = "Corrupted cells with a shifting hex-like texture spread slowly from a few seed points with a glowing ragged front, then recede.",
-        Category = EffectCategory.DesktopInterference,
+        Category = AdvancedCategories.Interference,
         MinInstability = 15,
         Weight = 0.8,
         Parameters =
