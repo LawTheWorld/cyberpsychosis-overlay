@@ -130,4 +130,29 @@ public class AdvancedEffectTests
         }
         Assert.True(Quads(14) > Quads(3) * 2);
     }
+
+    [Fact]
+    public void ChromaticShockwave_IsLargeArea_AndNeedsAFlashToken()
+    {
+        var s = TestHelpers.DefaultSettings(_registry);
+        s.Global.Safety.MaxFlashesPerSecond = 1;
+        var engine = TestHelpers.Engine(_registry, s);
+        var def = _registry.Find(ChromaticShockwaveEffect.Id)!;
+        var first = engine.Spawn(def, TestHelpers.Primary);
+        Assert.NotNull(first);
+        Assert.True(first!.IsLargeArea);
+        Assert.Null(engine.Spawn(def, TestHelpers.Primary)); // second onset within the same second is refused
+    }
+
+    [Fact]
+    public void ChromaticShockwave_EchoFrontsAddRings()
+    {
+        int Quads(double echoes)
+        {
+            var engine = EngineFor(ChromaticShockwaveEffect.Id, e => { e.Values["echoes"] = echoes; e.Values["shards"] = 0; }, seed: 3);
+            engine.Spawn(_registry.Find(ChromaticShockwaveEffect.Id)!, TestHelpers.Primary);
+            return RenderFrames(engine, 50, new QuadBatch(4096));
+        }
+        Assert.Equal(Quads(0) + 6, Quads(2));
+    }
 }
