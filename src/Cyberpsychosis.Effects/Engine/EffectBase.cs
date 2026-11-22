@@ -23,8 +23,20 @@ public sealed class SpawnContext
     public required bool IsPreview { get; init; }
     public required bool ReducedMotion { get; init; }
     public double Quality { get; init; } = 1;
+    /// <summary>Latest window positions (bounds only). Empty when window tracking is unavailable.</summary>
+    public WindowSnapshot Windows { get; init; } = WindowSnapshot.Empty;
+    /// <summary>Screen coverage 0.1..1 from the active profile: scales region sizes.</summary>
+    public double Coverage { get; init; } = 0.5;
+    /// <summary>Strength multiplier applied by the anomaly director to staged spawns (1 for normal spawns).</summary>
+    public double StrengthScale { get; init; } = 1;
+    /// <summary>Overrides the configured duration (event stages).</summary>
+    public double? DurationOverride { get; init; }
+    /// <summary>Region an event is concentrated on; effects that target a region should prefer it.</summary>
+    public RectF? Focus { get; init; }
+    /// <summary>Window an event is concentrated on (handle), if any.</summary>
+    public long? FocusWindow { get; init; }
     /// <summary>Strength used for this spawn (configured strength for previews, effective strength otherwise).</summary>
-    public double Strength => IsPreview ? Config.ConfiguredStrength : Config.EffectiveStrength;
+    public double Strength => Math.Clamp((IsPreview ? Config.ConfiguredStrength : Config.EffectiveStrength) * StrengthScale, 0, 1);
 }
 
 /// <summary>
@@ -38,7 +50,8 @@ public abstract class EffectInstance
         Id = ctx.Config.Metadata.Id;
         Surface = ctx.Surface;
         IsPreview = ctx.IsPreview;
-        Duration = Math.Max(0.05, ctx.Config.Duration);
+        Duration = Math.Max(0.05, ctx.DurationOverride ?? ctx.Config.Duration);
+        StrengthScale = Math.Clamp(ctx.StrengthScale, 0, 2);
         Seed = ctx.Random.Next(1 << 20);
         Random = new SeededRandom(Seed);
     }
@@ -47,6 +60,10 @@ public abstract class EffectInstance
     public DisplaySurface Surface { get; }
     public bool IsPreview { get; }
     public int Seed { get; }
+    /// <summary>Strength multiplier from the anomaly director (1 for normal spawns).</summary>
+    public double StrengthScale { get; }
+    /// <summary>True if this instance was spawned as part of a coordinated event.</summary>
+    public bool IsEventStage { get; internal set; }
     /// <summary>Per-instance deterministic random source (seeded from the engine RNG).</summary>
     protected IRandomSource Random { get; }
 
@@ -120,12 +137,19 @@ public sealed class EffectRenderContext
     public Vector4 Secondary => Config.Secondary;
     public float Dpi => Surface.DpiScale;
     public int QuadsAdded { get; private set; }
+    /// <summary>Latest window positions (bounds only).</summary>
+    public WindowSnapshot Windows { get; private set; } = WindowSnapshot.Empty;
+    /// <summary>Screen coverage 0.1..1.</summary>
+    public float Coverage { get; private set; } = 0.5f;
 
     private float _alphaScale;
 
     internal void Begin(QuadBatch batch, DisplaySurface surface, EffectInstance inst, ResolvedEffectConfig cfg,
-                        bool reducedMotion, double quality, double maxLargeAreaOpacity)
+                        bool reducedMotion, double quality, double maxLargeAreaOpacity,
+                        WindowSnapshot? windows = null, double coverage = 0.5)
     {
+        Windows = windows ?? WindowSnapshot.Empty;
+        Coverage = (float)Math.Clamp(coverage, 0.1, 1);
         _batch = batch;
         Surface = surface;
         Instance = inst;
@@ -133,7 +157,7 @@ public sealed class EffectRenderContext
         ReducedMotion = reducedMotion;
         Quality = quality;
         MaxLargeAreaOpacity = maxLargeAreaOpacity;
-        var strength = inst.IsPreview ? cfg.ConfiguredStrength : cfg.EffectiveStrength;
+        var strength = Math.Clamp((inst.IsPreview ? cfg.ConfiguredStrength : cfg.EffectiveStrength) * inst.StrengthScale, 0, 1);
         Strength = (float)strength;
         Time = (float)inst.LocalTime;
         // Strength gate: an effect at 0% strength (or disabled, or master at 0%) renders nothing.

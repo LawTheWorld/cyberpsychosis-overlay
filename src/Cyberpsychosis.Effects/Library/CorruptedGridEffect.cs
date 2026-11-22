@@ -17,7 +17,7 @@ public sealed class CorruptedGridEffect : EffectDefinition
         Code = "B4",
         Name = "Corrupted Grid",
         Description = "A calibration grid flickers into existence with missing segments, corner brackets and a scanning sweep.",
-        Category = EffectCategory.DesktopInterference,
+        Category = EffectCategory.DigitalInterference,
         MinInstability = 15,
         Weight = 0.8,
         Parameters =

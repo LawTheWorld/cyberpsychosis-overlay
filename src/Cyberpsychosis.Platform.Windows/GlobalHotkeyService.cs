@@ -35,9 +35,13 @@ public sealed class GlobalHotkeyService : IDisposable
     public event Action? Pressed;
     public HotkeySettings? Active { get; private set; }
 
-    public GlobalHotkeyService()
+    private readonly string _purpose;
+
+    /// <param name="purpose">Name used in log messages ("Emergency", "Pause").</param>
+    public GlobalHotkeyService(string purpose = "Emergency")
     {
-        _thread = new Thread(Loop) { IsBackground = true, Name = "Cyberpsychosis.Hotkey" };
+        _purpose = purpose;
+        _thread = new Thread(Loop) { IsBackground = true, Name = "Cyberpsychosis.Hotkey." + purpose };
         _thread.Start();
         _ready.Wait(TimeSpan.FromSeconds(5));
     }
@@ -55,11 +59,11 @@ public sealed class GlobalHotkeyService : IDisposable
             active = RegisterExact(f);
             if (active is not null)
             {
-                Log.Warn($"Emergency hotkey {preferred} unavailable; using fallback {f}.");
+                Log.Warn($"{_purpose} hotkey {preferred} unavailable; using fallback {f}.");
                 return active;
             }
         }
-        Log.Error("No emergency hotkey could be registered. Use the tray menu or dashboard to stop effects.");
+        Log.Error($"No {_purpose.ToLowerInvariant()} hotkey could be registered. Use the tray menu or dashboard instead.");
         return null;
     }
 
@@ -82,7 +86,7 @@ public sealed class GlobalHotkeyService : IDisposable
             switch (msg.message)
             {
                 case WM_HOTKEY when (int)msg.wParam == HotkeyId:
-                    Log.Info("Emergency hotkey pressed.");
+                    Log.Info($"{_purpose} hotkey pressed.");
                     try { Pressed?.Invoke(); } catch (Exception ex) { Log.Error("Hotkey handler failed", ex); }
                     break;
                 case WM_REGISTER:
@@ -109,7 +113,7 @@ public sealed class GlobalHotkeyService : IDisposable
         {
             _registered = true;
             Active = hk;
-            Log.Info($"Emergency hotkey registered: {hk}");
+            Log.Info($"{_purpose} hotkey registered: {hk}");
             return hk;
         }
         Log.Warn($"RegisterHotKey({hk}) failed with Win32 error {Marshal.GetLastWin32Error()}.");

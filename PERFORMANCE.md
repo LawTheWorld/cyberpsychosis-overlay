@@ -31,6 +31,20 @@ with all six effects active at 90% strength:
 | Quads per frame | 43–69 |
 | Stop → all overlay windows destroyed | 36 ms |
 
+Same machine, `--effects` with the seven Phase 3 effects previewed at once (RGB desync, block corruption,
+window fragmentation, ghost frames, HUD corruption, border instability, warning storm):
+
+| Metric | Value |
+|---|---|
+| Overlay frame rate (60 cap) | 58.5 FPS |
+| CPU time per frame | 0.40 ms |
+| Process CPU while rendering | 0.19% of all cores |
+| Quads per frame | ~550 (HUD text is one quad per glyph) |
+| Stop → all overlay windows destroyed | 35 ms |
+
+Window tracking adds one `EnumWindows` pass about every 250 ms while a session runs (≤ 24 windows kept,
+one small array allocated per capture); it is skipped while paused or idle.
+
 Not yet measured: multi-monitor, high-DPI, WARP fallback, long-session memory profile, GPU utilisation
 (no GPU counter integration yet). See docs/MANUAL-TESTS.md for the procedures.
 

@@ -1,8 +1,8 @@
 # CYBERPSYCHOSIS
 
-A Windows desktop visual experience that makes an otherwise normal desktop look like it is suffering
-from cybernetic hallucinations: corrupted signal blocks, torn scanlines, calibration grids, red neural
-pulses and interference creeping in from the edges.
+A Windows desktop visual experience that makes your desktop (and borderless-windowed games) look like
+a cybernetic visual system breaking down: RGB desynchronisation, decoder-style block corruption, windows
+that fragment and leave ghost frames, malfunctioning fictional HUDs and coordinated breakdown events.
 
 **It is a non-destructive visual overlay.** Everything you see is drawn by this app into transparent,
 click-through, topmost windows. It never moves, resizes, reads or modifies other applications, files,
@@ -17,24 +17,38 @@ Early development (v0.1). See [ROADMAP.md](ROADMAP.md) for what is done and what
 
 Working today:
 
-- Themed WPF control panel: Dashboard, Effects Library, Instability, Profiles, Appearance & Displays,
-  Performance, Settings (Audio is a placeholder page; there is no audio yet).
+- Themed WPF control panel: Dashboard (with the four presets, Start/Stop, Pause/Resume, Emergency Stop),
+  Effects Library, Instability (incl. the anomaly director), Profiles, Appearance & Displays, Performance,
+  Settings (Audio is a placeholder page; there is no audio yet).
 - Direct3D 11 + DirectComposition overlay on every enabled monitor, per-monitor DPI aware, click-through.
-- Six effects, each with enable, strength, frequency, duration, cooldown, opacity, speed, colours,
-  effect-specific settings, preview and reset — all applied live:
-  Digital Noise (B1), Horizontal Data Tearing (A4, synthetic), Scanline Disruption (B2),
-  Corrupted Grid (B4), Red Neural Pulse (B5), Peripheral Interference (B8).
+- Thirteen effects, each with enable, strength, frequency, duration, cooldown, opacity, speed, colours,
+  effect-specific settings, preview and reset — all applied live. Phase 3 core glitches:
+  RGB Desynchronization (C1), Digital Block Corruption (C2), Window Fragmentation (A2), Ghost Frames (C3),
+  HUD Corruption (D1), Window Border Instability (A3), Neural Warning Storm (D2); plus Digital Noise,
+  Horizontal Data Tearing, Scanline Disruption, Corrupted Grid, Red Neural Pulse, Peripheral Interference.
+  All are synthetic overlay drawings — no screen pixels are sampled or shifted.
+- Window awareness: visible window *bounds* (never contents) are read ~4×/s while effects run, so window
+  effects attach to real windows; a borderless-fullscreen foreground window switches them to whole-display
+  "game mode".
+- Anomaly director: five staged event templates (Signal Storm, Window Desync, Neural Collapse, Optical
+  Breakdown, Critical Overload) with focus targeting, sudden stabilisation, recovery periods, complexity
+  tiers and CYBERPSYCHO breakdown pacing.
 - In-app animated monitor that renders the selected effect with the same engine and shader, offscreen.
 - Master intensity (scales strengths proportionally) and master frequency.
 - Instability 0–100 with Manual / Progressive / Randomized modes; weighted scheduler with cooldowns,
   repetition avoidance, simultaneous-effect budget.
-- Six built-in presets plus user profiles (save, update, duplicate, rename, delete, export, import).
+- Exactly four official presets — **LOW, MEDIUM, HIGH, CYBERPSYCHO** (see [PRESETS.md](PRESETS.md)) —
+  plus user profiles (save, update, duplicate, rename, delete, export, import). Presets are read-only;
+  edits are kept as a modified working copy or saved as a profile.
+- Pause/Resume (dashboard, tray, global hotkey **Ctrl+Alt+Shift+F10**) hides effects instantly and
+  freezes the session; resume continues it.
 - Emergency stop hotkey (default **Ctrl+Alt+Shift+F12**, with automatic fallbacks), tray menu with
   EMERGENCY STOP, always-visible STOP button, session time limit, photosensitivity limits.
 - Settings persist as local JSON; import/export; reset.
 
-Not yet: window-aware effects (Phase 4), HUD/neural text hallucinations (Phase 3 remainder),
-coordinated multi-stage events (Phase 5), capture-based distortion (Phase 7), audio (Phase 8).
+Not yet: the rest of the effect library (pixel dissolve, data smearing, signal loss, …), automatic
+desktop/game profile switching rules, capture-based distortion (Phase 7), audio (Phase 8). Multi-monitor,
+mixed DPI and real games beyond a quick borderless check are not verified.
 
 ## Requirements
 
@@ -92,7 +106,8 @@ anywhere and no screen content is captured. See [SAFETY.md](SAFETY.md).
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — projects, threads, rendering pipeline, Windows constraints
-- [EFFECTS.md](EFFECTS.md) — every effect and how to add one
+- [EFFECTS.md](EFFECTS.md) — every effect, the event templates and how to add an effect
+- [PRESETS.md](PRESETS.md) — the four official presets and CYBERPSYCHO pacing
 - [SAFETY.md](SAFETY.md) — non-destructive guarantees and photosensitivity policy
 - [PERFORMANCE.md](PERFORMANCE.md) — budgets, measurements, tuning
 - [ROADMAP.md](ROADMAP.md) — phases and status

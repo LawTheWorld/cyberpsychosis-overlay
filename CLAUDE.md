@@ -10,7 +10,9 @@ Win32 click-through overlay windows, Direct3D 11 + DirectComposition via Vortice
 - Every quad goes through `EffectRenderContext.Add` — never bypass it (it enforces the photosensitivity caps).
 - Large-area effects must override `IsLargeArea` so they take a `FlashGuard` token and get slow fades.
 - Emergency stop must always work: keep `GlobalHotkeyService` on its own thread; keep `OverlayManager.Stop` bounded.
-- Do not document unfinished features as done. Update ROADMAP.md / EFFECTS.md when something lands.
+- Do not document unfinished features as done. Update ROADMAP.md / EFFECTS.md / PRESETS.md when something lands.
+- Exactly four official presets (LOW, MEDIUM, HIGH, CYBERPSYCHO). Event stages must go through
+  `EffectEngine.SpawnStage` (flash guard + hard cap). Window tracking reads bounds only.
 - No copyrighted game assets, names of real UI, or ripped audio.
 
 ## Commands
@@ -19,18 +21,20 @@ Win32 click-through overlay windows, Direct3D 11 + DirectComposition via Vortice
 dotnet build Cyberpsychosis.slnx
 dotnet test tests/Cyberpsychosis.Tests
 dotnet run --project src/Cyberpsychosis.App
-dotnet run --project tools/Cyberpsychosis.OverlaySmoke -- --seconds 5 --shot overlay.png   # draws on screen
+dotnet run --project tools/Cyberpsychosis.OverlaySmoke -- --seconds 5 --shot overlay.png   # draws on screen; --effects id1,id2 to filter
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --selftest out.txt     # GUI → engine checks
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --render-pages .\pages # off-screen UI PNGs
 ```
 
-Use `$env:CYBERPSYCHOSIS_HOME` to isolate test data from the real `%APPDATA%\Cyberpsychosis`.
+Use `$env:CYBERPSYCHOSIS_HOME` to isolate test data from the real `%APPDATA%\Cyberpsychosis`; it also gets its
+own single-instance lock, so QA runs work while the user's copy is open.
 
 ## Layout
 
 - `Core` (no Windows deps): settings model + store, profiles, instability, FlashGuard, Log, `QuadInstance`.
-- `Effects` (no Windows deps): `EffectDefinition`/`EffectInstance`, `EffectEngine` (scheduler), library, presets.
-- `Platform.Windows`: overlay window, monitors, hotkey thread, startup registration, frame timer.
+- `Effects` (no Windows deps): `EffectDefinition`/`EffectInstance`, `EffectEngine` (scheduler, pause), `AnomalyDirector`
+  (staged events, pacing), library, presets, drawing helpers (`Quads`, `Shapes`, `HudText`/`PixelFont`, `RegionTarget`).
+- `Platform.Windows`: overlay window, monitors, hotkey threads (emergency + pause), `WindowTracker`, startup registration, frame timer.
 - `Rendering`: `GraphicsDevice`, `CompositionSurface`, `OffscreenTarget`, shader compile/cache. Shader lives in `/shaders/overlay.hlsl` (embedded).
 - `Overlay`: `OverlayManager` render thread, `PerformanceMonitor`.
 - `App`: `ApplicationHost`, tray, view-models (`ViewModels/`), views (`MainWindow.xaml`, `Views/Pages.xaml` DataTemplates), theme (`Themes/Theme.xaml`), QA tools.
@@ -51,8 +55,10 @@ Use `$env:CYBERPSYCHOSIS_HOME` to isolate test data from the real `%APPDATA%\Cyb
 - Unit tests cover Core + Effects; the generic `SafetyRenderTests` run every registered effect.
 - Visual checks: `--render-pages` (UI) and the OverlaySmoke screenshot (overlay). On-screen tests draw over
   whatever the user is doing — keep them short.
-- Not yet verified: multi-monitor, mixed DPI, real device removal, WARP, long sessions.
+- Not yet verified: multi-monitor, mixed DPI, real device removal, WARP, long sessions, game compatibility and borderless-fullscreen
+  detection against real games, window tracking edge cases (UWP, elevated windows).
 
 ## Status
 
-Phases 1–2 done, 3/5/6 partial. Next: window tracker (Phase 4), HUD text renderer, event orchestration. See ROADMAP.md.
+Phases 1–3 done; 4 (window tracker done, rest of library pending), 5 (director done), 6, 9 partial. Next: remaining
+effects (pixel dissolve, smearing, signal loss, …), desktop/game auto-switch rules, audio. See ROADMAP.md.

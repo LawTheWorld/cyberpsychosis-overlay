@@ -9,10 +9,11 @@ public sealed class TrayIconService : IDisposable
 {
     private readonly WinForms.NotifyIcon _icon;
     private readonly WinForms.ToolStripMenuItem _toggle;
+    private readonly WinForms.ToolStripMenuItem _pause;
     private readonly Icon _activeIcon;
     private readonly Icon _inactiveIcon;
 
-    public TrayIconService(Action showWindow, Action toggleEffects, Action emergencyStop, Action exit)
+    public TrayIconService(Action showWindow, Action toggleEffects, Action togglePause, Action emergencyStop, Action exit)
     {
         var baseIcon = LoadAppIcon();
         _activeIcon = baseIcon;
@@ -23,6 +24,8 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add("Open Control Panel", null, (_, _) => showWindow());
         _toggle = new WinForms.ToolStripMenuItem("Start Effects", null, (_, _) => toggleEffects());
         menu.Items.Add(_toggle);
+        _pause = new WinForms.ToolStripMenuItem("Pause Effects", null, (_, _) => togglePause()) { Enabled = false };
+        menu.Items.Add(_pause);
         var stop = new WinForms.ToolStripMenuItem("EMERGENCY STOP", null, (_, _) => emergencyStop()) { ForeColor = Color.FromArgb(255, 42, 77) };
         menu.Items.Add(stop);
         menu.Items.Add(new WinForms.ToolStripSeparator());
@@ -38,10 +41,12 @@ public sealed class TrayIconService : IDisposable
         _icon.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) showWindow(); };
     }
 
-    public void SetActive(bool active, string hotkey)
+    public void SetActive(bool active, bool paused, string hotkey)
     {
-        _icon.Icon = active ? _activeIcon : _inactiveIcon;
-        var text = active ? $"CYBERPSYCHOSIS — ACTIVE (stop: {hotkey})" : "CYBERPSYCHOSIS — inactive";
+        _icon.Icon = active && !paused ? _activeIcon : _inactiveIcon;
+        var text = !active ? "CYBERPSYCHOSIS — inactive" : paused ? "CYBERPSYCHOSIS — PAUSED" : $"CYBERPSYCHOSIS — ACTIVE (stop: {hotkey})";
+        _pause.Enabled = active;
+        _pause.Text = paused ? "Resume Effects" : "Pause Effects";
         _icon.Text = text.Length > 63 ? text[..63] : text;
         _toggle.Text = active ? "Stop Effects" : "Start Effects";
     }

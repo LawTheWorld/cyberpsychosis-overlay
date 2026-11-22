@@ -17,7 +17,7 @@ public sealed class ScanlineDisruptionEffect : EffectDefinition
         Code = "B2",
         Name = "Scanline Disruption",
         Description = "Faint scrolling scanlines over a display, crossed by slow rolling interference bands.",
-        Category = EffectCategory.DesktopInterference,
+        Category = EffectCategory.DigitalInterference,
         ScreenWide = true,
         Weight = 0.7,
         Parameters =

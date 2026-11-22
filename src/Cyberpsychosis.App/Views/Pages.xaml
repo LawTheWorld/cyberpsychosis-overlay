@@ -199,6 +199,46 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
+    <!-- Official preset card -->
+    <Style x:Key="Btn.Preset" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Margin" Value="0,0,10,0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <c:ChamferBorder x:Name="bd" Chamfer="12" BorderThickness="1" Padding="14,10" Background="{StaticResource B.Surface}" BorderBrush="{StaticResource B.Line}" AccentBrush="Transparent">
+                            <StackPanel>
+                                <TextBlock Text="{Binding TierText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}"/>
+                                <TextBlock x:Name="name" Text="{Binding Name}" FontFamily="{StaticResource F.Display}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource B.Text}" Margin="0,0,0,2"/>
+                                <TextBlock Text="{Binding Summary}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}"/>
+                                <TextBlock Text="{Binding Description}" Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           LineHeight="15" LineStackingStrategy="BlockLineHeight" MaxHeight="45" TextTrimming="WordEllipsis" ToolTip="{Binding Description}"/>
+                            </StackPanel>
+                        </c:ChamferBorder>
+                        <TextBlock x:Name="active" Text="■ ACTIVE" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Crimson}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,14,0" Visibility="Collapsed"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsSignature}" Value="True">
+                            <Setter TargetName="name" Property="Foreground" Value="{StaticResource B.Crimson}"/>
+                        </DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource B.LineBright}"/>
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource B.Crimson}"/>
+                            <Setter TargetName="bd" Property="Background" Value="{StaticResource B.CrimsonDeep}"/>
+                            <Setter TargetName="bd" Property="AccentBrush" Value="{StaticResource B.Crimson}"/>
+                            <Setter TargetName="bd" Property="BorderThickness" Value="1.5"/>
+                            <Setter TargetName="active" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ===================================================== DASHBOARD -->
     <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
         <StackPanel>
@@ -208,7 +248,25 @@
                     <ColumnDefinition Width="14"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Button Style="{StaticResource Btn.Engage}" Height="168" Command="{Binding ToggleSessionCommand}"/>
+                <StackPanel>
+                    <Button Style="{StaticResource Btn.Engage}" Height="122" Command="{Binding ToggleSessionCommand}"/>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource Btn.Cyan}" Height="38" Padding="4,2" Command="{Binding TogglePauseCommand}" IsEnabled="{Binding CanPause}"
+                                ToolTip="Hide effects instantly and freeze the session; resume continues where it left off.">
+                            <StackPanel>
+                                <TextBlock Text="{Binding PauseText}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding PauseHint}" Style="{StaticResource T.Mono}" FontSize="9" Foreground="{StaticResource B.CyanDim}" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Style="{StaticResource Btn.Primary}" Height="38" Command="{Binding EmergencyStopCommand}"
+                                ToolTip="Immediately remove every overlay window and release GPU resources." Content="EMERGENCY STOP"/>
+                    </Grid>
+                </StackPanel>
                 <c:ChamferBorder Grid.Column="2" Style="{StaticResource Panel.Hot}" Padding="22,16">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -231,6 +289,20 @@
                     </Grid>
                 </c:ChamferBorder>
             </Grid>
+
+            <TextBlock Text="// INTENSITY PRESETS" Style="{StaticResource T.Section}"/>
+            <ItemsControl ItemsSource="{Binding Presets}" Margin="0,0,-10,14">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="1"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource Btn.Preset}" Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
@@ -299,8 +371,16 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <TextBlock Grid.ColumnSpan="2" Text="// SYSTEM READOUT" Style="{StaticResource T.Section}"/>
+                    <TextBlock Grid.Row="6" Text="EVENT / PACING" Style="{StaticResource T.Label}" Margin="0,3"/>
+                    <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource T.Mono}" Margin="0,3" Foreground="{StaticResource B.Crimson}">
+                        <Run Text="{Binding EventText, Mode=OneWay}"/><Run Text="  ·  PACING " Foreground="{StaticResource B.TextMuted}"/><Run Text="{Binding PhaseText, Mode=OneWay}"/>
+                    </TextBlock>
+                    <TextBlock Grid.Row="7" Text="CONTEXT" Style="{StaticResource T.Label}" Margin="0,3"/>
+                    <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding ContextText}" Style="{StaticResource T.Mono}" Margin="0,3"/>
                     <TextBlock Grid.Row="1" Text="ACTIVE PROFILE" Style="{StaticResource T.Label}" Margin="0,3"/>
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ProfileText}" Style="{StaticResource T.Mono}" Margin="0,3"/>
                     <TextBlock Grid.Row="2" Text="ACTIVE EFFECTS" Style="{StaticResource T.Label}" Margin="0,3"/>
@@ -412,7 +492,7 @@
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="// SCHEDULING" Style="{StaticResource T.Section}"/>
-                    <c:SliderRow Label="EVENT FREQUENCY" Value="{Binding MasterFrequency}" Maximum="200" Unit="%" LabelWidth="190" Hint="Master frequency multiplier for every effect."/>
+                    <c:SliderRow Label="MASTER FREQUENCY" Value="{Binding MasterFrequency}" Maximum="200" Unit="%" LabelWidth="190" Hint="Master frequency multiplier for every effect."/>
                     <c:SliderRow Label="MAX SIMULTANEOUS" Value="{Binding MaxSimultaneous}" Minimum="1" Maximum="16" LabelWidth="190" Hint="Upper limit of anomalies on screen at once (scaled down further by adaptive quality)."/>
                     <c:SliderRow Label="GLOBAL COOLDOWN" Value="{Binding GlobalCooldown}" Maximum="30" Step="0.5" Format="0.0" Unit="s" LabelWidth="190" Hint="Minimum time between any two anomalies."/>
                     <c:SliderRow Label="TRANSITION SMOOTHING" Value="{Binding TransitionSeconds}" Minimum="0.5" Maximum="60" Step="0.5" Format="0.0" Unit="s" LabelWidth="190" Hint="How gradually the level glides to a new value."/>
@@ -425,7 +505,46 @@
                     <TextBlock Text="{Binding LiveText}" Style="{StaticResource T.Mono}" FontSize="14" Margin="0,0,0,8"/>
                     <c:SegmentMeter Value="{Binding LiveNormalized}" Height="10" Segments="50"/>
                     <TextBlock Style="{StaticResource T.Body}" Margin="0,10,0,0"
-                               Text="Effect density follows the level: near-invisible when stable, roughly the configured frequencies at 50, about twice as often at 100. Some effects only appear above a minimum level (shown on their cards). Coordinated multi-stage events arrive with the Anomaly Director (Phase 5)."/>
+                               Text="Effect density follows the level: near-invisible when stable, roughly the configured frequencies at 50, about twice as often at 100. Some effects only appear above a minimum level (shown on their cards). Coordinated multi-stage events are configured below."/>
+                </StackPanel>
+            </c:ChamferBorder>
+            <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="// ANOMALY DIRECTOR — COORDINATED EVENTS" Style="{StaticResource T.Section}"/>
+                    <TextBlock Style="{StaticResource T.Body}" Margin="0,0,0,8" TextWrapping="Wrap"
+                               Text="Events chain several effects into staged sequences focused on one window or region, then snap the screen back to stable. Normal scheduling pauses while an event runs and during its recovery."/>
+                    <TextBlock Text="{Binding LiveEventText}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.Crimson}" Margin="0,0,0,8"/>
+                    <CheckBox Content="Enable coordinated events" IsChecked="{Binding EventsEnabled}" Margin="0,0,0,6"/>
+                    <CheckBox Content="Breakdown pacing (calm → escalation → full collapse → sudden stabilisation, repeating)" IsChecked="{Binding Pacing}" Margin="0,0,0,8"/>
+                    <c:SliderRow Label="EVENT FREQUENCY" Value="{Binding EventFrequency}" Minimum="0" Maximum="6" Step="0.1" Unit="/min" LabelWidth="190"
+                                 Hint="Average events per minute at instability 50 and master frequency 100%."/>
+                    <c:SliderRow Label="EVENT INTENSITY" Value="{Binding EventIntensity}" Minimum="20" Maximum="150" Unit="%" LabelWidth="190"
+                                 Hint="Strength multiplier for effects spawned by events (still capped by the safety limits)."/>
+                    <c:SliderRow Label="EVENT COMPLEXITY" Value="{Binding EventComplexity}" Minimum="1" Maximum="4" Step="1" LabelWidth="190"
+                                 Hint="Highest template tier allowed. Higher tiers chain more stages and effects."/>
+                    <TextBlock Text="{Binding ComplexityText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}" Margin="190,0,0,8" TextWrapping="Wrap"/>
+                    <c:SliderRow Label="SCREEN COVERAGE" Value="{Binding Coverage}" Minimum="10" Maximum="100" Unit="%" LabelWidth="190"
+                                 Hint="Size of the regions effects corrupt when they are not attached to a window."/>
+                    <TextBlock Text="TRIGGER NOW" Style="{StaticResource T.Label}" Margin="0,10,0,6"/>
+                    <ItemsControl ItemsSource="{Binding Templates}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource Btn.Ghost}" Margin="0,0,8,8" ToolTip="{Binding Detail}"
+                                        Command="{Binding DataContext.TriggerEventCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource T.Mono}" FontSize="9" Foreground="{StaticResource B.TextFaint}"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding EventStatus}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Visibility="{Binding EventStatus, Converter={StaticResource StrVis}}"/>
                 </StackPanel>
             </c:ChamferBorder>
         </StackPanel>
@@ -496,6 +615,14 @@
     <!-- ===================================================== DISPLAYS / APPEARANCE -->
     <DataTemplate DataType="{x:Type vm:DisplaysViewModel}">
         <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+            <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="// WINDOW AWARENESS" Style="{StaticResource T.Section}"/>
+                    <CheckBox Content="Attach effects to windows and detect borderless-fullscreen apps (game mode)" IsChecked="{Binding TrackWindows}" Margin="0,2,0,6"/>
+                    <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap"
+                               Text="Reads only the position and size of visible top-level windows, about four times a second while effects run — never titles, contents, input or memory. When a captionless window covers a whole display (typical borderless game), window effects cover that display instead. Exclusive-fullscreen and protected apps may hide overlays; the overlay then pauses rather than trying to work around it."/>
+                </StackPanel>
+            </c:ChamferBorder>
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
                     <Grid>
@@ -646,6 +773,23 @@
                         <Button Content="DEFAULT" Style="{StaticResource Btn.Ghost}" Command="{Binding RestoreDefaultHotkeyCommand}" Margin="8,0,0,0"/>
                     </StackPanel>
                     <TextBlock Text="{Binding HotkeyStatus}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="120,6,0,0" Visibility="{Binding HotkeyStatus, Converter={StaticResource StrVis}}"/>
+                </StackPanel>
+            </c:ChamferBorder>
+
+            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="// PAUSE / RESUME HOTKEY" Style="{StaticResource T.Section}"/>
+                    <TextBlock Style="{StaticResource T.Body}" Text="Hides effects instantly and freezes the session; press again to continue. Registered with RegisterHotKey — it never intercepts other keys." Margin="0,0,0,10"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Text="ACTIVE" Style="{StaticResource T.Label}" Width="120" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding ActivePauseHotkey}" Style="{StaticResource T.Mono}" FontSize="16" Foreground="{StaticResource B.Cyan}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="NEW" Style="{StaticResource T.Label}" Width="120" VerticalAlignment="Center"/>
+                        <c:HotkeyBox Hotkey="{Binding CandidatePauseHotkey}" Width="230"/>
+                        <Button Content="APPLY" Style="{StaticResource Btn.Cyan}" Command="{Binding ApplyPauseHotkeyCommand}" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding PauseHotkeyStatus}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="120,6,0,0" Visibility="{Binding PauseHotkeyStatus, Converter={StaticResource StrVis}}"/>
                 </StackPanel>
             </c:ChamferBorder>
 

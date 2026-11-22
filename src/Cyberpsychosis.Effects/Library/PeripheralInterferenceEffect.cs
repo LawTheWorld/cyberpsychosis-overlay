@@ -16,7 +16,7 @@ public sealed class PeripheralInterferenceEffect : EffectDefinition
         Code = "B8",
         Name = "Peripheral Interference",
         Description = "Noise and signal corruption that creeps in from the display edges while the centre stays readable.",
-        Category = EffectCategory.DesktopInterference,
+        Category = EffectCategory.DigitalInterference,
         ScreenWide = true,
         MinInstability = 5,
         Weight = 0.7,

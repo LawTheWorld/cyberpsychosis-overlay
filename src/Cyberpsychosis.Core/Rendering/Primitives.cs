@@ -46,6 +46,8 @@ public enum ShaderMode
     Grid = 5,
     EdgeNoise = 6,
     Frame = 7,
+    CodecBlocks = 8,
+    Glyph = 9,
 }
 
 /// <summary>

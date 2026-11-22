@@ -67,3 +67,14 @@ These limits are tested automatically for every registered effect at maximum set
 No telemetry, no analytics, no network. Logs contain app events only (no window titles, no screen content).
 "Copy diagnostics" copies version, OS, GPU name, display layout and recent log lines to the clipboard
 only when you press it.
+
+## Window awareness and pause
+
+- Window tracking is read-only: positions/sizes of visible top-level windows via documented APIs, no
+  titles, process names, contents, memory or input. Nothing is sent to other windows. It can be disabled
+  (Settings → Appearance) and runs only while effects are running.
+- Pause hides every effect immediately (the render thread draws nothing, then idles) and keeps the
+  session state; Stop and Emergency Stop always clear a paused session as well. The pause hotkey uses
+  `RegisterHotKey` like the emergency stop and never intercepts other keys.
+- Coordinated events cannot bypass the photosensitivity rules: stage spawns go through the same
+  flash guard, opacity caps and a hard instance cap. After each event the screen is forced stable.

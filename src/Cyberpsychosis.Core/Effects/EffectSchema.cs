@@ -6,11 +6,11 @@ namespace Cyberpsychosis.Core.Effects;
 public enum EffectCategory
 {
     WindowGlitches,
-    DesktopInterference,
-    NeuralHallucinations,
-    CyberpsychosisEvents,
     ScreenDistortion,
-    HudEffects,
+    DigitalInterference,
+    NeuralHallucinations,
+    CyberpsychosisEpisodes,
+    HudCorruption,
 }
 
 public static class EffectCategoryNames
@@ -18,11 +18,11 @@ public static class EffectCategoryNames
     public static string DisplayName(this EffectCategory c) => c switch
     {
         EffectCategory.WindowGlitches => "Window Glitches",
-        EffectCategory.DesktopInterference => "Desktop Interference",
-        EffectCategory.NeuralHallucinations => "Neural Hallucinations",
-        EffectCategory.CyberpsychosisEvents => "Cyberpsychosis Events",
         EffectCategory.ScreenDistortion => "Screen Distortion",
-        EffectCategory.HudEffects => "HUD Effects",
+        EffectCategory.DigitalInterference => "Digital Interference",
+        EffectCategory.NeuralHallucinations => "Neural Hallucinations",
+        EffectCategory.CyberpsychosisEpisodes => "Cyberpsychosis Episodes",
+        EffectCategory.HudCorruption => "HUD Corruption",
         _ => c.ToString(),
     };
 }

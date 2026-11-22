@@ -23,27 +23,39 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
 - ✅ Device-loss recovery (code path implemented; not yet exercised on real device removal)
 - ✅ Offscreen target for the in-app monitor
 
-## Phase 3 — Core effects 🟡
+## Phase 3 — High-quality core glitches ✅ (rendering verified once on a real display; tuning continues)
 
-- ✅ Digital noise (B1), horizontal tearing illusion (A4 synthetic), scanline disruption (B2),
-  corrupted grid (B4), red neural pulse (B5), peripheral interference (B8)
-- ⬜ RGB channel separation (needs window bounds → Phase 4)
-- ⬜ Corrupted window borders (Phase 4)
-- ⬜ HUD diagnostic fragments / neural hallucination text (needs glyph atlas renderer)
+- ✅ RGB Desynchronization (C1), Horizontal Tearing (A4), Digital Block Corruption (C2, `CodecBlocks`
+  shader mode), Window Fragmentation (A2), Ghost Frames (C3), HUD Corruption (D1, original 5×7 pixel font
+  + `Glyph` shader mode)
+- ✅ Window Border Instability (A3), Neural Warning Storm (D2)
+- ✅ Baseline: digital noise (B1), scanline disruption (B2), corrupted grid (B4), neural pulse (B5),
+  peripheral interference (B8)
+- ✅ Categories match the spec: Window Glitches, Screen Distortion, Digital Interference, Neural
+  Hallucinations, Cyberpsychosis Episodes, HUD Corruption
+- ✅ Four official presets LOW / MEDIUM / HIGH / CYBERPSYCHO (legacy preset names migrate automatically)
+- ✅ Pause/Resume (engine freeze, dashboard, tray, global hotkey)
 
-## Phase 4 — Window awareness ⬜
+## Phase 4 — Window awareness + remaining library 🟡
 
-WindowTracker with documented APIs (EnumWindows, GetWindowRect/DwmGetWindowAttribute extended frame
-bounds, IsWindowVisible, IsIconic, cloaked check, foreground window via WinEvent hooks
-`EVENT_SYSTEM_FOREGROUND` / `EVENT_OBJECT_LOCATIONCHANGE` out-of-context). Bounds only, no contents.
-Then: RGB separation, edge corruption, afterimages, fragmentation, border instability, pixel dissolve.
+- ✅ WindowTracker (EnumWindows + DWM frame bounds/cloak, ~4 Hz polling while active, bounds only,
+  own windows excluded); windows followed as they move; foreground classification incl. borderless
+  fullscreen ("game mode" → whole-display targeting); toggle in Appearance
+- ⬜ Remaining effects: pixel dissolve, data smearing, optical desynchronization, signal loss,
+  corrupted image slices, red/cyan afterimage, screen fragment shuffle, digital recovery
+- ⬜ Occlusion-aware targeting (currently prefers front-most windows only)
+- ⬜ WinEvent hooks instead of polling (only if polling cost shows up in profiling)
 
 ## Phase 5 — Anomaly director 🟡
 
 - ✅ Instability 0–100, Manual/Progressive/Randomized, smoothing, tiers
 - ✅ Weighted scheduler, per-effect + global cooldowns, repetition avoidance, simultaneous budget, minimum-instability gating
-- ⬜ Coordinated multi-stage events (Neural Desync, Optical Breakdown, Critical Instability) with event cooldowns
+- ✅ AnomalyDirector: 5 staged templates (Signal Storm, Window Desync, Neural Collapse, Optical Breakdown,
+  Critical Overload), complexity tiers, focus window/region, event cooldowns, sudden stabilisation +
+  recovery, normal scheduling suspended during events, manual trigger buttons
+- ✅ CYBERPSYCHO breakdown pacing (calm → escalation → breakdown → stabilised, repeating)
 - ⬜ Effect compatibility rules, density budgeting by area
+- ⬜ User-editable event templates
 
 ## Phase 6 — Control panel polish 🟡
 
@@ -65,7 +77,10 @@ Original synthesized sounds (off by default, rate-limited, silenced by stop), be
 
 ## Phase 9 — Testing and release 🟡
 
-- ✅ 64 automated unit tests (settings, profiles, instability, flash guard, engine scheduling, safety caps for every effect)
+- ✅ 107 automated unit tests (settings, profiles, presets, instability, flash guard, engine scheduling, pause,
+  anomaly director, window targeting, pixel font, safety caps for every effect)
+- ✅ GUI self-test 103 checks; overlay smoke test of the seven new effects on one 1080p display
+  (0 click-through violations, ~58 fps, 0.4 ms CPU/frame, teardown 35 ms)
 - ✅ Single-monitor overlay smoke test with performance numbers
 - ⬜ Multi-monitor, mixed-DPI, resize, start/stop stress, device-loss, long-session memory tests
 - ⬜ Signed self-contained release package

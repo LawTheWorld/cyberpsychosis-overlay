@@ -23,6 +23,7 @@ public sealed class ApplicationHost : IDisposable
     private readonly SettingsStore _store = new(AppPaths.SettingsFile);
     private readonly DispatcherTimer _saveTimer;
     private GlobalHotkeyService? _hotkeys;
+    private GlobalHotkeyService? _pauseHotkey;
     private int _emergencyInProgress;
 
     public ApplicationHost(Dispatcher ui)
@@ -42,7 +43,11 @@ public sealed class ApplicationHost : IDisposable
     public EffectEngine Engine { get; private set; }
     public OverlayManager Overlay { get; private set; }
     public HotkeySettings? ActiveHotkey => _hotkeys?.Active;
+    public HotkeySettings? ActivePauseHotkey => _pauseHotkey?.Active;
     public bool SessionRequested { get; private set; }
+    /// <summary>The session is running but paused: overlays are blank, configuration and instability are preserved.</summary>
+    public bool IsPaused => SessionRequested && _paused;
+    private bool _paused;
     public string? LastOverlayError { get; private set; }
     public bool IsShuttingDown { get; private set; }
 
@@ -73,6 +78,13 @@ public sealed class ApplicationHost : IDisposable
             Settings.Global.Safety.ReducedMotion = !SystemPreferences.ClientAreaAnimationsEnabled();
             Log.Info($"First run. Reduced motion defaulted to {Settings.Global.Safety.ReducedMotion}.");
         }
+        if (BuiltInPresets.MigrateLegacyName(Settings.ActiveProfile) is { } migrated)
+        {
+            // Earlier builds shipped different preset names. Keep the user's settings, relabel them.
+            Log.Info($"Migrating legacy preset '{Settings.ActiveProfile}' to '{migrated}'.");
+            Settings.ActiveProfile = migrated;
+            Settings.ProfileModified = true;
+        }
         Registry.NormalizeExperience(Settings.Experience);
         try { Settings.Global.General.LaunchAtStartup = StartupRegistration.IsEnabled(); }
         catch (Exception ex) { Log.Warn($"Could not read startup registration: {ex.Message}"); }
@@ -90,6 +102,10 @@ public sealed class ApplicationHost : IDisposable
         else if (active.ToString() != Settings.Global.EmergencyHotkey.ToString())
             _ui.BeginInvoke(() => Notification?.Invoke("Emergency hotkey changed",
                 $"{Settings.Global.EmergencyHotkey} is used by another application. Using {active} instead."));
+        _pauseHotkey = new GlobalHotkeyService("Pause");
+        _pauseHotkey.Pressed += () => _ui.BeginInvoke(TogglePause);
+        if (_pauseHotkey.Register(Settings.Global.PauseHotkey, allowFallbacks: false) is null)
+            Log.Warn($"Pause hotkey {Settings.Global.PauseHotkey} unavailable; pause stays available in the dashboard and tray.");
         SaveNow();
     }
 
@@ -100,6 +116,7 @@ public sealed class ApplicationHost : IDisposable
         if (IsShuttingDown) return;
         LastOverlayError = null;
         SessionRequested = true;
+        _paused = false;
         Engine.Enqueue(new EngineCommand(EngineCommandKind.StartSession));
         Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
         Overlay.EnsureRunning();
@@ -110,6 +127,7 @@ public sealed class ApplicationHost : IDisposable
     public void StopEffects()
     {
         SessionRequested = false;
+        _paused = false;
         Engine.Enqueue(new EngineCommand(EngineCommandKind.StopAll));
         if (!Overlay.Stop(TimeSpan.FromMilliseconds(1500))) Escalate("stop");
         Log.Info("Effects stopped.");
@@ -119,6 +137,43 @@ public sealed class ApplicationHost : IDisposable
     public void ToggleEffects()
     {
         if (SessionRequested) StopEffects(); else StartEffects();
+    }
+
+    /// <summary>Hides all effects immediately and freezes the session (timers, instability, running instances).</summary>
+    public void PauseEffects()
+    {
+        if (!SessionRequested || IsPaused) return;
+        _paused = true;
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.Pause));
+        Overlay.Wake();
+        Log.Info("Effects paused.");
+        SessionStateChanged?.Invoke();
+    }
+
+    /// <summary>Continues the paused session where it left off.</summary>
+    public void ResumeEffects()
+    {
+        if (!SessionRequested || !IsPaused) return;
+        _paused = false;
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.Resume));
+        Overlay.EnsureRunning();
+        Log.Info("Effects resumed.");
+        SessionStateChanged?.Invoke();
+    }
+
+    public void TogglePause()
+    {
+        if (IsShuttingDown) return;
+        if (!SessionRequested) return;
+        if (IsPaused) ResumeEffects(); else PauseEffects();
+    }
+
+    /// <summary>Runs a coordinated event template right away (session must be active).</summary>
+    public void TriggerEvent(string templateId)
+    {
+        if (!SessionRequested || IsPaused) return;
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.TriggerEvent, templateId));
+        Overlay.Wake();
     }
 
     /// <summary>
@@ -137,6 +192,7 @@ public sealed class ApplicationHost : IDisposable
             _ui.BeginInvoke(() =>
             {
                 SessionRequested = false;
+                _paused = false;
                 SessionStateChanged?.Invoke();
                 Notification?.Invoke("Emergency stop", "All effects were stopped and the overlay was removed.");
             });
@@ -317,6 +373,17 @@ public sealed class ApplicationHost : IDisposable
         SettingsReplaced?.Invoke();
     }
 
+    /// <summary>Registers a new pause hotkey. Returns false (keeping the old one) if it is unavailable.</summary>
+    public bool SetPauseHotkey(HotkeySettings hk)
+    {
+        if (_pauseHotkey is null) return false;
+        var ok = _pauseHotkey.RegisterExact(hk);
+        if (ok is null) return false;
+        Settings.Global.PauseHotkey = ok;
+        SaveNow();
+        return true;
+    }
+
     /// <summary>Registers a new emergency hotkey. Returns false (keeping the old one) if it is unavailable.</summary>
     public bool SetHotkey(HotkeySettings hk)
     {
@@ -348,6 +415,8 @@ public sealed class ApplicationHost : IDisposable
         SaveNow();
         _hotkeys?.Dispose();
         _hotkeys = null;
+        _pauseHotkey?.Dispose();
+        _pauseHotkey = null;
     }
 
     public void Dispose()

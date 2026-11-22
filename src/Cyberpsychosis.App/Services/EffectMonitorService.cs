@@ -37,6 +37,12 @@ public sealed class EffectMonitorService : IDisposable
     {
         _ui = ui;
         _engine = new EffectEngine(registry, config);
+        // The synthetic desktop's two windows, so window-aware effects attach to them in the monitor too.
+        _engine.SetWindows(new WindowSnapshot(
+        [
+            new TrackedWindow(2, new RectF(1000, 380, 760, 520), 0, true, false),
+            new TrackedWindow(1, new RectF(160, 140, 900, 560), 1, false, false),
+        ], ForegroundContext.Application, new RectF(1000, 380, 760, 520)));
         Bitmap = new WriteableBitmap(Width, Height, 96, 96, PixelFormats.Pbgra32, null);
         _thread = new Thread(Loop) { IsBackground = true, Name = "Cyberpsychosis.Monitor", Priority = ThreadPriority.BelowNormal };
         _thread.Start();
