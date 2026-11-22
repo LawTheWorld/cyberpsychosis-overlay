@@ -44,9 +44,9 @@ reduced motion on screen, long sessions.
 | `src/Cyberpsychosis.Effects/Library/ScanlineDisruptionEffect.cs` (§A, own commit) | corrupted scanline segments + hold slips; new `corruption` param (0 = original look) | clean (avoids A's category line) |
 | `src/Cyberpsychosis.Effects/Library/DigitalNoiseEffect.cs` (§A, own commit) | blocks shatter into scattered shards; new `shatter` param (0 = original) | clean (avoids A's category line) |
 
-Also touched (tool, not app code): `tools/Cyberpsychosis.OverlaySmoke/Program.cs` gained two optional
-arguments, `--effects id,id` (preview only these) and `--shot-delay <s>` (default 1.5 s, the old fixed
-value). A did not modify this file in 10b8e7e.
+Also touched (tool, not app code): `tools/Cyberpsychosis.OverlaySmoke/Program.cs`. A added `--effects id1,id2`
+in 10b8e7e; this branch uses A's identical code for it and adds only `--shot-delay <s>` (default 1.5 s, the
+old fixed value). Merges cleanly.
 
 Each §A commit is self-contained and can be cherry-picked or dropped. New parameters default safely when
 missing from saved JSON (tested). Apart from the rows above no shared file is modified. No `ShaderMode` was added (A's `CodecBlocks = 8` / `Glyph = 9` are
