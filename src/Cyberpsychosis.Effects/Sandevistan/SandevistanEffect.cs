@@ -80,7 +80,7 @@ public sealed class SandevistanEffect : EffectDefinition
     /// activate → engaged → collapse timeline; attached to a controller it follows the controller's phase
     /// and ends when the engagement ends (instantly on emergency stop).
     /// </summary>
-    internal sealed class Instance : EffectInstance
+    internal sealed class Instance : EffectInstance, ITimeScaleExempt
     {
         private readonly float _cx, _cy, _maxR;
         private readonly float[] _lineY = new float[LineCount], _lineX0 = new float[LineCount], _lineLen = new float[LineCount],

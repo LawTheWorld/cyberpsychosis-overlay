@@ -23,7 +23,7 @@ for disabled effects too.
 
 | Code | Effect | Category | Screen-wide | Min. instability | Specific settings |
 |---|---|---|---|---|---|
-| S1 | **Sandevistan** — manual time-dilation visual: offset red/cyan activation shockwave, edge chroma, slow speed-lines and phantom brackets dragging red/cyan afterimages, optical desync slices, then a fast inward collapse. Never scheduled randomly (frequency fixed at 0); activated by its hotkey once the host wires it up (see docs/INTEGRATION_SESSION_B.md), previewable from its card | Screen Distortion | yes | — | activation, collapse, effect slow-down (not yet applied), afterimages, trail spread |
+| S1 | **Sandevistan** — manual time-dilation visual: offset red/cyan activation shockwave, edge chroma, slow speed-lines and phantom brackets dragging red/cyan afterimages, optical desync slices, then a fast inward collapse. Never scheduled randomly (frequency fixed at 0); activated by its hotkey once the host wires it up (see docs/INTEGRATION_SESSION_B.md), previewable from its card | Screen Distortion | yes | — | activation, collapse, effect slow-down, afterimages, trail spread |
 
 ### Advanced effects (Session B, `Effects/Advanced/`)
 

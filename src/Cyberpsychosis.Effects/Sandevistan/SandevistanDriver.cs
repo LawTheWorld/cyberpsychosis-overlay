@@ -53,6 +53,8 @@ public sealed class SandevistanDriver
         ReapVanished(surfaces);
 
         var snap = _controller.Snapshot;
+        // Other effects animate slower while engaged (purely visual; 1 when idle, paused or after a stop).
+        _engine.TimeScale = snap.TimeScale;
         if (!snap.IsEngaged)
         {
             _pending.Clear();

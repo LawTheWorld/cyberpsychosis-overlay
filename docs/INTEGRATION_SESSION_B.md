@@ -9,6 +9,7 @@ every commit on the branch.
 | File | Change | Expected conflict | Resolution |
 |---|---|---|---|
 | `src/Cyberpsychosis.Effects/Engine/EffectRegistry.cs` | one line at the end of `CreateDefault()`: `Advanced.AdvancedEffects.RegisterAll(r);` | none expected (A's additions are at the top of the method) | keep both A's registrations and this line |
+| `src/Cyberpsychosis.Effects/Engine/EffectEngine.cs` (commit "Add engine TimeScale hook…", isolated) | (a) 3 lines after `Quality`: `TimeScale` property (0.1..1) + backing field; (b) the `inst.Advance(...)` line in `Update` multiplies by `(inst is ITimeScaleExempt ? 1 : _timeScale)` | likely a small conflict: A added `if (Paused && !inst.IsPreview) continue;` two lines above the `Advance` line | take A's version of the loop and re-apply only the `* (inst is ITimeScaleExempt ? 1 : _timeScale)` factor on the `Advance` line; keep the property. If A prefers, drop this commit: Sandevistan still works, other effects just don't slow down |
 
 No other shared file is modified. No `ShaderMode` was added (A's `CodecBlocks = 8` / `Glyph = 9` are
 untouched); every Session B effect uses the existing modes 0–7.
@@ -89,8 +90,8 @@ new code for them.
 - `EffectEngine.Spawn` sets the global cooldown when the visual spawns, so random effects pause for
   `GlobalCooldown` seconds at activation. Harmless; noted for completeness.
 - **Master intensity** multiplies the Sandevistan intensity like every effect; at master 0 nothing draws.
-- **Effect slow-down** (`timeScale`) is computed (`Snapshot.TimeScale`) but not yet applied to other
-  effects: that needs a small engine hook (planned, separate commit; see plan step 6).
+- **Effect slow-down** (`timeScale`): the driver sets `EffectEngine.TimeScale` from `Snapshot.TimeScale`;
+  other effects animate slower while engaged (lifetimes unchanged); S1 is exempt (`ITimeScaleExempt`).
 - Suggested future schema addition (A's `EffectSchema.cs`): `EffectMetadata.ManualOnly` so the GUI can
   hide the frequency slider for `S1` instead of showing a 0–0 slider.
 

@@ -65,6 +65,9 @@ public sealed class EffectEngine
     public double Now => _now;
     /// <summary>Adaptive quality factor (0.3..1) set by the performance monitor; scales density.</summary>
     public double Quality { get; set; } = 1;
+    /// <summary>Animation-speed multiplier for instances (0.1..1, render thread). Set by the Sandevistan driver; visual only.</summary>
+    public double TimeScale { get => _timeScale; set => _timeScale = double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : 1; }
+    private double _timeScale = 1;
     public EngineStats Stats => _stats;
     public EngineConfig Config => _config;
     public bool HasPreview => _instances.Exists(i => i.IsPreview);
@@ -101,7 +104,7 @@ public sealed class EffectEngine
             // Disabling a screen-wide effect type via safety settings removes running instances as well.
             if (cfg is null || (!_config.AllowScreenWide && cfg.Metadata.ScreenWide && !inst.Cancelled)) inst.Cancel();
             else if (!inst.IsPreview && !cfg.Enabled && !inst.Cancelled) inst.Cancel();
-            inst.Advance(dt, (cfg?.Speed ?? 1) * speedScale);
+            inst.Advance(dt, (cfg?.Speed ?? 1) * speedScale * (inst is ITimeScaleExempt ? 1 : _timeScale));
             if (inst.IsFinished || !SurfaceExists(surfaces, inst.Surface)) _instances.RemoveAt(i);
         }
 

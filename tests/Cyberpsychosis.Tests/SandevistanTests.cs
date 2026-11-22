@@ -436,6 +436,44 @@ public class SandevistanDriverTests
     }
 
     [Fact]
+    public void Engaged_SlowsOtherEffectsAnimation_NotTheirLifetime_AndStopRestoresIt()
+    {
+        var (engine, controller, driver, clock, s) = Create(x =>
+        {
+            x.Experience.Effects[SandevistanEffect.Id].Values[ParamKeys.Duration] = 10;
+            x.Experience.Effects[SandevistanEffect.Id].Values[SandevistanEffect.TimeScaleKey] = 0.3;
+            x.Experience.Effects[Effects.Library.DigitalNoiseEffect.Id].Values[ParamKeys.Duration] = 5;
+        });
+        controller.RequestActivate();
+        Tick(engine, driver, clock, TestHelpers.OneDisplay, 1.0); // fully active
+        Assert.Equal(0.3, engine.TimeScale, 3);
+
+        var other = engine.Spawn(_registry.Find(Effects.Library.DigitalNoiseEffect.Id)!, TestHelpers.Primary)!;
+        var visual = engine.Instances.First(i => i.Id == SandevistanEffect.Id);
+        var (t0, v0) = (other.LocalTime, visual.LocalTime);
+        Tick(engine, driver, clock, TestHelpers.OneDisplay, 1.0);
+        Assert.InRange(other.LocalTime - t0, 0.27, 0.33);   // slowed
+        Assert.InRange(visual.LocalTime - v0, 0.97, 1.03);  // the Sandevistan visual itself is exempt
+        Assert.InRange(other.Age, 0.97, 1.03);              // lifetime stays wall-clock
+
+        controller.EmergencyStop();
+        Tick(engine, driver, clock, TestHelpers.OneDisplay, 1 / 60.0);
+        Assert.Equal(1, engine.TimeScale);
+    }
+
+    [Fact]
+    public void EngineTimeScale_IsClamped()
+    {
+        var engine = TestHelpers.Engine(_registry, TestHelpers.DefaultSettings(_registry));
+        engine.TimeScale = 0;
+        Assert.Equal(0.1, engine.TimeScale);
+        engine.TimeScale = double.NaN;
+        Assert.Equal(1, engine.TimeScale);
+        engine.TimeScale = 5;
+        Assert.Equal(1, engine.TimeScale);
+    }
+
+    [Fact]
     public void Visual_DoesNotAllocatePerFrame()
     {
         var (engine, controller, driver, clock, _) = Create(x => x.Experience.Effects[SandevistanEffect.Id].Values[ParamKeys.Duration] = 20);
