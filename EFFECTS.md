@@ -25,7 +25,13 @@ for disabled effects too.
 |---|---|---|---|---|---|
 | S1 | **Sandevistan** — manual time-dilation visual: offset red/cyan activation shockwave, edge chroma, slow speed-lines and phantom brackets dragging red/cyan afterimages, optical desync slices, then a fast inward collapse. Never scheduled randomly (frequency fixed at 0); activated by its hotkey once the host wires it up (see docs/INTEGRATION_SESSION_B.md), previewable from its card | Screen Distortion | yes | — | activation, collapse, effect slow-down (not yet applied), afterimages, trail spread |
 
-Card mapping: strength = intensity, duration = engaged time, cooldown = recharge. State machine, driver and
+### Advanced effects (Session B, `Effects/Advanced/`)
+
+| Code | Effect | Category | Screen-wide | Min. instability | Specific settings |
+|---|---|---|---|---|---|
+| X1 | **Reality Desync** — stacked bands of duplicated geometry accelerate sideways out of register with growing red/cyan separation and a dark vacancy behind them, then snap back with an overshoot and a registration-mark tick | Screen Distortion | no (large-area if big) | 10 | bands, displacement, drift time |
+
+Card mapping (S1): strength = intensity, duration = engaged time, cooldown = recharge. State machine, driver and
 settings: `Effects/Sandevistan/`, `Core/Sandevistan/`. Emergency stop ends it instantly.
 
 "Screen-wide" effects can be disabled globally (Settings → Safety). All large elements are subject to the

@@ -1,0 +1,133 @@
+using Cyberpsychosis.Core.Effects;
+using Cyberpsychosis.Core.Model;
+using Cyberpsychosis.Core.Rendering;
+using Cyberpsychosis.Effects.Advanced;
+using Cyberpsychosis.Effects.Engine;
+
+namespace Cyberpsychosis.Tests;
+
+/// <summary>Lifecycle, configuration, determinism and allocation checks for Session B's X-series effects.</summary>
+public class AdvancedEffectTests
+{
+    private readonly EffectRegistry _registry = EffectRegistry.CreateDefault();
+
+    public static IEnumerable<object[]> AdvancedIds() => EffectRegistry.CreateDefault().All
+        .Where(d => d.Metadata.Code.StartsWith('X')).Select(d => new object[] { d.Metadata.Id });
+
+    private EffectEngine EngineFor(string id, Action<EffectSettings>? tweak = null, int seed = 1234)
+    {
+        var s = TestHelpers.DefaultSettings(_registry);
+        s.Experience.MasterIntensity = 1;
+        var es = s.Experience.Effects[id];
+        es.Enabled = true;
+        es.Values[ParamKeys.Strength] = 0.8;
+        tweak?.Invoke(es);
+        return TestHelpers.Engine(_registry, s, seed);
+    }
+
+    private static int RenderFrames(EffectEngine engine, int frames, QuadBatch batch)
+    {
+        var last = 0;
+        for (var f = 0; f < frames; f++)
+        {
+            engine.Update(1 / 60.0, TestHelpers.OneDisplay);
+            batch.Clear();
+            last = engine.Render(TestHelpers.Primary, batch);
+        }
+        return last;
+    }
+
+    [Fact]
+    public void AdvancedEffects_AreRegistered_WithUniqueXCodes()
+    {
+        var codes = _registry.All.Select(d => d.Metadata.Code).Where(c => c.StartsWith('X')).ToList();
+        Assert.NotEmpty(codes);
+        Assert.Equal(codes.Count, codes.Distinct().Count());
+    }
+
+    [Theory]
+    [MemberData(nameof(AdvancedIds))]
+    public void Lifecycle_SpawnsRendersAndEndsAfterDuration(string id)
+    {
+        var engine = EngineFor(id, e => e.Values[ParamKeys.Duration] = _registry.Find(id)!.Metadata.Find(ParamKeys.Duration)!.Min);
+        var inst = engine.Spawn(_registry.Find(id)!, TestHelpers.Primary);
+        Assert.NotNull(inst);
+        var batch = new QuadBatch();
+        Assert.True(RenderFrames(engine, 20, batch) > 0, $"{id} drew nothing");
+        TestHelpers.Run(engine, inst!.Duration + 0.2);
+        Assert.Equal(0, engine.InstanceCount);
+    }
+
+    [Theory]
+    [MemberData(nameof(AdvancedIds))]
+    public void StopAll_RemovesInstantly(string id)
+    {
+        var engine = EngineFor(id);
+        engine.Spawn(_registry.Find(id)!, TestHelpers.Primary);
+        TestHelpers.Run(engine, 0.3);
+        engine.Enqueue(new EngineCommand(EngineCommandKind.StopAll));
+        engine.Update(1 / 60.0, TestHelpers.OneDisplay);
+        Assert.Equal(0, engine.InstanceCount);
+        var batch = new QuadBatch();
+        Assert.Equal(0, engine.Render(TestHelpers.Primary, batch));
+    }
+
+    [Theory]
+    [MemberData(nameof(AdvancedIds))]
+    public void Rendering_IsDeterministicForSeed(string id)
+    {
+        QuadInstance[] Frame(int seed)
+        {
+            var engine = EngineFor(id, seed: seed);
+            engine.Spawn(_registry.Find(id)!, TestHelpers.Primary);
+            var batch = new QuadBatch();
+            RenderFrames(engine, 45, batch);
+            return batch.AsSpan().ToArray();
+        }
+        Assert.Equal(Frame(42), Frame(42));
+    }
+
+    [Theory]
+    [MemberData(nameof(AdvancedIds))]
+    public void Rendering_DoesNotAllocatePerFrame(string id)
+    {
+        var engine = EngineFor(id, e => e.Values[ParamKeys.Duration] = _registry.Find(id)!.Metadata.Find(ParamKeys.Duration)!.Max);
+        engine.Spawn(_registry.Find(id)!, TestHelpers.Primary);
+        var batch = new QuadBatch(8192);
+        RenderFrames(engine, 60, batch); // warm-up
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        RenderFrames(engine, 120, batch);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated < 2048, $"{id} allocated {allocated} bytes over 120 frames");
+    }
+
+    [Theory]
+    [MemberData(nameof(AdvancedIds))]
+    public void QuadBudget_IsModest(string id)
+    {
+        var engine = EngineFor(id, e =>
+        {
+            e.Values[ParamKeys.Strength] = 1;
+            var meta = _registry.Find(id)!.Metadata;
+            foreach (var p in meta.Parameters.Where(p => p.Kind == ParameterKind.Slider && p.Key is not (ParamKeys.Duration or ParamKeys.Cooldown or ParamKeys.Frequency)))
+                e.Values[p.Key] = p.Max; // densest settings
+        });
+        engine.Spawn(_registry.Find(id)!, TestHelpers.Primary);
+        var batch = new QuadBatch(8192);
+        var max = 0;
+        for (var f = 0; f < 240; f++) { engine.Update(1 / 60.0, TestHelpers.OneDisplay); batch.Clear(); max = Math.Max(max, engine.Render(TestHelpers.Primary, batch)); }
+        Assert.InRange(max, 1, 600);
+    }
+
+    [Fact]
+    public void RealityDesync_BandCountScalesGeometry()
+    {
+        int Quads(double bands)
+        {
+            var engine = EngineFor(RealityDesyncEffect.Id, e => e.Values["bands"] = bands, seed: 5);
+            engine.Spawn(_registry.Find(RealityDesyncEffect.Id)!, TestHelpers.Primary);
+            return RenderFrames(engine, 30, new QuadBatch(4096));
+        }
+        Assert.True(Quads(14) > Quads(3) * 2);
+    }
+}

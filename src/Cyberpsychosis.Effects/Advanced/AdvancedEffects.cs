@@ -12,5 +12,6 @@ public static class AdvancedEffects
     public static void RegisterAll(EffectRegistry r)
     {
         r.Register(new SandevistanEffect());
+        r.Register(new RealityDesyncEffect());
     }
 }
