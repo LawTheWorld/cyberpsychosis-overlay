@@ -21,7 +21,7 @@ public sealed class DataTearingEffect : EffectDefinition
         Id = Id,
         Code = "A4",
         Name = "Horizontal Data Tearing",
-        Description = "Thin horizontal strips that appear displaced, with separated red and cyan channels. Synthetic overlay version (no screen capture).",
+        Description = "Thin horizontal strips that break into separately displaced fragments, shear and occasionally snap in hard tear frames, with asymmetric red and cyan channels. Synthetic overlay (no screen capture).",
         Category = EffectCategory.ScreenDistortion,
         Weight = 1.0,
         Parameters =
@@ -36,6 +36,7 @@ public sealed class DataTearingEffect : EffectDefinition
             ParameterDescriptor.ColorParam(ParamKeys.SecondaryColor, "Channel B", "#FF2A4D"),
             new() { Key = "strips", Label = "Strips", Min = 2, Max = 16, Default = 6, Step = 1, DisplayFormat = "0", Description = "Number of torn strips." },
             new() { Key = "displacement", Label = "Displacement", Min = 4, Max = 120, Default = 36, Step = 1, Unit = "px", DisplayFormat = "0", Description = "Maximum horizontal offset of a strip at full strength." },
+            new() { Key = "fragmentation", Label = "Fragmentation", Min = 0, Max = 1, Default = 0.5, DisplayScale = 100, Unit = "%", DisplayFormat = "0", Description = "How much strips break into separately displaced fragments, with shear and hard tear frames." },
         ],
     };
 
@@ -57,25 +58,51 @@ public sealed class DataTearingEffect : EffectDefinition
         protected override double AttackSeconds => 0.03;
         protected override double ReleaseSeconds => 0.12;
 
+        private const int MaxFragments = 3;
+
         public override void Render(EffectRenderContext ctx)
         {
             var b = ctx.Surface.Bounds;
             var s = ctx.Strength;
+            var rm = ctx.ReducedMotion;
             var disp = ctx.Get("displacement", 36) * ctx.Dpi * (0.3f + 0.7f * s);
-            var step = ctx.ReducedMotion ? 0 : (int)(ctx.Time * 15);
+            var frag = MathUtil.Clamp01(ctx.Get("fragmentation", 0.5f));
+            // Faster, less regular stepping at higher strength (15 → 27 Hz); no stepping in reduced motion.
+            var step = rm ? 0 : (int)(ctx.Time * (15 + 12 * s));
+
+            // Band-wide modes per step: shear (offset ramps across the band) and rare hard tear frames where
+            // every fragment snaps to one large common offset. Both only change geometry, never brightness.
+            var shear = !rm && Hash.F(Seed + 10, step / 4) < 0.35f * frag ? Hash.S(Seed + 11, step / 4) : 0f;
+            var hard = !rm && Hash.F(Seed + 12, step) < 0.06f + 0.1f * frag * s;
+            var hardOff = Hash.S(Seed + 13, step) * disp * 1.6f;
+
             for (var i = 0; i < _strips; i++)
             {
                 var h = (2 + 12 * Hash.F(Seed, i, step / 3)) * ctx.Dpi;
                 var y = _bandY + Hash.F(Seed + 1, i, step / 2) * (_bandH - h);
                 var w = (0.12f + 0.5f * Hash.F(Seed + 2, i, step / 4)) * b.Width;
                 var x = b.X + Hash.F(Seed + 3, i, step / 4) * (b.Width - w);
-                var off = Hash.S(Seed + 4, i, step) * disp;
-                var strip = new RectF(x + off, y, w, h);
-                ctx.Add(Quads.Solid(strip, Shadow, 0.45f));
-                ctx.Add(Quads.Solid(strip.Offset(disp * 0.12f, 0), ctx.Secondary, 0.38f, 0, 1f));
-                ctx.Add(Quads.Solid(strip.Offset(-disp * 0.12f, 0), ctx.Primary, 0.38f, 0, 1f));
-                if (Hash.F(Seed + 5, i) < 0.5f)
-                    ctx.Add(Quads.NoiseBlocks(strip, ctx.Primary, ctx.Secondary, 0.8f, 3 * ctx.Dpi, 0.3f + 0.3f * s, ctx.ReducedMotion ? 2 : 14, 0.5f, Seed + i, ctx.Time));
+                var rel = _bandH > 0 ? (y - _bandY) / _bandH : 0;
+
+                // Break the strip into 1..3 fragments, each displaced on its own.
+                var pieces = 1 + (int)(Hash.F(Seed + 6, i, step / 2) * (1 + 2 * frag) * 0.999f);
+                pieces = Math.Clamp(pieces, 1, MaxFragments);
+                var pw = w / pieces;
+                for (var k = 0; k < pieces; k++)
+                {
+                    var off = hard ? hardOff
+                        : Hash.S(Seed + 4, i * 4 + k, step) * disp * (k == 0 ? 1f : 0.5f + 0.5f * frag) + shear * disp * (rel * 2 - 1);
+                    var frx = x + k * pw + (k > 0 ? Hash.S(Seed + 7, i * 4 + k, step / 2) * 3 * ctx.Dpi : 0);
+                    var strip = new RectF(frx + off, y, pw - (pieces > 1 ? ctx.Dpi : 0), h);
+                    // Asymmetric channel split: red and cyan drift by different amounts and grow with the offset.
+                    var splitA = disp * (0.08f + 0.1f * Hash.F(Seed + 8, i * 4 + k, step / 2)) + MathF.Abs(off) * 0.06f;
+                    var splitB = disp * (0.06f + 0.12f * Hash.F(Seed + 9, i * 4 + k, step / 2)) + MathF.Abs(off) * 0.04f;
+                    ctx.Add(Quads.Solid(strip, Shadow, 0.45f));
+                    ctx.Add(Quads.Solid(strip.Offset(splitA, 0), ctx.Secondary, 0.38f, 0, 1f));
+                    ctx.Add(Quads.Solid(strip.Offset(-splitB, 0), ctx.Primary, 0.38f, 0, 1f));
+                    if (k == 0 && Hash.F(Seed + 5, i) < 0.5f)
+                        ctx.Add(Quads.NoiseBlocks(strip, ctx.Primary, ctx.Secondary, 0.8f, 3 * ctx.Dpi, 0.3f + 0.3f * s, rm ? 2 : 14, 0.5f, Seed + i, ctx.Time));
+                }
             }
         }
     }
