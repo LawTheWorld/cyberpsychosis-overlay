@@ -114,7 +114,23 @@ public class AdvancedEffectTests
         var batch = new QuadBatch(8192);
         var max = 0;
         for (var f = 0; f < 240; f++) { engine.Update(1 / 60.0, TestHelpers.OneDisplay); batch.Clear(); max = Math.Max(max, engine.Render(TestHelpers.Primary, batch)); }
-        Assert.InRange(max, 1, 600);
+        // Phantom Diagnostics draws text as solid runs (~6 quads/glyph) until it moves to A's glyph shader mode.
+        Assert.InRange(max, 1, id == PhantomDiagnosticsEffect.Id ? 1200 : 600);
+    }
+
+    [Fact]
+    public void PhantomDiagnostics_StaysOutOfTheCentre_AndDrawsText()
+    {
+        var center = new RectF(1920 * 0.35f, 1080 * 0.35f, 1920 * 0.3f, 1080 * 0.3f);
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var engine = EngineFor(PhantomDiagnosticsEffect.Id, e => e.Values["panels"] = 3, seed: seed);
+            engine.Spawn(_registry.Find(PhantomDiagnosticsEffect.Id)!, TestHelpers.Primary);
+            var batch = new QuadBatch(4096);
+            Assert.True(RenderFrames(engine, 40, batch) > 100);
+            foreach (var q in batch.AsSpan())
+                Assert.False(new RectF(q.Rect.X, q.Rect.Y, q.Rect.Z, q.Rect.W).Intersects(center), $"seed {seed}: panel element in the centre");
+        }
     }
 
     [Fact]
