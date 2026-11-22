@@ -160,6 +160,7 @@ public sealed class SettingsStore
         e.Audio ??= new();
         e.Events ??= new();
         e.Episodes = (e.Episodes ?? new()).Sanitize();
+        e.Timeline = (e.Timeline ?? new()).Sanitize();
         e.Coverage = Clamp(e.Coverage, 0.1, 1, 0.5);
         e.Events.Frequency = Clamp(e.Events.Frequency, 0, 6, 0.6);
         e.Events.Intensity = Clamp(e.Events.Intensity, 0.2, 1.5, 0.8);

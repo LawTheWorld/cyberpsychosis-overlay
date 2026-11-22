@@ -38,8 +38,10 @@ public sealed class SpawnContext
     public RectF? Focus { get; init; }
     /// <summary>Window an event is concentrated on (handle), if any.</summary>
     public long? FocusWindow { get; init; }
+    /// <summary>Live effective strength from the engine (timeline master / per-effect curves). Null = the config's value.</summary>
+    public double? EffectiveStrength { get; init; }
     /// <summary>Strength used for this spawn (configured strength for previews, effective strength otherwise).</summary>
-    public double Strength => Math.Clamp((IsPreview ? Config.ConfiguredStrength : Config.EffectiveStrength) * StrengthScale, 0, 1);
+    public double Strength => Math.Clamp((IsPreview ? Config.ConfiguredStrength : EffectiveStrength ?? Config.EffectiveStrength) * StrengthScale, 0, 1);
 }
 
 /// <summary>
@@ -152,7 +154,7 @@ public sealed class EffectRenderContext
 
     internal void Begin(QuadBatch batch, DisplaySurface surface, EffectInstance inst, ResolvedEffectConfig cfg,
                         bool reducedMotion, double quality, double maxLargeAreaOpacity,
-                        WindowSnapshot? windows = null, double coverage = 0.5, double temporal = 1)
+                        WindowSnapshot? windows = null, double coverage = 0.5, double temporal = 1, double? effectiveStrength = null)
     {
         Temporal = Math.Clamp(temporal, 0.3, 1);
         Windows = windows ?? WindowSnapshot.Empty;
@@ -164,7 +166,7 @@ public sealed class EffectRenderContext
         ReducedMotion = reducedMotion;
         Quality = quality;
         MaxLargeAreaOpacity = maxLargeAreaOpacity;
-        var strength = Math.Clamp((inst.IsPreview ? cfg.ConfiguredStrength : cfg.EffectiveStrength) * inst.StrengthScale, 0, 1);
+        var strength = Math.Clamp((inst.IsPreview ? cfg.ConfiguredStrength : effectiveStrength ?? cfg.EffectiveStrength) * inst.StrengthScale, 0, 1);
         Strength = (float)strength;
         Time = (float)inst.LocalTime;
         // Strength gate: an effect at 0% strength (or disabled, or master at 0%) renders nothing.

@@ -61,6 +61,7 @@ public sealed class EngineConfig
     public EventSettings Events { get; init; } = new();
     public double Coverage { get; init; } = 0.5;
     public Core.Episodes.EpisodeSettings Episodes { get; init; } = new();
+    public Core.Timeline.IntensityTimeline Timeline { get; init; } = new();
 
     public static EngineConfig Build(AppSettings settings, EffectRegistry registry)
     {
@@ -88,6 +89,7 @@ public sealed class EngineConfig
             Events = (exp.Events ?? new EventSettings()).Clone(),
             Coverage = Math.Clamp(exp.Coverage, 0.1, 1),
             Episodes = (exp.Episodes ?? new()).Clone().Sanitize(),
+            Timeline = (exp.Timeline ?? new()).Clone().Sanitize(),
         };
     }
 }

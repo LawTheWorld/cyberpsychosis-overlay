@@ -52,6 +52,9 @@ public sealed class ExperienceSettings
     /// <summary>Cyberpsychosis episodes (data-driven multi-effect sequences). Missing in old JSON → disabled.</summary>
     public EpisodeSettings Episodes { get; set; } = new();
 
+    /// <summary>Intensity automation (master / per-effect curves, Sandevistan, episodes, audio cues, recovery).</summary>
+    public Timeline.IntensityTimeline Timeline { get; set; } = new();
+
     public ExperienceSettings Clone() => new()
     {
         MasterIntensity = MasterIntensity,
@@ -64,6 +67,7 @@ public sealed class ExperienceSettings
         Events = Events.Clone(),
         Coverage = Coverage,
         Episodes = (Episodes ?? new EpisodeSettings()).Clone(),
+        Timeline = (Timeline ?? new Timeline.IntensityTimeline()).Clone(),
     };
 }
 

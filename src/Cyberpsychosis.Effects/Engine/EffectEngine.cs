@@ -6,12 +6,18 @@ using Cyberpsychosis.Core.Safety;
 using Cyberpsychosis.Core.Util;
 using Cyberpsychosis.Effects.Episodes;
 using Cyberpsychosis.Effects.Sandevistan;
+using Cyberpsychosis.Effects.Timeline;
+using Cyberpsychosis.Core.Timeline;
 
 namespace Cyberpsychosis.Effects.Engine;
 
-public enum EngineCommandKind { StartSession, StopSession, StopAll, Preview, StopPreview, ClearInstances, Pause, Resume, TriggerEvent, TriggerEpisode }
+public enum EngineCommandKind { StartSession, StopSession, StopAll, Preview, StopPreview, ClearInstances, Pause, Resume, TriggerEvent, TriggerEpisode,
+    TimelinePlay, TimelinePause, TimelineStop, TimelineRestart, TimelineSeek }
 
-public readonly record struct EngineCommand(EngineCommandKind Kind, string? EffectId = null, string? SurfaceDevice = null);
+public readonly record struct EngineCommand(EngineCommandKind Kind, string? EffectId = null, string? SurfaceDevice = null, double Value = 0);
+
+/// <summary>Where the master intensity currently comes from (precedence: manual override &gt; timeline &gt; profile).</summary>
+public enum MasterSource { Profile, Timeline, ManualOverride }
 
 /// <summary>Snapshot of engine state for the dashboard. Published by the render thread.</summary>
 public sealed record EngineStats
@@ -32,6 +38,13 @@ public sealed record EngineStats
     public ForegroundContext Context { get; init; }
     /// <summary>Name of the Cyberpsychosis episode currently running, or null.</summary>
     public string? ActiveEpisode { get; init; }
+    public TimelineState TimelineState { get; init; }
+    public double TimelineTime { get; init; }
+    /// <summary>Master intensity actually in effect (0..1).</summary>
+    public double EffectiveMaster { get; init; }
+    public MasterSource MasterSource { get; init; }
+    public string? LastTimelineEvent { get; init; }
+    public bool Recovering { get; init; }
     public int TrackedWindows { get; init; }
     public static readonly EngineStats Empty = new();
 }
@@ -58,6 +71,17 @@ public sealed class EffectEngine
     private readonly EpisodeScheduler _episodes;
     private readonly EngineEpisodeSink _episodeSink;
     private SandevistanDriver? _sandevistan;
+    private SandevistanController? _sandevistanController;
+    private readonly TimelinePlayer _timeline = new();
+    private readonly TimelineSink _timelineSink;
+    private readonly Dictionary<string, double> _effectMul = new(StringComparer.Ordinal);
+    private readonly Core.Episodes.EpisodeSettings _episodeScratch = new();
+    private double _master = 0.5, _freqFactor = 1, _coverageFactor = 1, _maxSimFactor = 1;
+    private MasterSource _masterSource;
+    private double _recoveryUntil = double.NegativeInfinity;
+    private double _sandevistanReleaseAt = double.PositiveInfinity;
+    private string? _lastTimelineEvent;
+    private volatile bool _manualOverride;
     private volatile WindowSnapshot _windows = WindowSnapshot.Empty;
     private EngineConfig _config;
     private EngineConfig? _pendingConfig;
@@ -80,7 +104,40 @@ public sealed class EffectEngine
         _stabilize = Stabilize;
         _episodes = new EpisodeScheduler(_rng);
         _episodeSink = new EngineEpisodeSink(this, registry);
+        _timelineSink = new TimelineSink(this);
     }
+
+    /// <summary>Timeline clock (render thread).</summary>
+    public TimelinePlayer Timeline => _timeline;
+
+    /// <summary>
+    /// Thread-safe: while true the timeline's master curve is ignored and the profile's master intensity applies
+    /// (event tracks and per-effect curves keep running). Precedence: emergency stop &gt; pause &gt; manual override &gt; timeline &gt; profile.
+    /// </summary>
+    public bool ManualMasterOverride { get => _manualOverride; set => _manualOverride = value; }
+
+    /// <summary>Audio cue fired by the timeline (render thread). The audio engine subscribes.</summary>
+    public event Action<string>? AudioCue;
+
+    private volatile float _livePlayhead, _liveMaster;
+    /// <summary>Thread-safe, allocation-free playhead for UI polling (updated every frame).</summary>
+    public double LivePlayhead => _livePlayhead;
+    /// <summary>Thread-safe effective master (0..1) for UI polling.</summary>
+    public double LiveMaster => _liveMaster;
+
+    /// <summary>Master intensity in effect this frame (0..1).</summary>
+    public double EffectiveMaster => _master;
+
+    /// <summary>Live effective strength: configured × effective master × per-effect timeline curve; 0 when disabled.</summary>
+    public double EffectiveStrengthOf(ResolvedEffectConfig cfg)
+    {
+        if (!cfg.Enabled) return 0;
+        var mul = _effectMul.Count > 0 && _effectMul.TryGetValue(cfg.Metadata.Id, out var m) ? m : 1;
+        return Math.Clamp(cfg.ConfiguredStrength * _master * mul, 0, 1);
+    }
+
+    private bool InRecovery => _now < _recoveryUntil;
+    private IReadOnlyList<DisplaySurface> _surfacesForTimeline = Array.Empty<DisplaySurface>();
 
     /// <summary>Episode scheduler (render thread).</summary>
     public EpisodeScheduler Episodes => _episodes;
@@ -90,7 +147,10 @@ public sealed class EffectEngine
     /// scheduler), so StopAll / emergency stop also end the engagement. Call once, before the render thread starts.
     /// </summary>
     public void AttachSandevistan(SandevistanController controller)
-        => _sandevistan = new SandevistanDriver(controller, this, _registry);
+    {
+        _sandevistanController = controller;
+        _sandevistan = new SandevistanDriver(controller, this, _registry);
+    }
 
     public bool SessionActive { get; private set; }
     /// <summary>Session is running but hidden and frozen (instability, timers and instances preserved).</summary>
@@ -137,6 +197,7 @@ public sealed class EffectEngine
     {
         dt = Math.Clamp(dt, 0, 0.25); // avoid huge jumps after sleep/resume
         _now += dt;
+        _surfacesForTimeline = surfaces;
 
         var pending = Interlocked.Exchange(ref _pendingConfig, null);
         if (pending is not null)
@@ -147,6 +208,13 @@ public sealed class EffectEngine
 
         RetryPendingPreviews(surfaces);
         while (_commands.TryDequeue(out var cmd)) Process(cmd, surfaces);
+
+        // Timeline: advances only while the session runs unpaused; then the intensity mapping is resolved.
+        if (SessionActive && !Paused) _timeline.Advance(dt, _config.Timeline, _timelineSink);
+        if (_now >= _sandevistanReleaseAt) { _sandevistanReleaseAt = double.PositiveInfinity; _sandevistanController?.RequestDeactivate(); }
+        ResolveModulation();
+        _livePlayhead = (float)_timeline.Time;
+        _liveMaster = (float)_master;
 
         var speedScale = _config.ReducedMotion ? 0.5 : 1.0;
         for (var i = _instances.Count - 1; i >= 0; i--)
@@ -174,10 +242,14 @@ public sealed class EffectEngine
             {
                 // Episodes and director events never overlap: the director only runs while no episode is
                 // running or recovering, and the episode sink is not ready while the director owns the screen.
-                if (_episodes.PhaseAt(_now) == EpisodePhase.Idle)
-                    _director.Update(_now, dt, _config, _instability.Current, surfaces, _windows, _stageSpawn, _stabilize);
-                _episodes.Update(_now, dt, _config.Episodes, _instability.Current, _config.MasterFrequency, surfaces, _episodeSink);
-                Schedule(dt, surfaces);
+                // Recovery periods (timeline) hold the screen calm: no director, episodes or scheduling.
+                if (!InRecovery)
+                {
+                    if (_episodes.PhaseAt(_now) == EpisodePhase.Idle)
+                        _director.Update(_now, dt, _config, _instability.Current, surfaces, _windows, _stageSpawn, _stabilize);
+                    _episodes.Update(_now, dt, ModulatedEpisodes(), _instability.Current, _config.MasterFrequency, surfaces, _episodeSink);
+                    Schedule(dt, surfaces);
+                }
             }
         }
 
@@ -198,7 +270,8 @@ public sealed class EffectEngine
             var cfg = _config.Effects.GetValueOrDefault(inst.Id);
             if (cfg is null) continue;
             _ctx.ResetCounters();
-            _ctx.Begin(batch, surface, inst, cfg, _config.ReducedMotion, _detail, _config.MaxLargeAreaOpacity, _windows, _config.Coverage, _temporal);
+            _ctx.Begin(batch, surface, inst, cfg, _config.ReducedMotion, _detail, _config.MaxLargeAreaOpacity, _windows, Coverage, _temporal,
+                       inst.IsPreview ? null : EffectiveStrengthOf(cfg));
             inst.Render(_ctx);
             added += _ctx.QuadsAdded;
         }
@@ -218,6 +291,9 @@ public sealed class EffectEngine
             case EngineCommandKind.StartSession:
                 SessionActive = true;
                 Paused = false;
+                _recoveryUntil = double.NegativeInfinity;
+                _timeline.Stop();
+                if (_config.Timeline.Enabled) _timeline.Play();
                 _director.Reset(_now);
                 _sessionLimitReached = false;
                 _sessionSeconds = 0;
@@ -234,6 +310,9 @@ public sealed class EffectEngine
                 SessionActive = false;
                 Paused = false;
                 _episodes.EmergencyStop();
+                _timeline.Stop();
+                _recoveryUntil = double.NegativeInfinity;
+                _sandevistanReleaseAt = double.PositiveInfinity;
                 _pendingPreviews.Clear();
                 _instances.Clear();
                 break;
@@ -264,6 +343,11 @@ public sealed class EffectEngine
                 if (cmd.EffectId is not null && SessionActive && !Paused && _director.ActiveEvent is null)
                     _episodes.Trigger(cmd.EffectId, _now, surfaces, _episodeSink);
                 break;
+            case EngineCommandKind.TimelinePlay: _timeline.Play(); break;
+            case EngineCommandKind.TimelinePause: _timeline.Pause(); break;
+            case EngineCommandKind.TimelineStop: _timeline.Stop(); _recoveryUntil = double.NegativeInfinity; break;
+            case EngineCommandKind.TimelineRestart: _timeline.Restart(); break;
+            case EngineCommandKind.TimelineSeek: _timeline.Seek(cmd.Value, _config.Timeline.DurationSeconds); break;
         }
     }
 
@@ -272,6 +356,8 @@ public sealed class EffectEngine
         SessionActive = false;
         Paused = false;
         _episodes.EmergencyStop();
+        _timeline.Stop();
+        _recoveryUntil = double.NegativeInfinity;
         foreach (var i in _instances) if (!i.IsPreview) i.Cancel();
     }
 
@@ -318,13 +404,13 @@ public sealed class EffectEngine
         if (surfaces.Count == 0 || _now < _globalCooldownUntil || _director.ActiveEvent is not null || _director.Recovering(_now)
             || _episodes.PhaseAt(_now) != EpisodePhase.Idle) return;
 
-        var budget = Math.Max(1, (int)Math.Ceiling(_config.MaxSimultaneous * Math.Clamp(Quality, 0.3, 1)));
+        var budget = Math.Max(1, (int)Math.Ceiling(_config.MaxSimultaneous * Math.Clamp(Quality, 0.3, 1) * _maxSimFactor));
         var running = 0;
         foreach (var i in _instances) if (!i.IsPreview && !i.Cancelled) running++;
         if (running >= budget) return;
 
         var level = _instability.Current;
-        var density = InstabilityController.DensityFactor(level) * _config.MasterFrequency * Math.Clamp(Quality, 0.3, 1)
+        var density = InstabilityController.DensityFactor(level) * _config.MasterFrequency * Math.Clamp(Quality, 0.3, 1) * _freqFactor
                       * _director.DensityMultiplier(_now);
         if (density <= 0) return;
 
@@ -333,7 +419,7 @@ public sealed class EffectEngine
         {
             var meta = def.Metadata;
             var cfg = _config.Effects.GetValueOrDefault(meta.Id);
-            if (cfg is null || !cfg.Enabled || cfg.EffectiveStrength <= 0.001 || cfg.Frequency <= 0) continue;
+            if (cfg is null || !cfg.Enabled || EffectiveStrengthOf(cfg) <= 0.001 || cfg.Frequency <= 0) continue;
             if (meta.ScreenWide && !_config.AllowScreenWide) continue;
             if (level < meta.MinInstability) continue;
             if (_cooldownUntil.TryGetValue(meta.Id, out var until) && _now < until) continue;
@@ -378,13 +464,14 @@ public sealed class EffectEngine
         {
             Surface = surface, Config = cfg, Random = _rng, IsPreview = false,
             ReducedMotion = _config.ReducedMotion, Quality = _detail, TemporalDetail = _temporal,
-            Windows = _windows, Coverage = _config.Coverage,
+            Windows = _windows, Coverage = Coverage, EffectiveStrength = EffectiveStrengthOf(cfg),
         });
         if (inst.IsLargeArea && !_flashGuard.TryAcquire(_now)) return null;
         _instances.Add(inst);
         _totalSpawns++;
         _cooldownUntil[def.Metadata.Id] = _now + cfg.Cooldown;
-        _globalCooldownUntil = _now + _config.GlobalCooldown;
+        // Lower timeline intensity stretches the global cooldown too: it is what actually limits the spawn rate.
+        _globalCooldownUntil = _now + _config.GlobalCooldown / Math.Max(0.15, _freqFactor);
         _recent.Enqueue(def.Metadata.Id);
         while (_recent.Count > 2) _recent.Dequeue();
         return inst;
@@ -397,7 +484,7 @@ public sealed class EffectEngine
     internal EffectInstance? SpawnStage(string id, DisplaySurface surface, double strengthScale, double? duration, RectF? focus, long? focusWindow)
     {
         var def = _registry.Find(id);
-        if (def is null || !_config.Effects.TryGetValue(id, out var cfg) || !cfg.Enabled || cfg.EffectiveStrength <= 0.001) return null;
+        if (def is null || !_config.Effects.TryGetValue(id, out var cfg) || !cfg.Enabled || EffectiveStrengthOf(cfg) <= 0.001) return null;
         if (def.Metadata.ScreenWide && !_config.AllowScreenWide) return null;
         var cap = Math.Min(16, _config.MaxSimultaneous + 4);
         var running = 0;
@@ -409,7 +496,7 @@ public sealed class EffectEngine
         {
             Surface = surface, Config = cfg, Random = _rng, IsPreview = false,
             ReducedMotion = _config.ReducedMotion, Quality = _detail, TemporalDetail = _temporal,
-            Windows = _windows, Coverage = _config.Coverage,
+            Windows = _windows, Coverage = Coverage, EffectiveStrength = EffectiveStrengthOf(cfg),
             StrengthScale = strengthScale, DurationOverride = dur, Focus = focus, FocusWindow = focusWindow,
         });
         if (inst.IsLargeArea && !_flashGuard.TryAcquire(_now)) return null;
@@ -437,7 +524,10 @@ public sealed class EffectEngine
             && old.SessionLimitReached == _sessionLimitReached && old.PreviewActive == HasPreview
             && old.Paused == Paused && ReferenceEquals(old.ActiveEvent, _director.ActiveEvent?.Name) && old.Phase == _director.Phase
             && old.Context == _windows.Context && old.TrackedWindows == _windows.Count
-            && ReferenceEquals(old.ActiveEpisode, _episodes.Active?.Name))
+            && ReferenceEquals(old.ActiveEpisode, _episodes.Active?.Name)
+            && old.TimelineState == _timeline.State && Math.Abs(old.TimelineTime - _timeline.Time) < 0.25
+            && Math.Abs(old.EffectiveMaster - _master) < 0.02 && old.MasterSource == _masterSource
+            && ReferenceEquals(old.LastTimelineEvent, _lastTimelineEvent) && old.Recovering == InRecovery)
             return; // avoid allocating a new snapshot every frame
         var ids = _instances.Count == 0 ? Array.Empty<string>() : _instances.Select(i => i.Id).Distinct().ToArray();
         _stats = new EngineStats
@@ -457,6 +547,115 @@ public sealed class EffectEngine
             Context = _windows.Context,
             TrackedWindows = _windows.Count,
             ActiveEpisode = _episodes.Active?.Name,
+            TimelineState = _timeline.State,
+            TimelineTime = _timeline.Time,
+            EffectiveMaster = _master,
+            MasterSource = _masterSource,
+            LastTimelineEvent = _lastTimelineEvent,
+            Recovering = InRecovery,
         };
+    }
+
+    /// <summary>Profile coverage scaled by the timeline mapping.</summary>
+    private double Coverage => Math.Clamp(_config.Coverage * _coverageFactor, 0.1, 1);
+
+    /// <summary>
+    /// Resolves this frame's intensity: master from (manual override &gt; timeline master curve &gt; profile),
+    /// per-effect curves, and the mapped dimensions. Each dimension has its own response curve and weight
+    /// (see <see cref="IntensityMapping"/>), so 40 % intensity means weaker, rarer and smaller effects with fewer
+    /// at once — not every number multiplied by 0.4. Allocation-free.
+    /// </summary>
+    private void ResolveModulation()
+    {
+        var tl = _config.Timeline;
+        _effectMul.Clear();
+        var active = _timeline.IsActive;
+        var profileMaster = _config.MasterIntensity;
+        _master = profileMaster;
+        _masterSource = MasterSource.Profile;
+        _freqFactor = _coverageFactor = _maxSimFactor = 1;
+        if (!active) return;
+
+        var tracks = tl.Tracks;
+        for (var i = 0; i < tracks.Count; i++)
+        {
+            var t = tracks[i];
+            if (t.Muted || t.Kind != TrackKind.EffectStrength || t.EffectId.Length == 0) continue;
+            if (TimelineMath.Evaluate(t.Keyframes, _timeline.Time) is { } v) _effectMul[t.EffectId] = v / 100.0;
+        }
+
+        var master = tl.Master;
+        if (master is null || master.Muted || TimelineMath.Evaluate(master.Keyframes, _timeline.Time) is not { } mv) return;
+        if (_manualOverride) { _masterSource = MasterSource.ManualOverride; return; }
+        var m = Math.Clamp(mv / 100.0, 0, 1);
+        var map = tl.Mapping;
+        _masterSource = MasterSource.Timeline;
+        _master = profileMaster + (m - profileMaster) * map.Strength;
+        _freqFactor = Lerp(1, 0.15 + 0.85 * Math.Pow(m, 1.2), map.Frequency);   // low intensity: rarer
+        _coverageFactor = Lerp(1, 0.45 + 0.55 * m, map.Coverage);              // smaller regions
+        _maxSimFactor = Lerp(1, 0.35 + 0.65 * m, map.MaxSimultaneous);          // fewer at once
+    }
+
+    private Core.Episodes.EpisodeSettings ModulatedEpisodes()
+    {
+        var src = _config.Episodes;
+        var e = _episodeScratch;
+        e.Enabled = src.Enabled;
+        e.MaxComplexity = src.MaxComplexity;
+        e.MinRecoverySeconds = src.MinRecoverySeconds;
+        e.Intensity = src.Intensity;
+        e.Frequency = src.Frequency;
+        if (_masterSource == MasterSource.Timeline)
+        {
+            var m = Math.Clamp(_master, 0, 1);
+            var map = _config.Timeline.Mapping;
+            e.Intensity = Math.Clamp(src.Intensity * Lerp(1, 0.4 + 0.6 * m, map.EpisodeSeverity), 0.2, 1.5);
+            e.Frequency = Math.Clamp(src.Frequency * Lerp(1, Math.Pow(m, 1.5), map.EpisodeProbability), 0, 3);
+        }
+        return e;
+    }
+
+    private static double Lerp(double a, double b, double t) => a + (b - a) * Math.Clamp(t, 0, 1);
+
+    /// <summary>Timeline event actions. Conflicts are skipped (and reported), never queued up.</summary>
+    private sealed class TimelineSink(EffectEngine e) : ITimelineSink
+    {
+        public void Sandevistan(double duration)
+        {
+            if (e._sandevistanController is not { } c) { e._lastTimelineEvent = "SANDEVISTAN — not available"; return; }
+            var r = c.RequestActivate();
+            if (r == SandevistanRequestResult.Activated)
+            {
+                e._sandevistanReleaseAt = duration > 0 ? e._now + duration : double.PositiveInfinity;
+                e._lastTimelineEvent = "SANDEVISTAN ENGAGED";
+            }
+            else e._lastTimelineEvent = $"SANDEVISTAN SKIPPED ({r})";
+        }
+
+        public void Episode(string id)
+        {
+            if (e._director.ActiveEvent is not null || e._episodes.Active is not null || e.InRecovery)
+            {
+                e._lastTimelineEvent = $"EPISODE {id} SKIPPED (screen busy)";
+                return;
+            }
+            e._episodes.Trigger(id, e._now, e._surfacesForTimeline, e._episodeSink);
+            e._lastTimelineEvent = e._episodes.Active is { } a ? "EPISODE " + a.Name : $"EPISODE {id} UNKNOWN";
+        }
+
+        public void Recovery(double duration)
+        {
+            var d = duration > 0 ? duration : 4;
+            e._episodes.Cancel(e._now, e._episodeSink, d);
+            e.Stabilize();
+            e._recoveryUntil = Math.Max(e._recoveryUntil, e._now + d);
+            e._lastTimelineEvent = $"RECOVERY {d:0.#} S";
+        }
+
+        public void AudioCue(string id)
+        {
+            e._lastTimelineEvent = "AUDIO CUE " + id;
+            try { e.AudioCue?.Invoke(id); } catch { /* never let a listener break the render loop */ }
+        }
     }
 }

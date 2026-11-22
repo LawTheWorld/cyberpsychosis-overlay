@@ -244,6 +244,37 @@ public sealed class ApplicationHost : IDisposable
         ScheduleSave();
     }
 
+    // ---------------------------------------------------------------- timeline playback
+
+    /// <summary>Plays the timeline. Starts the effects session if needed (an explicit user action).</summary>
+    public void TimelinePlay()
+    {
+        if (IsShuttingDown) return;
+        if (!SessionRequested) StartEffects();
+        else if (IsPaused) ResumeEffects();
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.TimelinePlay));
+        Overlay.Wake();
+    }
+
+    public void TimelinePause() { Engine.Enqueue(new EngineCommand(EngineCommandKind.TimelinePause)); Overlay.Wake(); }
+    public void TimelineStop() { Engine.Enqueue(new EngineCommand(EngineCommandKind.TimelineStop)); Overlay.Wake(); }
+
+    public void TimelineRestart()
+    {
+        if (!SessionRequested) StartEffects();
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.TimelineRestart));
+        Overlay.Wake();
+    }
+
+    public void TimelineSeek(double seconds) { Engine.Enqueue(new EngineCommand(EngineCommandKind.TimelineSeek, Value: seconds)); Overlay.Wake(); }
+
+    /// <summary>Manual master override: the profile master applies even while the timeline plays.</summary>
+    public bool ManualMasterOverride
+    {
+        get => Engine.ManualMasterOverride;
+        set { Engine.ManualMasterOverride = value; Overlay.Wake(); }
+    }
+
     /// <summary>Runs a Cyberpsychosis episode now (session must be active and unpaused).</summary>
     public void TriggerEpisode(string episodeId)
     {
@@ -512,6 +543,9 @@ public sealed class ApplicationHost : IDisposable
         Settings.ActiveProfile = p.Name;
         Settings.ProfileModified = false;
         PublishConfig();
+        // Profile switch: the new profile's timeline starts from 0 (or stops if it has none enabled).
+        if (SessionRequested)
+            Engine.Enqueue(new EngineCommand(Settings.Experience.Timeline.Enabled ? EngineCommandKind.TimelineRestart : EngineCommandKind.TimelineStop));
         SaveNow();
         Log.Info($"Applied profile '{p.Name}'.");
         SettingsReplaced?.Invoke();
