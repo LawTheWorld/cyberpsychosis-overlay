@@ -82,6 +82,58 @@ public class ImprovedEffectTests
         Assert.True(allocated < 1024, $"allocated {allocated} bytes");
     }
 
+    private (EffectEngine Engine, QuadBatch Batch) Scanlines(double corruption, bool reduced = false)
+    {
+        var s = TestHelpers.DefaultSettings(_registry);
+        s.Experience.MasterIntensity = 1;
+        s.Global.Safety.ReducedMotion = reduced;
+        var es = s.Experience.Effects[ScanlineDisruptionEffect.Id];
+        es.Enabled = true;
+        es.Values[ParamKeys.Strength] = 1;
+        es.Values[ParamKeys.Duration] = 6;
+        es.Values["bands"] = 1;
+        es.Values["corruption"] = corruption;
+        var engine = TestHelpers.Engine(_registry, s, 8);
+        engine.Spawn(_registry.Find(ScanlineDisruptionEffect.Id)!, TestHelpers.Primary);
+        return (engine, new QuadBatch(4096));
+    }
+
+    [Fact]
+    public void Scanlines_CorruptionZero_IsTheOriginalLook()
+    {
+        var (e, b) = Scanlines(0);
+        Frames(e, b, 60); // past the 0.8 s fade-in (faint quads are culled while fading)
+        Frames(e, b, 90, quads => Assert.Equal(3, quads.Length)); // scanlines + one band + its tracking line
+    }
+
+    [Fact]
+    public void Scanlines_Corruption_AddsThinBrokenSegments_AndNoLargeNewElements()
+    {
+        var (e, b) = Scanlines(1);
+        var extra = 0;
+        Frames(e, b, 90, quads =>
+        {
+            extra = Math.Max(extra, quads.Length - 3);
+            foreach (var q in quads.Where(q => q.Mode != ShaderMode.Scanlines && q.Mode != ShaderMode.SoftBand))
+                Assert.True(q.Area / TestHelpers.Primary.Area < 0.03f, $"corruption element too large: {q.Area}");
+        });
+        Assert.True(extra >= 18 * 3, $"extra quads {extra}");
+    }
+
+    [Fact]
+    public void Scanlines_Corruption_IsStaticInReducedMotion()
+    {
+        var (e, b) = Scanlines(1, reduced: true);
+        Frames(e, b, 60); // past the fade-in
+        RectF[]? first = null;
+        Frames(e, b, 40, quads =>
+        {
+            var segs = quads.Where(q => q.Mode == ShaderMode.Solid && q.Rect.Z < 0.5f * 1920).Select(q => new RectF(q.Rect.X, q.Rect.Y, q.Rect.Z, q.Rect.W)).ToArray();
+            first ??= segs;
+            Assert.Equal(first, segs);
+        });
+    }
+
     [Fact]
     public void DataTearing_OldSettingsWithoutFragmentation_GetDefault()
     {
