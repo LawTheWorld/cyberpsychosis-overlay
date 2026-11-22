@@ -1,0 +1,148 @@
+// Off-screen still renderer for visual QA. Renders effects through the real shader pipeline into an
+// offscreen texture (OffscreenTarget) and composites them over a synthetic backdrop. Nothing is drawn on
+// screen and nothing is captured from the desktop. Deterministic (fixed seed, fixed time steps).
+//
+// Usage: RenderStill --out <dir> [--effects id1,id2] [--times 0.5,1.2] [--size 1920x1080] [--dpi 1]
+//                    [--seed 7] [--zoom 4] [--quality 0..100] [--combined]
+//   one PNG per effect × time (or one per time with --combined), plus a nearest-neighbour zoomed crop
+//   of the busiest area (<name>_zoom.png) for pixel-level inspection.
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Cyberpsychosis.Core.Effects;
+using Cyberpsychosis.Core.Model;
+using Cyberpsychosis.Core.Rendering;
+using Cyberpsychosis.Core.Util;
+using Cyberpsychosis.Effects.Engine;
+using Cyberpsychosis.Effects.Presets;
+using Cyberpsychosis.Rendering;
+
+var inv = CultureInfo.InvariantCulture;
+var outDir = Arg("--out") ?? "stills";
+var size = (Arg("--size") ?? "1920x1080").Split('x').Select(int.Parse).ToArray();
+var (w, h) = (size[0], size[1]);
+var dpi = float.Parse(Arg("--dpi") ?? "1", inv);
+var seed = int.Parse(Arg("--seed") ?? "7", inv);
+var zoom = int.Parse(Arg("--zoom") ?? "4", inv);
+var times = (Arg("--times") ?? "0.6,1.4").Split(',').Select(s => double.Parse(s, inv)).ToArray();
+var quality = Arg("--quality") is { } q ? double.Parse(q, inv) : (double?)null;
+var combined = args.Contains("--combined");
+Directory.CreateDirectory(outDir);
+
+var registry = EffectRegistry.CreateDefault();
+var settings = new AppSettings { Experience = BuiltInPresets.DefaultExperience(registry) };
+settings.Experience.MasterIntensity = 1;
+foreach (var (id, es) in settings.Experience.Effects)
+{
+    var meta = registry.Find(id)!.Metadata;
+    es.Enabled = true;
+    es.Values[ParamKeys.Strength] = 0.9;
+    es.Values[ParamKeys.Duration] = Math.Max(meta.Find(ParamKeys.Duration)?.Min ?? 1, Math.Min(meta.Find(ParamKeys.Duration)?.Max ?? 4, times.Max() + 1.5));
+}
+var only = Arg("--effects")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+var ids = registry.All.Select(d => d.Metadata.Id).Where(id => only is null || only.Contains(id)).ToArray();
+
+var surface = new DisplaySurface(0, @"\\.\STILL", new RectF(0, 0, w, h), true, dpi);
+IReadOnlyList<DisplaySurface> surfaces = [surface];
+using var gd = GraphicsDevice.Create();
+using var target = new OffscreenTarget(gd, w, h);
+var pixels = new byte[w * h * 4];
+var backdrop = Backdrop(w, h);
+var batch = new QuadBatch(4096);
+
+var groups = combined ? [ids] : ids.Select(i => new[] { i }).ToArray();
+foreach (var group in groups)
+{
+    var engine = new EffectEngine(registry, EngineConfig.Build(settings, registry), new SeededRandom(seed));
+    foreach (var id in group) engine.Enqueue(new EngineCommand(EngineCommandKind.Preview, id, surface.DeviceName));
+    var t = 0.0;
+    const double step = 1 / 60.0;
+    foreach (var at in times.OrderBy(x => x))
+    {
+        while (t < at) { engine.Update(step, surfaces); t += step; }
+        batch.Clear();
+        var quads = engine.Render(surface, batch);
+        var rq = RenderQuality.FromSlider(quality ?? 70);
+        engine.Detail = rq.Detail;
+        engine.TemporalDetail = rq.Temporal;
+        // Stills always render at native resolution (render scale is not simulated here).
+        target.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(w, h), (float)t, pixels, rq, (uint)(t * 60));
+        var name = $"{(combined ? "combined" : group[0])}_t{at.ToString("0.00", inv)}";
+        var img = Composite(backdrop, pixels, w, h);
+        Save(img, w, h, Path.Combine(outDir, name + ".png"));
+        SaveZoom(img, pixels, w, h, zoom, Path.Combine(outDir, name + "_zoom.png"));
+        Console.WriteLine($"{name}: {quads} quads");
+    }
+}
+
+string? Arg(string name)
+{
+    var i = Array.IndexOf(args, name);
+    return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+}
+
+// Dark desktop-like gradient with a mid-grey "window" and text-like stripes, so blending is visible.
+static byte[] Backdrop(int w, int h)
+{
+    var b = new byte[w * h * 4];
+    for (var y = 0; y < h; y++)
+    for (var x = 0; x < w; x++)
+    {
+        var i = (y * w + x) * 4;
+        var g = 18 + 22 * y / (float)h + 10 * x / (float)w;
+        float r = g, gg = g + 2, bb = g + 8;
+        var inWin = x > w * 0.18 && x < w * 0.62 && y > h * 0.16 && y < h * 0.7;
+        if (inWin)
+        {
+            r = gg = bb = 52;
+            if (y < h * 0.16 + 28) { r = 38; gg = 40; bb = 46; }
+            else if ((y / 14) % 2 == 0 && (x / 7) % 9 != 0 && x < w * 0.5) { r = gg = bb = 150; }
+        }
+        b[i] = (byte)bb; b[i + 1] = (byte)gg; b[i + 2] = (byte)r; b[i + 3] = 255;
+    }
+    return b;
+}
+
+static byte[] Composite(byte[] bg, byte[] fg, int w, int h)
+{
+    var o = new byte[bg.Length];
+    for (var i = 0; i < bg.Length; i += 4)
+    {
+        var a = fg[i + 3] / 255f;
+        for (var c = 0; c < 3; c++) o[i + c] = (byte)Math.Min(255, fg[i + c] + bg[i + c] * (1 - a));
+        o[i + 3] = 255;
+    }
+    return o;
+}
+
+static void Save(byte[] bgra, int w, int h, string path)
+{
+    using var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+    var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+    for (var y = 0; y < h; y++) Marshal.Copy(bgra, y * w * 4, data.Scan0 + y * data.Stride, w * 4);
+    bmp.UnlockBits(data);
+    bmp.Save(path, ImageFormat.Png);
+}
+
+// Zoomed crop (nearest neighbour, so real pixels stay visible) around the densest overlay content.
+static void SaveZoom(byte[] img, byte[] fg, int w, int h, int zoom, string path)
+{
+    int cw = 240, ch = 135, best = -1, bx = 0, by = 0;
+    for (var y = 0; y + ch <= h; y += ch / 2)
+    for (var x = 0; x + cw <= w; x += cw / 2)
+    {
+        var s = 0;
+        for (var yy = y; yy < y + ch; yy += 3)
+        for (var xx = x; xx < x + cw; xx += 3) if (fg[(yy * w + xx) * 4 + 3] > 8) s++;
+        if (s > best) { best = s; bx = x; by = y; }
+    }
+    var zw = cw * zoom; var zh = ch * zoom;
+    var z = new byte[zw * zh * 4];
+    for (var y = 0; y < zh; y++)
+    for (var x = 0; x < zw; x++)
+        Buffer.BlockCopy(img, ((by + y / zoom) * w + bx + x / zoom) * 4, z, (y * zw + x) * 4, 4);
+    Save(z, zw, zh, path);
+}
+

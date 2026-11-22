@@ -12,5 +12,6 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/Cyberpsychosis.OverlaySmoke/Cyberpsychosis.OverlaySmoke.csproj" />
+    <Project Path="tools/Cyberpsychosis.RenderStill/Cyberpsychosis.RenderStill.csproj" />
   </Folder>
 </Solution>

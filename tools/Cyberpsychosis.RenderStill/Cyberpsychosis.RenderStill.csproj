@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Cyberpsychosis.Effects\Cyberpsychosis.Effects.csproj" />
+    <ProjectReference Include="..\..\src\Cyberpsychosis.Rendering\Cyberpsychosis.Rendering.csproj" />
+  </ItemGroup>
+</Project>
