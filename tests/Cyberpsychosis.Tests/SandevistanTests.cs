@@ -488,9 +488,7 @@ public class SandevistanDriverTests
             engine.Render(TestHelpers.Primary, batch);
         }
         for (var i = 0; i < 120; i++) Frame(); // warm-up (stats snapshot, JIT)
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 300; i++) Frame();
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.True(allocated < 4096, $"allocated {allocated} bytes over 300 frames");
+        var allocated = TestHelpers.MinAllocated(() => { for (var i = 0; i < 100; i++) Frame(); });
+        Assert.True(allocated < 1024, $"allocated {allocated} bytes over 100 frames");
     }
 }

@@ -244,9 +244,8 @@ public class EpisodeTests
         var settings = On();
         Run(sch, sink, settings, 0, 60); // warm-up
         sink.Log.Clear();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        Run(sch, sink, settings, 60, 120);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var from = 60.0;
+        var allocated = TestHelpers.MinAllocated(() => { Run(sch, sink, settings, from, 40); from += 40; sink.Log.Clear(); });
         Assert.True(allocated < 1024, $"allocated {allocated} bytes");
     }
 

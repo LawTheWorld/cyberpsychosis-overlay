@@ -34,6 +34,23 @@ internal static class TestHelpers
         }
     }
 
+    /// <summary>
+    /// Bytes allocated on this thread by <paramref name="window"/>, as the minimum over several runs. A real
+    /// per-frame allocation shows up in every window; one-off runtime allocations (tiered JIT, first-use
+    /// caches) only in some, so the minimum isolates the code under test.
+    /// </summary>
+    public static long MinAllocated(Action window, int windows = 3)
+    {
+        var min = long.MaxValue;
+        for (var i = 0; i < windows; i++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            window();
+            min = Math.Min(min, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+        return min;
+    }
+
     public sealed class TempDir : IDisposable
     {
         public TempDir() { Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cyberpsychosis-tests-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(Path); }
