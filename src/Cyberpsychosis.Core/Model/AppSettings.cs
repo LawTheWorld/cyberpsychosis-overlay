@@ -223,5 +223,9 @@ public sealed class GeneralSettings
     public bool CloseToTray { get; set; } = true;
     public bool StartMinimized { get; set; }
     public bool ShowTrayNotifications { get; set; } = true;
+    /// <summary>Profile applied at launch. Empty = restore the last session's settings (including unsaved edits).</summary>
+    public string StartupProfile { get; set; } = "";
+    /// <summary>Write edits straight into the active custom profile (debounced). Built-in profiles are never modified.</summary>
+    public bool AutoSaveCustomProfiles { get; set; } = true;
     [JsonIgnore] public bool FirstRun { get; set; }
 }

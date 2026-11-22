@@ -435,7 +435,6 @@ public class PresetTests
     [Theory]
     [InlineData("Stable Chrome", "LOW")]
     [InlineData("Neural Interference", "MEDIUM")]
-    [InlineData("Custom", "MEDIUM")]
     [InlineData("Edgerunner", "HIGH")]
     [InlineData("Critical Breakdown", "CYBERPSYCHO")]
     [InlineData("HIGH", null)]

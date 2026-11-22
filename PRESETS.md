@@ -5,11 +5,13 @@ CYBERPSYCHOSIS ships exactly four official intensity presets, defined in
 
 - Changing anything after applying a preset marks it **(modified)** in the working configuration; the
   factory definition is rebuilt from code every time and is never overwritten.
-- *Save current as…* on the Profiles page stores your edits as a user profile.
-- Re-applying the preset restores its factory values.
+- *Save As* on the Profiles page stores your edits as a custom profile; *Reset* restores factory values.
 - Settings files from earlier builds that referenced the old preset names (Stable Chrome, Neural
-  Interference, Edgerunner, Cyberpsychosis, Critical Breakdown, Custom) are relabelled to the closest
-  official preset on load, keeping the user's actual values.
+  Interference, Edgerunner, Cyberpsychosis, Critical Breakdown) are relabelled to the closest
+  official preset on load, keeping the user's actual values. ("Custom" is no longer relabelled: it is now
+  the blank creative template.)
+- The tier table below predates the Session B merge: MEDIUM+ now also enable the advanced effects and
+  episodes through `AdvancedPresetValues` (LOW keeps screen-wide effects and episodes off).
 
 Every preset obeys the same photosensitivity limits (large-area opacity cap, ≤ 3 large onsets per second,
 minimum large-area fades). CYBERPSYCHO asks for confirmation before it is applied.
@@ -50,3 +52,38 @@ With breakdown pacing on, the anomaly director cycles:
 5. Back to calm — the next breakdown arrives unpredictably.
 
 Emergency stop, Stop and Pause work at every point of the cycle.
+
+## Creative profiles
+
+Themed, read-only templates beside the four tiers (`Effects/Presets/CreativeProfiles.cs`). Each starts from a
+blank experience and enables its own mix; they are not intensity steps.
+
+| Profile | Idea | Instability | Events / episodes | Enabled effects |
+|---|---|---|---|---|
+| Neural Breakdown | escalation → sudden stabilisation | progressive 15 → 95 over 8 min | events tier 3 with breakdown pacing; episodes | neural pulse, neural intrusion, noise, tearing, RGB, HUD, blocks, signal decay, frame collapse, warning storm |
+| Sandevistan Overdrive | high-speed optics | manual 60 | episodes (incl. Sandevistan Overdrive) | Sandevistan (hotkey), temporal echo, ghost frames, RGB, reality desync, shockwave, false window echo, tearing |
+| Optical Failure | heavy distortion and desync | manual 75 | events tier 3; episodes | tearing, RGB, reality desync, frame collapse, fragmentation, scanlines, shockwave, recalibration, pixel bleeding |
+| Ghost Protocol | quiet afterimages and phantoms | randomised 20–55 | episodes only | ghost frames, temporal echo, false window echo, ghost signals, phantom diagnostics, scanlines, peripheral (pale palette) |
+| Blackout Protocol | signal loss, abrupt recovery | randomised 35–85 | events with pacing | signal decay, data rot, blocks, peripheral, scanlines, frame collapse, noise (dark palette) |
+| Unstable Chrome | constant fluctuation | randomised 5–95, new target every 10 s | events tier 3; episodes | everything except Sandevistan |
+| Custom | blank | manual 25 | off | none |
+
+## Profile management (Profiles page)
+
+- **Load** a profile (confirmation for high-intensity ones and before discarding unsaved built-in edits).
+  Loading never starts effects.
+- **Save** writes the working settings into the active *custom* profile; **Save As** stores them under a new
+  name and makes it active; **New (blank)** starts from the Custom template; **New from current** copies the
+  working settings; **Duplicate**, **Rename**, **Delete** (custom only), **Import**, **Export**.
+- **Reset** discards unsaved edits: built-ins return to factory values, custom profiles to their saved file.
+- **Auto-save** (default on): edits to an active custom profile are written ~0.6 s after you stop editing.
+  Built-in profiles are never written.
+- **Startup profile**: loaded at launch. Without one, the last session's settings (including unsaved edits)
+  are restored. Effects never start automatically.
+- Profiles store effect enable states, strengths, frequency, duration and all effect parameters (including
+  the Sandevistan card), colours, master intensity/frequency, coverage, instability, events, episodes and
+  audio preferences. Timeline data joins them in Milestone 4. Per-application behaviour is not implemented.
+- Files: one versioned JSON per custom profile in `%APPDATA%\Cyberpsychosis\profiles` (schema 2; schema 1
+  files load with defaults for new fields), written via temp file + atomic rename. Unreadable files are skipped,
+  left untouched and listed on the page; non-profile JSON and files over 1 MB are rejected on import; up to 500
+  custom profiles. A custom file whose name matches a built-in is renamed to "name (custom)" instead of being hidden.

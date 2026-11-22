@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -154,16 +154,55 @@ public static class QaTools
         Check("applying a preset updates the engine", Math.Abs(host.Engine.Config.MasterIntensity - cyberpsycho.Experience.MasterIntensity) < 1e-6
                                                      && host.Engine.Config.Instability.Mode == Core.Model.InstabilityMode.Progressive
                                                      && host.Engine.Config.Events.Pacing);
-        Check("exactly four official presets", host.Profiles.GetBuiltIns().Select(p => p.Name).SequenceEqual(new[] { "LOW", "MEDIUM", "HIGH", "CYBERPSYCHO" }));
+        Check("exactly four official presets", host.Profiles.GetOfficial().Select(p => p.Name).SequenceEqual(new[] { "LOW", "MEDIUM", "HIGH", "CYBERPSYCHO" }));
         vm.Dashboard.MasterIntensity = 42;
         profiles.NewName = "QA Selftest";
-        profiles.SaveCurrentAsCommand.Execute(null);
+        profiles.SaveAsCommand.Execute(null);
         var saved = host.Profiles.Find("QA Selftest");
         Check("save current as profile", saved is not null && Math.Abs(saved.Experience.MasterIntensity - 0.42) < 1e-6);
+        Check("save as makes the new profile active", host.Settings.ActiveProfile == "QA Selftest" && !host.Settings.ProfileModified);
         host.ApplyProfile(host.Profiles.Find("LOW")!);
         host.ApplyProfile(host.Profiles.Find("QA Selftest")!);
         Pump();
         Check("saved profile reloads", Math.Abs(host.Engine.Config.MasterIntensity - 0.42) < 1e-6);
+
+        // Auto-save: edits to an active custom profile reach its file; built-ins never change.
+        vm.Dashboard.MasterIntensity = 37;
+        host.SaveNow();
+        Check("edits auto-save into the active custom profile", Math.Abs(host.Profiles.Find("QA Selftest")!.Experience.MasterIntensity - 0.37) < 1e-6
+                                                                && !host.Settings.ProfileModified);
+        host.ApplyProfile(host.Profiles.Find("HIGH")!);
+        var factoryHigh = host.Profiles.Find("HIGH")!.Experience.MasterIntensity;
+        vm.Dashboard.MasterIntensity = 11;
+        host.SaveNow();
+        Check("built-in profile stays unchanged after edits", Math.Abs(host.Profiles.Find("HIGH")!.Experience.MasterIntensity - factoryHigh) < 1e-6
+                                                              && host.Settings.ProfileModified);
+        host.ResetActiveProfile();
+        Pump();
+        Check("reset restores factory values", Math.Abs(host.Settings.Experience.MasterIntensity - factoryHigh) < 1e-6 && !host.Settings.ProfileModified);
+
+        // Creative profiles and New Profile.
+        Check("creative profiles present", host.Profiles.GetCreative().Select(p => p.Name).SequenceEqual(Effects.Presets.CreativeProfiles.Names));
+        profiles.NewName = "QA Blank";
+        profiles.NewCommand.Execute(null);
+        Check("new profile is blank and active", host.Settings.ActiveProfile == "QA Blank" && host.Settings.Experience.Effects.Values.All(e => !e.Enabled)
+                                                 && host.Profiles.Find("QA Blank") is { BuiltIn: false });
+
+        // Startup profile, rename and delete keep references consistent.
+        profiles.Selected = profiles.Items.First(i => i.Name == "QA Blank");
+        profiles.StartupCommand.Execute(null);
+        Check("startup profile set", host.Settings.Global.General.StartupProfile == "QA Blank");
+        profiles.Selected = profiles.Items.First(i => i.Name == "QA Blank");
+        profiles.NewName = "QA Blank 2";
+        profiles.RenameCommand.Execute(null);
+        Check("rename updates active and startup references", host.Settings.ActiveProfile == "QA Blank 2" && host.Settings.Global.General.StartupProfile == "QA Blank 2");
+        profiles.Selected = profiles.Items.First(i => i.Name == "LOW");
+        Check("built-in cannot be renamed or deleted", !profiles.RenameCommand.CanExecute(null) && !profiles.DeleteCommand.CanExecute(null));
+        try { host.Profiles.Delete("QA Blank 2"); host.OnProfileDeleted("QA Blank 2"); } catch (Exception ex) { Log.Warn(ex.Message); }
+        Check("deleting the startup profile clears it", host.Settings.Global.General.StartupProfile == "");
+        host.ApplyProfile(host.Profiles.Find("QA Selftest")!);
+        vm.Dashboard.MasterIntensity = 42;
+        host.SaveNow();
         try { host.Profiles.Delete("QA Selftest"); } catch (Exception ex) { Log.Warn(ex.Message); }
 
         // Persistence across launches: save and load the settings file.

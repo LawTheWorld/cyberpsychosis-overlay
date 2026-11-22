@@ -556,59 +556,104 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="16"/>
-                <ColumnDefinition Width="340"/>
+                <ColumnDefinition Width="380"/>
             </Grid.ColumnDefinitions>
-            <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource ListItem}">
+            <ListBox ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource ListItem}"
+                     AutomationProperties.Name="Profile library" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                <ListBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource T.Section}" Margin="4,14,0,6"/>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListBox.GroupStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
+                        <StackPanel AutomationProperties.Name="{Binding Name}">
+                            <WrapPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding Name}" Style="{StaticResource T.Base}" FontFamily="{StaticResource F.Display}" FontSize="18" FontWeight="SemiBold"/>
                                 <Border BorderBrush="{StaticResource B.LineBright}" BorderThickness="1" Padding="5,1" Margin="10,0,0,0" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Badge}" Style="{StaticResource T.Mono}" FontSize="9" Foreground="{StaticResource B.TextMuted}"/>
                                 </Border>
                                 <TextBlock Text="● ACTIVE" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Cyan}" Margin="10,0,0,0" VerticalAlignment="Center"
                                            Visibility="{Binding IsActive, Converter={StaticResource BoolVis}}"/>
+                                <TextBlock Text="◆ STARTUP" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Text}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                           Visibility="{Binding IsStartup, Converter={StaticResource BoolVis}}"/>
                                 <TextBlock Text="▲ HIGH INTENSITY" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Amber}" Margin="10,0,0,0" VerticalAlignment="Center"
                                            Visibility="{Binding HighIntensity, Converter={StaticResource BoolVis}}"/>
-                            </StackPanel>
-                            <TextBlock Text="{Binding Description}" Style="{StaticResource T.Body}" Margin="0,4,0,4"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding Description}" Style="{StaticResource T.Body}" Margin="0,4,0,4" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding Summary}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Origin}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" Margin="0,2,0,0"
+                                       Visibility="{Binding Origin, Converter={StaticResource StrVis}}"/>
                         </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-            <StackPanel Grid.Column="2">
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
                 <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
                     <StackPanel>
-                        <TextBlock Text="// SELECTED" Style="{StaticResource T.Section}"/>
-                        <TextBlock Text="{Binding Selected.Name}" Style="{StaticResource T.Base}" FontFamily="{StaticResource F.Display}" FontSize="20" Margin="0,0,0,12"/>
-                        <Button Content="APPLY PROFILE" Style="{StaticResource Btn.Primary}" Command="{Binding ApplyCommand}" Padding="14,10"/>
-                        <UniformGrid Columns="2" Margin="0,8,0,0">
-                            <Button Content="DUPLICATE" Command="{Binding DuplicateCommand}" Margin="0,0,4,6"/>
-                            <Button Content="UPDATE" Command="{Binding OverwriteCommand}" Margin="4,0,0,6" ToolTip="Overwrite the selected user profile with the current settings"/>
-                            <Button Content="EXPORT…" Command="{Binding ExportCommand}" Margin="0,0,4,6"/>
-                            <Button Content="DELETE" Command="{Binding DeleteCommand}" Margin="4,0,0,6"/>
+                        <TextBlock Text="// ACTIVE PROFILE" Style="{StaticResource T.Section}"/>
+                        <TextBlock Text="{Binding ActiveName}" Style="{StaticResource T.Base}" FontFamily="{StaticResource F.Display}" FontSize="20" TextTrimming="CharacterEllipsis" ToolTip="{Binding ActiveName}"/>
+                        <TextBlock Text="{Binding ActiveState}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Text}" TextWrapping="Wrap" Margin="0,4,0,10"/>
+                        <UniformGrid Columns="2">
+                            <Button Content="SAVE" Style="{StaticResource Btn.Cyan}" Command="{Binding SaveCommand}" IsEnabled="{Binding CanSaveActive}" Margin="0,0,4,6"
+                                    ToolTip="{Binding SaveHint}" ToolTipService.ShowOnDisabled="True"/>
+                            <Button Content="RESET" Command="{Binding ResetCommand}" AutomationProperties.Name="Reset to defaults" Margin="4,0,0,6"
+                                    ToolTip="Discard unsaved edits: built-in profiles return to factory values, custom profiles to their saved file."/>
                         </UniformGrid>
+                        <CheckBox Content="Auto-save edits to custom profiles" IsChecked="{Binding AutoSave}" Margin="0,6,0,0"
+                                  ToolTip="Changes are written about half a second after you stop editing (atomic file write). Built-in profiles are never modified."/>
                     </StackPanel>
                 </c:ChamferBorder>
                 <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                     <StackPanel>
                         <TextBlock Text="// NAME" Style="{StaticResource T.Section}"/>
-                        <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
-                        <Button Content="SAVE CURRENT AS NEW PROFILE" Style="{StaticResource Btn.Cyan}" Command="{Binding SaveCurrentAsCommand}" Margin="0,0,0,6"/>
-                        <Button Content="RENAME SELECTED" Command="{Binding RenameCommand}" Margin="0,0,0,6"/>
+                        <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="Profile name"
+                                 ToolTip="Used by SAVE AS, NEW, DUPLICATE and RENAME. Leave empty for an automatic name (not for rename)."/>
+                        <Button Content="SAVE AS" Style="{StaticResource Btn.Cyan}" Command="{Binding SaveAsCommand}" Margin="0,0,0,6"
+                                ToolTip="Save the current settings as a custom profile with this name and make it active."/>
+                        <UniformGrid Columns="2">
+                            <Button Content="NEW (BLANK)" Command="{Binding NewCommand}" Margin="0,0,4,6" ToolTip="Create an empty custom profile (every effect off) and make it active."/>
+                            <Button Content="NEW FROM CURRENT" Command="{Binding NewFromCurrentCommand}" Margin="4,0,0,6" ToolTip="Create a custom profile from the current settings."/>
+                        </UniformGrid>
                         <Button Content="IMPORT PROFILE…" Style="{StaticResource Btn.Ghost}" Command="{Binding ImportCommand}"/>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="// SELECTED IN LIBRARY" Style="{StaticResource T.Section}"/>
+                        <TextBlock Text="{Binding Selected.Name}" Style="{StaticResource T.Base}" FontFamily="{StaticResource F.Display}" FontSize="18" Margin="0,0,0,10"/>
+                        <Button Content="LOAD PROFILE" Style="{StaticResource Btn.Primary}" Command="{Binding ApplyCommand}" Padding="14,10"
+                                ToolTip="Replace the current settings with this profile. Effects are not started."/>
+                        <UniformGrid Columns="2" Margin="0,8,0,0">
+                            <Button Content="DUPLICATE" Command="{Binding DuplicateCommand}" Margin="0,0,4,6"/>
+                            <Button Content="EXPORT…" Command="{Binding ExportCommand}" Margin="4,0,0,6"/>
+                            <Button Content="RENAME" Command="{Binding RenameCommand}" Margin="0,0,4,6" ToolTip="Rename to the text in the NAME box (custom profiles only)." ToolTipService.ShowOnDisabled="True"/>
+                            <Button Content="DELETE" Command="{Binding DeleteCommand}" Margin="4,0,0,6" ToolTip="Delete this custom profile's file." ToolTipService.ShowOnDisabled="True"/>
+                        </UniformGrid>
+                        <TextBlock Text="{Binding CustomOnlyHint}" Style="{StaticResource T.Body}" FontSize="11" Foreground="{StaticResource B.TextMuted}" TextWrapping="Wrap"
+                                   Visibility="{Binding CustomOnlyHint, Converter={StaticResource StrVis}}" Margin="0,0,0,6"/>
+                        <Button Content="{Binding StartupButtonText}" Style="{StaticResource Btn.Ghost}" Command="{Binding StartupCommand}"/>
                     </StackPanel>
                 </c:ChamferBorder>
                 <c:ChamferBorder Style="{StaticResource Panel}">
                     <StackPanel>
-                        <TextBlock Text="// CURRENT" Style="{StaticResource T.Section}"/>
-                        <TextBlock Text="{Binding ActiveText}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Text}"/>
-                        <TextBlock Text="{Binding Status}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="0,8,0,0" Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
+                        <TextBlock Text="// LAUNCH" Style="{StaticResource T.Section}"/>
+                        <TextBlock Text="{Binding StartupText}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Text}" TextWrapping="Wrap"/>
+                        <TextBlock Text="Settings are restored at launch; effects never start automatically — press START (or the tray) when you want them."
+                                   Style="{StaticResource T.Body}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
+                        <TextBlock Text="{Binding LoadErrorsText}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Amber}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding LoadErrorsText, Converter={StaticResource StrVis}}"/>
                     </StackPanel>
                 </c:ChamferBorder>
             </StackPanel>
+            </ScrollViewer>
         </Grid>
     </DataTemplate>
 

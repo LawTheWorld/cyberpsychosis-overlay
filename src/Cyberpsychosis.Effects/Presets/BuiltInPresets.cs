@@ -26,7 +26,8 @@ public static class BuiltInPresets
     public static string? MigrateLegacyName(string? name) => name switch
     {
         "Stable Chrome" => Low,
-        "Neural Interference" or "Custom" => Medium,
+        // "Custom" is no longer migrated: it is now the blank creative template.
+        "Neural Interference" => Medium,
         "Edgerunner" or "Cyberpsychosis" => High,
         "Critical Breakdown" => Cyberpsycho,
         _ => null,
@@ -148,7 +149,7 @@ public static class BuiltInPresets
         AdvancedPresetValues.Apply(name, e);              // Sandevistan + X1–X12 per tier
         e.Episodes = AdvancedPresetValues.EpisodesFor(name);
         foreach (var def in registry.All) def.Metadata.Normalize(e.Effects[def.Metadata.Id]); // clamp tweaks
-        return new Profile { Name = name, Description = description, Experience = e, BuiltIn = true };
+        return new Profile { Name = name, Description = description, Experience = e, Kind = ProfileKind.Official };
     }
 
     private static void Set(ExperienceSettings e, string id, bool enabled, double? strength = null, double? frequency = null,

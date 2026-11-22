@@ -38,8 +38,10 @@ Working today:
 - Instability 0–100 with Manual / Progressive / Randomized modes; weighted scheduler with cooldowns,
   repetition avoidance, simultaneous-effect budget.
 - Exactly four official presets — **LOW, MEDIUM, HIGH, CYBERPSYCHO** (see [PRESETS.md](PRESETS.md)) —
-  plus user profiles (save, update, duplicate, rename, delete, export, import). Presets are read-only;
-  edits are kept as a modified working copy or saved as a profile.
+  plus six creative profiles (Neural Breakdown, Sandevistan Overdrive, Optical Failure, Ghost Protocol,
+  Blackout Protocol, Unstable Chrome) and a blank Custom template, and unlimited custom profiles (new, save,
+  save as, duplicate, rename, delete, export, import, reset, startup profile, auto-save). Built-ins are read-only;
+  edits are kept as a modified working copy or saved as a custom profile. Effects never start automatically.
 - Pause/Resume (dashboard, tray, global hotkey **Ctrl+Alt+Shift+F10**) hides effects instantly and
   freezes the session; resume continues it.
 - Emergency stop hotkey (default **Ctrl+Alt+Shift+F12**, with automatic fallbacks), tray menu with

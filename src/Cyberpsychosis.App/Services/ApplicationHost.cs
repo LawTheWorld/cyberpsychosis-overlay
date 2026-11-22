@@ -34,7 +34,8 @@ public sealed class ApplicationHost : IDisposable
         _ui = ui;
         _saveTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(600), DispatcherPriority.Background, (_, _) => SaveNow(), ui) { IsEnabled = false };
         Registry = EffectRegistry.CreateDefault();
-        Profiles = new ProfileManager(AppPaths.ProfilesDir, () => BuiltInPresets.Create(Registry), Registry.NormalizeExperience);
+        Profiles = new ProfileManager(AppPaths.ProfilesDir,
+            () => BuiltInPresets.Create(Registry).Concat(CreativeProfiles.Create(Registry)).ToList(), Registry.NormalizeExperience);
         Settings = new AppSettings();
         Engine = null!;
         Overlay = null!;
@@ -91,6 +92,7 @@ public sealed class ApplicationHost : IDisposable
             Settings.ActiveProfile = migrated;
             Settings.ProfileModified = true;
         }
+        ApplyStartupProfile();
         Registry.NormalizeExperience(Settings.Experience);
         try { Settings.Global.General.LaunchAtStartup = StartupRegistration.IsEnabled(); }
         catch (Exception ex) { Log.Warn($"Could not read startup registration: {ex.Message}"); }
@@ -118,6 +120,28 @@ public sealed class ApplicationHost : IDisposable
         _sandevistanHotkey.Pressed += () => _ui.BeginInvoke(ActivateSandevistan);
         RegisterSandevistanHotkey();
         SaveNow();
+    }
+
+    /// <summary>
+    /// Launch behaviour: with a startup profile set, its saved state replaces the last session's settings;
+    /// otherwise the last session (including unsaved edits) is restored as it was. Effects are never started here.
+    /// </summary>
+    private void ApplyStartupProfile()
+    {
+        var name = Settings.Global.General.StartupProfile;
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var p = Profiles.Find(name);
+        if (p is null)
+        {
+            Log.Warn($"Startup profile '{name}' not found; restoring the last session instead.");
+            _ui.BeginInvoke(() => Notification?.Invoke("Startup profile missing",
+                $"'{name}' no longer exists, so the last session's settings were restored. Choose a new startup profile on the Profiles page."));
+            return;
+        }
+        Settings.Experience = p.Experience.Clone();
+        Settings.ActiveProfile = p.Name;
+        Settings.ProfileModified = false;
+        Log.Info($"Applied startup profile '{p.Name}'.");
     }
 
     // ---------------------------------------------------------------- session control
@@ -373,15 +397,112 @@ public sealed class ApplicationHost : IDisposable
         _saveTimer.Start();
     }
 
+    /// <summary>Last profile auto-save problem (null when the last attempt succeeded).</summary>
+    public string? ProfileSaveError { get; private set; }
+    /// <summary>Raised after settings were written (true) or failed (false) (UI thread).</summary>
+    public event Action<bool>? Saved;
+
     public void SaveNow()
     {
         _saveTimer.Stop();
-        try { _store.Save(Settings); }
+        AutoSaveActiveProfile();
+        try { _store.Save(Settings); Saved?.Invoke(true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Error("Saving settings failed", ex);
             Notification?.Invoke("Could not save settings", ex.Message);
+            Saved?.Invoke(false);
         }
+    }
+
+    /// <summary>True when the active profile is a user (custom) profile that exists on disk.</summary>
+    public bool ActiveIsCustom => Profiles.Find(Settings.ActiveProfile) is { BuiltIn: false };
+
+    private void AutoSaveActiveProfile()
+    {
+        if (!Settings.ProfileModified || !Settings.Global.General.AutoSaveCustomProfiles) return;
+        var p = Profiles.Find(Settings.ActiveProfile);
+        if (p is null || p.BuiltIn) return; // built-ins stay immutable; their edits live in settings as "modified"
+        try
+        {
+            Profiles.Save(p.Name, p.Description, Settings.Experience);
+            Settings.ProfileModified = false;
+            ProfileSaveError = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ProfileException)
+        {
+            ProfileSaveError = ex.Message;
+            Log.Warn($"Auto-saving profile '{p.Name}' failed: {ex.Message}");
+        }
+    }
+
+    // ---------------------------------------------------------------- profile operations
+
+    /// <summary>Creates a custom profile from the blank template (or a copy of the current settings) and makes it active.</summary>
+    public Profile NewProfile(string? name, bool fromCurrent = false)
+    {
+        var n = string.IsNullOrWhiteSpace(name) ? Profiles.UniqueName("New Profile") : name;
+        if (Profiles.Find(n) is not null) throw new ProfileException($"A profile named '{n}' already exists.");
+        var exp = fromCurrent ? Settings.Experience.Clone() : CreativeProfiles.Blank(Registry);
+        var p = Profiles.Save(n, fromCurrent ? $"Based on {Settings.ActiveProfile}" : "Custom profile", exp,
+                              fromCurrent ? Settings.ActiveProfile : CreativeProfiles.Custom);
+        ApplyProfile(p);
+        return p;
+    }
+
+    /// <summary>Saves the working settings into the active custom profile. Built-ins cannot be overwritten.</summary>
+    public Profile SaveActiveProfile()
+    {
+        var p = Profiles.Find(Settings.ActiveProfile) ?? throw new ProfileException($"Profile '{Settings.ActiveProfile}' does not exist. Use Save As.");
+        if (p.BuiltIn) throw new ProfileException($"'{p.Name}' is a built-in profile and stays unchanged. Use Save As to keep your edits.");
+        var saved = Profiles.Save(p.Name, p.Description, Settings.Experience);
+        Settings.ProfileModified = false;
+        SaveNow();
+        return saved;
+    }
+
+    /// <summary>Saves the working settings as a new (or replaced) custom profile and makes it active.</summary>
+    public Profile SaveActiveProfileAs(string name, string? description = null)
+    {
+        var basedOn = Settings.ActiveProfile;
+        var p = Profiles.Save(name, description ?? $"Based on {basedOn}", Settings.Experience, basedOn);
+        Settings.ActiveProfile = p.Name;
+        Settings.ProfileModified = false;
+        SaveNow();
+        SettingsReplaced?.Invoke();
+        return p;
+    }
+
+    /// <summary>
+    /// Discards unsaved edits: built-ins return to their factory definition, custom profiles to their saved file.
+    /// </summary>
+    public void ResetActiveProfile()
+    {
+        var p = Profiles.Find(Settings.ActiveProfile) ?? throw new ProfileException($"Profile '{Settings.ActiveProfile}' does not exist.");
+        ApplyProfile(p);
+    }
+
+    /// <summary>Sets (or clears, with null/empty) the profile applied at launch.</summary>
+    public void SetStartupProfile(string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(name) && Profiles.Find(name) is null) throw new ProfileException($"Profile '{name}' does not exist.");
+        Settings.Global.General.StartupProfile = name?.Trim() ?? "";
+        SaveNow();
+    }
+
+    /// <summary>Keeps references valid after a rename/delete.</summary>
+    public void OnProfileRenamed(string oldName, string newName)
+    {
+        if (string.Equals(Settings.ActiveProfile, oldName, StringComparison.OrdinalIgnoreCase)) Settings.ActiveProfile = newName;
+        if (string.Equals(Settings.Global.General.StartupProfile, oldName, StringComparison.OrdinalIgnoreCase)) Settings.Global.General.StartupProfile = newName;
+        SaveNow();
+    }
+
+    public void OnProfileDeleted(string name)
+    {
+        if (string.Equals(Settings.Global.General.StartupProfile, name, StringComparison.OrdinalIgnoreCase)) Settings.Global.General.StartupProfile = "";
+        if (string.Equals(Settings.ActiveProfile, name, StringComparison.OrdinalIgnoreCase)) Settings.ProfileModified = true; // settings stay, file is gone
+        SaveNow();
     }
 
     public void ApplyProfile(Profile p)
