@@ -42,7 +42,8 @@ docs/INTEGRATION_SESSION_B.md.
 - ✅ Advanced effects X1 Reality Desync, X2 Chromatic Shockwave, X3 Signal Decay, X4 Frame Collapse, X5 Pixel Bleeding, X6 Temporal Echo, X7 Data Rot, X8 Phantom Diagnostics, X9 Ghost Signals, X10 Optical Recalibration, X11 False Window Echo, X12 Neural Intrusion (tests pass; not yet checked on screen)
 - ✅ Cyberpsychosis episodes: six episodes, seeded scheduler, engine sink (host wiring pending — Session A)
 - ✅ LOW/MEDIUM/HIGH/CYBERPSYCHO values for the new effects and episodes (one-line hook for A pending)
-- ⬜ Existing-effect improvements
+- ✅ Existing-effect improvements: A4 Data Tearing (fragments, shear, hard tears), B2 Scanline Disruption (corrupted segments, hold slips), B1 Digital Noise (shatter) — one commit each
+- ✅ Trial merge with master 10b8e7e: builds, all tests pass; only EFFECTS.md/ROADMAP.md conflict
 
 ## Phase 4 — Window awareness ⬜
 

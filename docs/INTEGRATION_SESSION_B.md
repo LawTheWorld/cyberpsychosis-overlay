@@ -4,14 +4,40 @@ Branch: `feature/advanced-effects-sandevistan`. This file lists every shared ("h
 touched, every interface Session A has to wire up, and the merge conflicts to expect. It is updated with
 every commit on the branch.
 
+## 0. Trial merge with Session A's master (10b8e7e)
+
+Checked without touching either checkout: `git merge-tree --write-tree master <branch>`, then the merged
+tree was extracted to a scratch folder and built/tested there.
+
+- **Code merges cleanly.** `EffectEngine.cs` and `EffectRegistry.cs` auto-merge (the TimeScale factor and
+  the registration line land next to A's changes without conflict). The improved `DataTearingEffect.cs`,
+  `ScanlineDisruptionEffect.cs` and `DigitalNoiseEffect.cs` also merge cleanly.
+- **Build: 0 errors. Tests: 285/285 pass** on the merged tree, including the three §A commits (measured
+  at branch commit "Document trial merge…"); re-check with `git merge-tree` after any new commit on either side.
+- **Conflicts: only `EFFECTS.md` and `ROADMAP.md`** (both sides edited the tables). Resolution: take A's
+  version, then re-add B's sections — "Sandevistan (manual)", "Advanced effects (Session B)" tables and the
+  A4/B1/B2 row updates in EFFECTS.md, and the "Session B branch" block in ROADMAP.md.
+- Found and fixed on this branch before merge:
+  - A renamed `EffectCategory.DesktopInterference` → `DigitalInterference` and `HudEffects` →
+    `HudCorruption`. B's effects resolve categories by name (`Advanced/AdvancedCategories.cs`), so they
+    compile on both enums; after merge the lookups can be replaced with the enum members.
+  - A's `Presets_EscalateAcrossEveryDimension` requires LOW to enable no screen-wide effect. B's screen-wide
+    effects (S1, X2, X9) now default to **disabled**; MEDIUM+ enable them via `AdvancedPresetValues`, and LOW
+    keeps them off. Consequence: Sandevistan is unavailable on LOW unless the user enables its card.
+  - Two B tests assumed A's effects were absent; they are now independent of that.
+
 ## 1. Hot-file touches
 
-| File | Change | Expected conflict | Resolution |
-|---|---|---|---|
-| `src/Cyberpsychosis.Effects/Engine/EffectRegistry.cs` | one line at the end of `CreateDefault()`: `Advanced.AdvancedEffects.RegisterAll(r);` | none expected (A's additions are at the top of the method) | keep both A's registrations and this line |
-| `src/Cyberpsychosis.Effects/Engine/EffectEngine.cs` (commit "Add engine TimeScale hook…", isolated) | (a) 3 lines after `Quality`: `TimeScale` property (0.1..1) + backing field; (b) the `inst.Advance(...)` line in `Update` multiplies by `(inst is ITimeScaleExempt ? 1 : _timeScale)` | likely a small conflict: A added `if (Paused && !inst.IsPreview) continue;` two lines above the `Advance` line | take A's version of the loop and re-apply only the `* (inst is ITimeScaleExempt ? 1 : _timeScale)` factor on the `Advance` line; keep the property. If A prefers, drop this commit: Sandevistan still works, other effects just don't slow down |
+| File | Change | Merge result vs 10b8e7e |
+|---|---|---|
+| `src/Cyberpsychosis.Effects/Engine/EffectRegistry.cs` | one line at the end of `CreateDefault()`: `Advanced.AdvancedEffects.RegisterAll(r);` | clean |
+| `src/Cyberpsychosis.Effects/Engine/EffectEngine.cs` (commit "Add engine TimeScale hook…", isolated) | (a) `TimeScale` property (0.1..1) + backing field after `Quality`; (b) the `inst.Advance(...)` line multiplies by `(inst is ITimeScaleExempt ? 1 : _timeScale)` | clean (can still be dropped: Sandevistan works without it, other effects just don't slow down) |
+| `src/Cyberpsychosis.Effects/Library/DataTearingEffect.cs` (§A, own commit) | fragments, shear, hard tear frames, asymmetric channels; new `fragmentation` param | clean (A never edited this file) |
+| `src/Cyberpsychosis.Effects/Library/ScanlineDisruptionEffect.cs` (§A, own commit) | corrupted scanline segments + hold slips; new `corruption` param (0 = original look) | clean (avoids A's category line) |
+| `src/Cyberpsychosis.Effects/Library/DigitalNoiseEffect.cs` (§A, own commit) | blocks shatter into scattered shards; new `shatter` param (0 = original) | clean (avoids A's category line) |
 
-Apart from the two rows above no shared file is modified. No `ShaderMode` was added (A's `CodecBlocks = 8` / `Glyph = 9` are
+Each §A commit is self-contained and can be cherry-picked or dropped. New parameters default safely when
+missing from saved JSON (tested). Apart from the rows above no shared file is modified. No `ShaderMode` was added (A's `CodecBlocks = 8` / `Glyph = 9` are
 untouched); every Session B effect uses the existing modes 0–7.
 
 New files only:
