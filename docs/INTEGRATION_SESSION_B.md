@@ -1,0 +1,94 @@
+# Integrating Session B (advanced effects + Sandevistan)
+
+Branch: `feature/advanced-effects-sandevistan`. This file lists every shared ("hot") file Session B
+touched, every interface Session A has to wire up, and the merge conflicts to expect. It is updated with
+every commit on the branch.
+
+## 1. Hot-file touches
+
+| File | Change | Expected conflict | Resolution |
+|---|---|---|---|
+| `src/Cyberpsychosis.Effects/Engine/EffectRegistry.cs` | one line at the end of `CreateDefault()`: `Advanced.AdvancedEffects.RegisterAll(r);` | none expected (A's additions are at the top of the method) | keep both A's registrations and this line |
+
+No other shared file is modified. No `ShaderMode` was added (A's `CodecBlocks = 8` / `Glyph = 9` are
+untouched); every Session B effect uses the existing modes 0–7.
+
+New files only:
+
+```
+src/Cyberpsychosis.Core/Sandevistan/SandevistanSettings.cs
+src/Cyberpsychosis.Effects/Advanced/AdvancedEffects.cs
+src/Cyberpsychosis.Effects/Sandevistan/SandevistanController.cs
+src/Cyberpsychosis.Effects/Sandevistan/SandevistanEffect.cs
+src/Cyberpsychosis.Effects/Sandevistan/SandevistanDriver.cs
+tests/Cyberpsychosis.Tests/SandevistanTests.cs
+docs/SESSION_B_PLAN.md, docs/INTEGRATION_SESSION_B.md
+```
+
+Effect codes: `S1` (Sandevistan), `X1…X12` (advanced effects) — no overlap with A's A/B/C/D codes.
+
+## 2. Sandevistan — what A wires up
+
+### Pieces
+
+| Type | Thread | Role |
+|---|---|---|
+| `SandevistanController` (`ISandevistanControl`) | any (locked) | State machine `Idle → Activating → Active ⇄ Paused → Deactivating → Cooldown → Idle`. Wall clock by default (`StopwatchClock`), so cooldown keeps counting while the render thread is idle. |
+| `SandevistanDriver` | render thread | Feeds card timing to the controller, spawns one `S1` visual per display through `EffectEngine.Spawn` (flash guard + caps apply), retries deferred onsets, emergency-stops the controller if the engine removes the visual outright. |
+| `SandevistanEffect` (`S1`) | render thread | The visual. Normal effect card: **Intensity** (= strength), **Engaged time** (= duration), **Cooldown**, Opacity, Speed, colours, Activation, Collapse, Effect slow-down, Afterimages, Trail spread. Frequency is fixed at 0 (never scheduled). Preview button works (plays a demo timeline). |
+| `SandevistanSettings` (Core) | UI | Machine-level: `HotkeyEnabled`, `Hotkey` (default **Ctrl+Alt+Shift+F9**), `ToggleEndsEarly`. `Sanitize(emergency, pause)` guarantees it never equals a safety hotkey. |
+
+Timing/intensity/colours live in the effect card, so profiles, presets, persistence and the GUI need no
+new code for them.
+
+### Steps for `ApplicationHost` (A's file — A edits it)
+
+1. **Settings**: add to `GlobalSettings` (A's `AppSettings.cs`):
+   `public SandevistanSettings Sandevistan { get; set; } = new();`
+   In `SettingsStore` sanitising: `s.Global.Sandevistan = (s.Global.Sandevistan ?? new()).Sanitize(s.Global.EmergencyHotkey, s.Global.PauseHotkey);`
+   Old JSON without the key loads defaults (tested: `SandevistanSettingsTests.Json_WithoutSandevistanKeys_LoadsDefaults`).
+2. **Controller**: one per app, created next to the engine:
+   `Sandevistan = new SandevistanController { ToggleEndsEarly = Settings.Global.Sandevistan.ToggleEndsEarly };`
+   Expose it to view-models as `ISandevistanControl` (activate / pause / resume / snapshot for a status
+   readout; poll `Snapshot` at ~10 Hz — it is a struct, allocation-free).
+3. **Driver**: on the render thread, created with the overlay's engine and registry:
+   `var sv = new SandevistanDriver(host.Sandevistan, engine, registry);` and in the render loop
+   **right after** `engine.Update(dt, surfaces)`: `sv.Update(surfaces);`
+   (`OverlayManager` is A's file. Only the overlay engine needs a driver; the in-app monitor engine does not.)
+4. **Hotkey**: a third `GlobalHotkeyService("Sandevistan")` like the pause hotkey, registered with
+   `allowFallbacks: false` and only when `HotkeyEnabled`:
+   ```csharp
+   _sandevistanHotkey.Pressed += () => _ui.BeginInvoke(ActivateSandevistan);
+   void ActivateSandevistan()
+   {
+       var r = Sandevistan.RequestActivate();          // thread-safe
+       if (r == SandevistanRequestResult.Activated) EnsureOverlayRunning(); // same path a preview uses
+   }
+   ```
+   If registration fails, log a warning and keep activation available in the UI/tray (same policy as pause).
+5. **Emergency stop**: in `EmergencyStop()` call `Sandevistan.EmergencyStop()` alongside
+   `EngineCommandKind.StopAll`. (Even if this is forgotten, the driver sees the visual removed by
+   `StopAll` and emergency-stops the controller; it never respawns.) Emergency stop is instant: no
+   collapse animation, no cooldown.
+6. **App pause**: in `PauseEffects()` call `Sandevistan.Pause()`; in `ResumeEffects()` call
+   `Sandevistan.Resume()`. A pause longer than 300 s ends the engagement.
+7. **Session stop / card disabled / screen-wide switch off**: nothing to do — the engine cancels the
+   visual and the driver ends the engagement (with cooldown, without a second collapse).
+
+### Interactions to keep in mind after merge
+
+- **AnomalyDirector `Stabilize()`** cancels every non-preview instance. That would end Sandevistan early
+  whenever an event stabilises. Suggested one-line fix in A's `EffectEngine.Stabilize`:
+  `if (!i.IsPreview && i.Id != Sandevistan.SandevistanEffect.Id) i.Cancel();`
+- `EffectEngine.Spawn` sets the global cooldown when the visual spawns, so random effects pause for
+  `GlobalCooldown` seconds at activation. Harmless; noted for completeness.
+- **Master intensity** multiplies the Sandevistan intensity like every effect; at master 0 nothing draws.
+- **Effect slow-down** (`timeScale`) is computed (`Snapshot.TimeScale`) but not yet applied to other
+  effects: that needs a small engine hook (planned, separate commit; see plan step 6).
+- Suggested future schema addition (A's `EffectSchema.cs`): `EffectMetadata.ManualOnly` so the GUI can
+  hide the frequency slider for `S1` instead of showing a 0–0 slider.
+
+## 3. Capture
+
+No capture of any kind is used. Afterimages/trails are past positions of geometry the effect itself
+draws (computed analytically, no history buffers of other content).

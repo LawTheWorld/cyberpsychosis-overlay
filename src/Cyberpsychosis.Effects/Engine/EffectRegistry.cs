@@ -44,6 +44,7 @@ public sealed class EffectRegistry
         r.Register(new CorruptedGridEffect());
         r.Register(new NeuralPulseEffect());
         r.Register(new PeripheralInterferenceEffect());
+        Advanced.AdvancedEffects.RegisterAll(r); // Session B: Sandevistan + advanced effects
         return r;
     }
 }

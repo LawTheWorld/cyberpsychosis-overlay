@@ -19,6 +19,15 @@ for disabled effects too.
 | B5 | **Red Neural Pulse** — a soft red wave sweeping across a display, or an expanding ring from a random point | Desktop Interference | yes | 10 | style (sweep / ring / random) |
 | B8 | **Peripheral Interference** — noise concentrated at the display edges that creeps in and recedes, keeping the centre readable | Desktop Interference | yes | 5 | edge depth, noise grain |
 
+### Sandevistan (manual)
+
+| Code | Effect | Category | Screen-wide | Min. instability | Specific settings |
+|---|---|---|---|---|---|
+| S1 | **Sandevistan** — manual time-dilation visual: offset red/cyan activation shockwave, edge chroma, slow speed-lines and phantom brackets dragging red/cyan afterimages, optical desync slices, then a fast inward collapse. Never scheduled randomly (frequency fixed at 0); activated by its hotkey once the host wires it up (see docs/INTEGRATION_SESSION_B.md), previewable from its card | Screen Distortion | yes | — | activation, collapse, effect slow-down (not yet applied), afterimages, trail spread |
+
+Card mapping: strength = intensity, duration = engaged time, cooldown = recharge. State machine, driver and
+settings: `Effects/Sandevistan/`, `Core/Sandevistan/`. Emergency stop ends it instantly.
+
 "Screen-wide" effects can be disabled globally (Settings → Safety). All large elements are subject to the
 large-area opacity cap and the onset limiter (see SAFETY.md).
 

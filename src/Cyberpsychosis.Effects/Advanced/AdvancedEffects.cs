@@ -1,0 +1,16 @@
+using Cyberpsychosis.Effects.Engine;
+using Cyberpsychosis.Effects.Sandevistan;
+
+namespace Cyberpsychosis.Effects.Advanced;
+
+/// <summary>
+/// Session B's effects (Sandevistan visual + advanced effects). Kept in one place so the shared
+/// <see cref="EffectRegistry.CreateDefault"/> needs a single line to include them.
+/// </summary>
+public static class AdvancedEffects
+{
+    public static void RegisterAll(EffectRegistry r)
+    {
+        r.Register(new SandevistanEffect());
+    }
+}
