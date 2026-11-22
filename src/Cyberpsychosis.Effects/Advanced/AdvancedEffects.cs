@@ -21,5 +21,6 @@ public static class AdvancedEffects
         r.Register(new DataRotEffect());
         r.Register(new PhantomDiagnosticsEffect());
         r.Register(new GhostSignalsEffect());
+        r.Register(new OpticalRecalibrationEffect());
     }
 }
