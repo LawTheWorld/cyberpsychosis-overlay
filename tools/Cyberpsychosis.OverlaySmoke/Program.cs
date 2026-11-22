@@ -18,7 +18,7 @@ using Cyberpsychosis.Platform.Windows.Native;
 
 var shot = Arg("--shot");
 var seconds = double.Parse(Arg("--seconds") ?? "5", System.Globalization.CultureInfo.InvariantCulture);
-var session = args.Contains("--session");
+var session = args.Contains("--session") || args.Contains("--timeline");
 // --shot-delay <s>: seconds after start-up before the screenshot (default 1.5).
 var shotDelay = double.Parse(Arg("--shot-delay") ?? "1.5", System.Globalization.CultureInfo.InvariantCulture);
 Log.Initialize(Path.Combine(Path.GetTempPath(), "cyberpsychosis-smoke-logs"));
@@ -43,6 +43,13 @@ if (session)
 // --quality <0..100>: Visual Quality slider for the run (default: settings default).
 if (Arg("--quality") is { } qa) settings.Global.Performance.VisualQuality = double.Parse(qa, System.Globalization.CultureInfo.InvariantCulture);
 settings.Global.Performance.AutoQuality = !args.Contains("--no-adaptive");
+// --timeline: session with the example intensity timeline at 4x speed (100 -> 70 -> 100 -> 40 -> 100 % in ~9 s).
+if (args.Contains("--timeline"))
+{
+    session = true;
+    settings.Experience.Timeline = Cyberpsychosis.Core.Timeline.IntensityTimeline.Example();
+    settings.Experience.Timeline.Speed = 4;
+}
 var engine = new EffectEngine(registry, EngineConfig.Build(settings, registry));
 using var overlay = new OverlayManager(engine, OverlayOptions.From(settings.Global) with { AutoStopWhenIdle = !session });
 overlay.StateChanged += s => Console.WriteLine($"[smoke] overlay state: {s}");
@@ -102,6 +109,8 @@ while (sw.Elapsed.TotalSeconds < seconds)
         statsLog.Restart();
         var perf = overlay.Performance;
         var st = engine.Stats;
+        if (st.TimelineState != Cyberpsychosis.Effects.Timeline.TimelineState.Stopped || args.Contains("--timeline"))
+            Console.WriteLine($"[smoke] timeline {st.TimelineState} t={engine.LivePlayhead:0.0}s master={engine.LiveMaster * 100:0}% source={st.MasterSource} last='{st.LastTimelineEvent}'");
         Console.WriteLine($"[smoke] fps={perf.Fps:0.0} cpuFrame={perf.CpuFrameMs:0.00}ms quads={perf.QuadsLastFrame} quality={RenderQuality.TierName(perf.Quality.Tier)}/aa{perf.Quality.AaSamples}/lvl{perf.Quality.AdaptiveLevel} active={st.ActiveInstances} level={st.InstabilityLevel:0} spawns={st.TotalSpawns} adapter='{perf.Adapter}'");
     }
 }

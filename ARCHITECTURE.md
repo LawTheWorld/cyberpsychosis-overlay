@@ -163,3 +163,17 @@ clamped on load; an unreadable file is backed up as `settings.json.corrupt-*` an
 - Director stabilisation never cancels the manual Sandevistan visual.
 - Host: Sandevistan hotkey (default Ctrl+Alt+Shift+F9, never equal to a safety hotkey), pause/resume/emergency
   forwarding, `TriggerEpisode`.
+
+## Timeline (Milestone 4)
+
+- Model: `Core/Timeline` (`IntensityTimeline`, tracks, keyframes, events, `IntensityMapping`, `TimelineMath`,
+  `TimelineEditing`). Stored in `ExperienceSettings.Timeline`; published to the render thread as a sanitised clone
+  inside `EngineConfig`, so UI edits never race the engine.
+- Clock: `Effects/Timeline/TimelinePlayer`, owned by `EffectEngine`, advanced only while the session runs unpaused.
+- Engine: `ResolveModulation()` each frame → effective master (manual override › timeline › profile), per-effect
+  multipliers, frequency/coverage/max-simultaneous factors, modulated episode settings (scratch object, no
+  allocation). `EffectiveStrengthOf(cfg)` replaces `cfg.EffectiveStrength` for scheduling, spawning, stage gating,
+  the episode sink and rendering. Event actions run through an internal `ITimelineSink`; conflicts are skipped and
+  reported in `EngineStats.LastTimelineEvent`. `AudioCue` event for the audio engine.
+- UI: `Controls/TimelineCanvas` (custom `FrameworkElement`, `ITimelineEditorHost`) + `TimelineViewModel`
+  (undo/redo snapshots, inspector, transport; 30 Hz playhead polling of `EffectEngine.LivePlayhead`).

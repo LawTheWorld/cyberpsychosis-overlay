@@ -47,7 +47,11 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
 - ✅ M3 Profile studio: 6 creative profiles + blank Custom (separate from the 4 tiers), New/Save/Save As/Reset,
   startup profile, auto-save into custom profiles, versioned profile files, import validation, corrupt-file
   reporting, built-in name collision rescue
-- ⬜ M4 Timeline studio · ⬜ M5 Audio engine · ⬜ M6 Effect improvements + new effects · ⬜ M7 Episode editor
+- ✅ M4 Timeline studio: master + per-effect curves (6 transition types), Sandevistan / episode / audio-cue /
+  recovery events, per-dimension intensity mapping, play/pause/stop/restart/seek/loop/speed, manual override,
+  graphical WPF editor (zoom, pan, snap, multi-select, copy/paste, duplicate section, undo/redo, inspector),
+  saved per profile (docs/TIMELINE.md). Audio cues are silent until M5; mouse editing not yet hand-tested.
+- ⬜ M5 Audio engine · ⬜ M6 Effect improvements + new effects · ⬜ M7 Episode editor
 - ⬜ M8 GUI redesign (Sandevistan / episodes / audio pages) · ⬜ M9 QA + optimisation
 
 ## Session B branch — advanced effects + Sandevistan 🟡

@@ -42,6 +42,8 @@ Working today:
   Blackout Protocol, Unstable Chrome) and a blank Custom template, and unlimited custom profiles (new, save,
   save as, duplicate, rename, delete, export, import, reset, startup profile, auto-save). Built-ins are read-only;
   edits are kept as a modified working copy or saved as a custom profile. Effects never start automatically.
+- **Timeline Studio**: design intensity over time (e.g. 100 → 70 → 100 %) with master and per-effect curves,
+  Sandevistan, episode, audio-cue and recovery events; saved with the profile. See docs/TIMELINE.md.
 - Pause/Resume (dashboard, tray, global hotkey **Ctrl+Alt+Shift+F10**) hides effects instantly and
   freezes the session; resume continues it.
 - Emergency stop hotkey (default **Ctrl+Alt+Shift+F12**, with automatic fallbacks), tray menu with

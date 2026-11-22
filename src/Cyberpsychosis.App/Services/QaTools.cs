@@ -205,6 +205,51 @@ public static class QaTools
         host.SaveNow();
         try { host.Profiles.Delete("QA Selftest"); } catch (Exception ex) { Log.Warn(ex.Message); }
 
+        // Timeline Studio (no session is started: nothing is drawn on screen).
+        var savedExp = host.Settings.Experience.Clone();
+        var savedName = host.Settings.ActiveProfile;
+        var tlvm = (TimelineViewModel)vm.Nav.First(n => n.Key == "timeline").Page;
+        vm.SelectedNav = vm.Nav.First(n => n.Key == "timeline");
+        Pump();
+        host.Settings.Experience.Timeline = new Core.Timeline.IntensityTimeline();
+        tlvm.LoadExampleCommand.Execute(null);
+        Pump();
+        Check("timeline example reaches the engine", host.Engine.Config.Timeline.Enabled && host.Engine.Config.Timeline.Master?.Keyframes.Count == 5);
+        var editor = (Controls.ITimelineEditorHost)tlvm;
+        var master = host.Settings.Experience.Timeline.Master!;
+        editor.SelectionChanged(master, [master.Keyframes[1]], null);
+        tlvm.SelValue = 55;
+        tlvm.SelInterpolation = Core.Timeline.Interpolation.Glitch;
+        Pump();
+        Check("inspector edits keyframes live", host.Engine.Config.Timeline.Master!.Keyframes[1].Value == 55
+                                               && host.Engine.Config.Timeline.Master.Keyframes[1].Interpolation == Core.Timeline.Interpolation.Glitch);
+        editor.Undo();
+        editor.Undo();
+        Pump();
+        Check("undo restores the previous keyframe", host.Engine.Config.Timeline.Master!.Keyframes[1].Value == 70);
+        editor.Redo();
+        Pump();
+        Check("redo reapplies", host.Engine.Config.Timeline.Master!.Keyframes[1].Value == 55);
+        tlvm.NewTrackKind = tlvm.TrackKinds.First(k => k.Kind == Core.Timeline.TrackKind.Recovery);
+        tlvm.AddTrackCommand.Execute(null);
+        Check("add track", host.Settings.Experience.Timeline.Tracks.Any(t => t.Kind == Core.Timeline.TrackKind.Recovery));
+        tlvm.Duration = 12;
+        Check("shorter duration clamps items", host.Settings.Experience.Timeline.Tracks.SelectMany(t => t.Keyframes).All(k => k.Time <= 12)
+                                              && host.Settings.Experience.Timeline.Master!.Keyframes.Count == 5);
+        profiles.NewName = "QA Timeline";
+        profiles.SaveAsCommand.Execute(null);
+        host.ApplyProfile(host.Profiles.Find("LOW")!);
+        Check("loading another profile replaces the timeline", !host.Settings.Experience.Timeline.Enabled);
+        host.ApplyProfile(host.Profiles.Find("QA Timeline")!);
+        Check("timeline saved with the profile", host.Settings.Experience.Timeline.Master?.Keyframes.Count == 5
+                                                && host.Settings.Experience.Timeline.DurationSeconds == 12);
+        Check("timeline stays stopped without a session", host.Engine.Stats.TimelineState == Effects.Timeline.TimelineState.Stopped);
+        try { host.Profiles.Delete("QA Timeline"); } catch (Exception ex) { Log.Warn(ex.Message); }
+        host.Settings.Experience = savedExp;
+        host.Settings.ActiveProfile = savedName;
+        host.OnExperienceChanged();
+        vm.SelectedNav = vm.Nav[0];
+
         // Persistence across launches: save and load the settings file.
         host.SaveNow();
         var reloaded = new Core.Settings.SettingsStore(Core.Settings.AppPaths.SettingsFile).Load();
