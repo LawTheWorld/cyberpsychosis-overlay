@@ -15,5 +15,6 @@ public static class AdvancedEffects
         r.Register(new RealityDesyncEffect());
         r.Register(new ChromaticShockwaveEffect());
         r.Register(new SignalDecayEffect());
+        r.Register(new FrameCollapseEffect());
     }
 }

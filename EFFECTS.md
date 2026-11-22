@@ -32,6 +32,7 @@ for disabled effects too.
 | X1 | **Reality Desync** — stacked bands of duplicated geometry accelerate sideways out of register with growing red/cyan separation and a dark vacancy behind them, then snap back with an overshoot and a registration-mark tick | Screen Distortion | no (large-area if big) | 10 | bands, displacement, drift time |
 | X2 | **Chromatic Shockwave** — a pressure front races out from a point: red ring leading, cyan trailing, bright core between, dispersion widening with radius; echo fronts and chromatic shards ride the wave; contracting impact flare at the origin | Screen Distortion | yes (large-area) | 20 | echo fronts, dispersion, shards |
 | X3 | **Signal Decay** — a region loses signal step by step: grey desaturation veil, dropout blocks growing coarser and denser, thickening snow, rolling hold lines and a fictional five-bar meter draining; a calibration plate at total loss, then the signal snaps back | Desktop Interference | no (large-area if big) | 5 | region size, blockiness |
+| X4 | **Frame Collapse** — a region breaks into tile frames that fold (width, then height) and get pulled into a focal point in a distance-staggered wave, leaving dark vacancies; they hold as jittering chips around a reticle, then unfold back with a slight overshoot | Screen Distortion | no (large-area if big) | 25 | tiles across, region size |
 
 Card mapping (S1): strength = intensity, duration = engaged time, cooldown = recharge. State machine, driver and
 settings: `Effects/Sandevistan/`, `Core/Sandevistan/`. Emergency stop ends it instantly.

@@ -168,4 +168,25 @@ public class AdvancedEffectTests
         Assert.Equal(early + 3, lost);                        // plate: shadow + grid + frame
         Assert.Contains(batch.AsSpan().ToArray(), q => q.Mode == ShaderMode.Grid);
     }
+
+    [Fact]
+    public void FrameCollapse_TilesShrinkThenRestore_AndStaySmall()
+    {
+        float Area(int frames)
+        {
+            var engine = EngineFor(FrameCollapseEffect.Id, e => { e.Values[ParamKeys.Duration] = 2; e.Values["tiles"] = 10; e.Values["size"] = 0.7; }, seed: 11);
+            engine.Spawn(_registry.Find(FrameCollapseEffect.Id)!, TestHelpers.Primary);
+            var batch = new QuadBatch(4096);
+            RenderFrames(engine, frames, batch);
+            var frames7 = batch.AsSpan().ToArray().Where(q => q.Mode == ShaderMode.Frame).ToArray();
+            // Every tile stays below the large-area threshold even at the largest settings.
+            Assert.All(frames7, q => Assert.True(q.Area / TestHelpers.Primary.Area < 0.1f));
+            return frames7.Sum(q => q.Area);
+        }
+        var start = Area(6);      // p ≈ 0.05
+        var held = Area(62);      // p ≈ 0.52 (collapsed)
+        var end = Area(118);      // p ≈ 0.98 (restored)
+        Assert.True(held < start * 0.2f, $"held {held} vs start {start}");
+        Assert.True(end > start * 0.8f, $"end {end} vs start {start}");
+    }
 }
