@@ -95,6 +95,7 @@ public class EngineTests
             x.Experience.MasterFrequency = 2;
             x.Experience.MaxSimultaneousEffects = 2;
             x.Experience.GlobalCooldownSeconds = 0;
+            x.Experience.Events.Enabled = false; // scheduler only; event caps are tested in DirectorTests
             foreach (var e in x.Experience.Effects.Values) { e.Values[ParamKeys.Cooldown] = 0; e.Values[ParamKeys.Frequency] = 20; }
         });
         var engine = TestHelpers.Engine(_registry, s);
@@ -112,6 +113,7 @@ public class EngineTests
             x.Experience.Instability.Level = 100;
             x.Experience.MasterFrequency = 2;
             x.Experience.GlobalCooldownSeconds = 0;
+            x.Experience.Events.Enabled = false;
             foreach (var e in x.Experience.Effects) e.Value.Enabled = e.Key == DigitalNoiseEffect.Id;
             var dn = x.Experience.Effects[DigitalNoiseEffect.Id];
             dn.Values[ParamKeys.Cooldown] = 10;
@@ -383,21 +385,73 @@ public class PresetTests
     private readonly EffectRegistry _registry = EffectRegistry.CreateDefault();
 
     [Fact]
-    public void SixPresets_WithRequiredNames_AndMeaningfulDifferences()
+    public void ExactlyFourOfficialPresets_InOrder()
     {
         var presets = BuiltInPresets.Create(_registry);
-        Assert.Equal(new[] { "Stable Chrome", "Neural Interference", "Edgerunner", "Cyberpsychosis", "Critical Breakdown", "Custom" }, presets.Select(p => p.Name));
-        Assert.Equal(presets.Count, presets.Select(p => (p.Experience.MasterIntensity, p.Experience.Instability.Mode, p.Experience.MaxSimultaneousEffects)).Distinct().Count());
+        Assert.Equal(new[] { "LOW", "MEDIUM", "HIGH", "CYBERPSYCHO" }, presets.Select(p => p.Name));
         foreach (var p in presets) Assert.Equal(_registry.All.Count, p.Experience.Effects.Count);
+    }
+
+    [Fact]
+    public void Presets_EscalateAcrossEveryDimension()
+    {
+        var e = BuiltInPresets.Create(_registry).Select(p => p.Experience).ToArray();
+        for (var i = 1; i < e.Length; i++)
+        {
+            Assert.True(e[i].MasterIntensity > e[i - 1].MasterIntensity, "master intensity");
+            Assert.True(e[i].MasterFrequency > e[i - 1].MasterFrequency, "frequency");
+            Assert.True(e[i].MaxSimultaneousEffects > e[i - 1].MaxSimultaneousEffects, "simultaneous effects");
+            Assert.True(e[i].Coverage > e[i - 1].Coverage, "coverage");
+            Assert.True(e[i].GlobalCooldownSeconds < e[i - 1].GlobalCooldownSeconds, "pacing");
+            Assert.True(e[i].Events.Complexity > e[i - 1].Events.Complexity, "event complexity");
+            Assert.True(e[i].Events.Frequency > e[i - 1].Events.Frequency, "event frequency");
+            Assert.True(e[i].Effects.Count(x => x.Value.Enabled) >= e[i - 1].Effects.Count(x => x.Value.Enabled), "enabled effects");
+            Assert.True(Get(e[i], RgbDesyncEffect.Id, "displacement") >= Get(e[i - 1], RgbDesyncEffect.Id, "displacement"), "shader displacement");
+            Assert.True(Freq(e[i], HudCorruptionEffect.Id) > Freq(e[i - 1], HudCorruptionEffect.Id), "neural warning frequency");
+        }
+        // Suggested master intensity bands from the spec.
+        Assert.InRange(e[0].MasterIntensity, 0.15, 0.25);
+        Assert.InRange(e[1].MasterIntensity, 0.40, 0.55);
+        Assert.InRange(e[2].MasterIntensity, 0.70, 0.85);
+        Assert.Equal(1.0, e[3].MasterIntensity);
+        // Only CYBERPSYCHO uses directed breakdown pacing; LOW has no screen-wide effects.
+        Assert.Equal(new[] { false, false, false, true }, e.Select(x => x.Events.Pacing));
+        Assert.DoesNotContain(_registry.All, d => d.Metadata.ScreenWide && e[0].Effects[d.Metadata.Id].Enabled);
+
+        static double Get(ExperienceSettings x, string id, string key) => x.Effects[id].Values[key];
+        static double Freq(ExperienceSettings x, string id) => x.Effects[id].Enabled ? x.Effects[id].Values[ParamKeys.Frequency] : 0;
     }
 
     [Fact]
     public void HighIntensityDetection()
     {
         var presets = BuiltInPresets.Create(_registry).ToDictionary(p => p.Name);
-        Assert.True(BuiltInPresets.IsHighIntensity(presets["Critical Breakdown"].Experience));
-        Assert.False(BuiltInPresets.IsHighIntensity(presets["Stable Chrome"].Experience));
-        Assert.False(BuiltInPresets.IsHighIntensity(presets["Neural Interference"].Experience));
+        Assert.True(BuiltInPresets.IsHighIntensity(presets["CYBERPSYCHO"].Experience));
+        Assert.False(BuiltInPresets.IsHighIntensity(presets["LOW"].Experience));
+        Assert.False(BuiltInPresets.IsHighIntensity(presets["MEDIUM"].Experience));
+    }
+
+    [Theory]
+    [InlineData("Stable Chrome", "LOW")]
+    [InlineData("Neural Interference", "MEDIUM")]
+    [InlineData("Custom", "MEDIUM")]
+    [InlineData("Edgerunner", "HIGH")]
+    [InlineData("Critical Breakdown", "CYBERPSYCHO")]
+    [InlineData("HIGH", null)]
+    [InlineData("My Profile", null)]
+    public void LegacyPresetNames_Migrate(string old, string? expected)
+        => Assert.Equal(expected, BuiltInPresets.MigrateLegacyName(old));
+
+    [Fact]
+    public void ApplyingAPreset_NeverMutatesTheFactoryDefinition()
+    {
+        var a = BuiltInPresets.Create(_registry).First(p => p.Name == "HIGH");
+        var working = a.Experience.Clone();
+        working.MasterIntensity = 0.01;
+        working.Effects[RgbDesyncEffect.Id].Values[ParamKeys.Strength] = 0;
+        var b = BuiltInPresets.Create(_registry).First(p => p.Name == "HIGH");
+        Assert.Equal(0.78, b.Experience.MasterIntensity);
+        Assert.Equal(0.75, b.Experience.Effects[RgbDesyncEffect.Id].Values[ParamKeys.Strength]);
     }
 }
 
@@ -412,9 +466,9 @@ public class ProfileManagerTests
     {
         using var d = new TestHelpers.TempDir();
         var pm = Create(d.Path);
-        Assert.Throws<ProfileException>(() => pm.Save("Edgerunner", "", new ExperienceSettings()));
-        Assert.Throws<ProfileException>(() => pm.Delete("Edgerunner"));
-        Assert.Throws<ProfileException>(() => pm.Rename("Edgerunner", "X"));
+        Assert.Throws<ProfileException>(() => pm.Save("HIGH", "", new ExperienceSettings()));
+        Assert.Throws<ProfileException>(() => pm.Delete("cyberpsycho"));
+        Assert.Throws<ProfileException>(() => pm.Rename("LOW", "X"));
     }
 
     [Fact]

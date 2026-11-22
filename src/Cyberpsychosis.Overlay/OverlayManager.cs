@@ -24,6 +24,8 @@ public sealed record OverlayOptions
     public bool YieldToFullscreen { get; init; } = true;
     /// <summary>Exit the render thread (destroying the overlays) after a few idle seconds with no session.</summary>
     public bool AutoStopWhenIdle { get; init; } = true;
+    /// <summary>Poll visible window bounds a few times per second (read-only) for window-aware effects.</summary>
+    public bool TrackWindows { get; init; } = true;
 
     public static OverlayOptions From(GlobalSettings g) => new()
     {
@@ -32,6 +34,7 @@ public sealed record OverlayOptions
         DisabledMonitors = g.Display.DisabledMonitors.ToArray(),
         AutoQuality = g.Performance.AutoQuality,
         Quality = g.Performance.Quality,
+        TrackWindows = g.Display.TrackWindows,
     };
 }
 
@@ -152,6 +155,8 @@ public sealed class OverlayManager : IDisposable
             var fullscreenTimer = 1.0;
             var yielding = false;
             var idleSeconds = 0.0;
+            var windowTimer = 1.0;
+            var tracker = new WindowTracker();
             var needsClear = true;
             var consecutiveErrors = 0;
 
@@ -181,9 +186,22 @@ public sealed class OverlayManager : IDisposable
                     yielding = y;
                 }
 
+                // Window bounds: ~4 Hz while something can use them; cleared when tracking is off.
+                windowTimer += dt;
+                if (windowTimer >= 0.25)
+                {
+                    windowTimer = 0;
+                    if (!opts.TrackWindows) { if (_engine.Windows.Count > 0) _engine.SetWindows(WindowSnapshot.Empty); }
+                    else if ((_engine.SessionActive && !_engine.Paused) || _engine.HasPreview)
+                    {
+                        try { _engine.SetWindows(tracker.Capture()); }
+                        catch (Exception ex) { Log.Warn($"Window tracking failed: {ex.Message}"); _engine.SetWindows(WindowSnapshot.Empty); }
+                    }
+                }
+
                 _engine.Quality = Math.Min(PerformanceMonitor.PresetCap(opts.Quality), perf.AdaptiveQuality);
                 _engine.Update(dt, surfaces);
-                var hasContent = _engine.InstanceCount > 0 && !yielding;
+                var hasContent = _engine.HasVisibleContent && !yielding;
 
                 if (hasContent || needsClear)
                 {

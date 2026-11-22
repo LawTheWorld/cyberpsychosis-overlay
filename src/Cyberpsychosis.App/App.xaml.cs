@@ -1,4 +1,5 @@
-﻿using System.Threading;
+using System.IO;
+using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 using Cyberpsychosis.App.Services;
@@ -10,8 +11,18 @@ namespace Cyberpsychosis.App;
 
 public partial class App : Application
 {
-    private const string MutexName = @"Local\Cyberpsychosis.SingleInstance";
-    private const string ShowEventName = @"Local\Cyberpsychosis.ShowWindow";
+    // One instance per data directory: an isolated CYBERPSYCHOSIS_HOME (tests, portable copies) gets its own lock.
+    private static readonly string InstanceSuffix = InstanceScope();
+    private static readonly string MutexName = @"Local\Cyberpsychosis.SingleInstance" + InstanceSuffix;
+    private static readonly string ShowEventName = @"Local\Cyberpsychosis.ShowWindow" + InstanceSuffix;
+
+    private static string InstanceScope()
+    {
+        var home = Environment.GetEnvironmentVariable("CYBERPSYCHOSIS_HOME");
+        if (string.IsNullOrWhiteSpace(home)) return "";
+        var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(home).ToUpperInvariant()));
+        return "." + Convert.ToHexString(bytes, 0, 6);
+    }
     private Mutex? _mutex;
     private EventWaitHandle? _showEvent;
     private ApplicationHost? _host;
@@ -64,7 +75,7 @@ public partial class App : Application
         _window = new MainWindow(vm, _host);
         MainWindow = _window;
 
-        _tray = new TrayIconService(ShowWindow, () => _host.ToggleEffects(), () => Task.Run(() => _host.EmergencyStop("tray")), ExitApplication);
+        _tray = new TrayIconService(ShowWindow, () => _host.ToggleEffects(), () => _host.TogglePause(), () => Task.Run(() => _host.EmergencyStop("tray")), ExitApplication);
         _host.SessionStateChanged += UpdateTray;
         _host.Notification += (title, msg) =>
         {
@@ -106,7 +117,7 @@ public partial class App : Application
     private void UpdateTray()
     {
         if (_host is null) return;
-        _tray?.SetActive(_host.SessionRequested, _host.ActiveHotkey?.ToString() ?? "tray menu");
+        _tray?.SetActive(_host.SessionRequested, _host.IsPaused, _host.ActiveHotkey?.ToString() ?? "tray menu");
     }
 
     public void ShowWindow()

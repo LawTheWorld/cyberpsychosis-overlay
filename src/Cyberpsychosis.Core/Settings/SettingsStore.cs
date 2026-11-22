@@ -100,13 +100,14 @@ public sealed class SettingsStore
     {
         s.Experience ??= new ExperienceSettings();
         s.Global ??= new GlobalSettings();
-        s.ActiveProfile ??= "Custom";
+        s.ActiveProfile ??= "MEDIUM";
         SanitizeExperience(s.Experience);
 
         var g = s.Global;
         g.Performance ??= new();
         g.Safety ??= new();
         g.EmergencyHotkey ??= new();
+        g.PauseHotkey ??= new() { Key = "F10" };
         g.Display ??= new();
         g.General ??= new();
         g.Display.DisabledMonitors ??= new();
@@ -117,6 +118,7 @@ public sealed class SettingsStore
         g.Safety.MaxFlashesPerSecond = Clamp(g.Safety.MaxFlashesPerSecond, 0, 3, 2);
         g.Safety.SessionLimitMinutes = Clamp(g.Safety.SessionLimitMinutes, 0, 24 * 60, 120);
         if (string.IsNullOrWhiteSpace(g.EmergencyHotkey.Key)) g.EmergencyHotkey = new HotkeySettings();
+        if (string.IsNullOrWhiteSpace(g.PauseHotkey.Key)) g.PauseHotkey = new HotkeySettings { Key = "F10" };
         return s;
     }
 
@@ -125,6 +127,11 @@ public sealed class SettingsStore
         e.Instability ??= new();
         e.Effects ??= new(StringComparer.Ordinal);
         e.Audio ??= new();
+        e.Events ??= new();
+        e.Coverage = Clamp(e.Coverage, 0.1, 1, 0.5);
+        e.Events.Frequency = Clamp(e.Events.Frequency, 0, 6, 0.6);
+        e.Events.Intensity = Clamp(e.Events.Intensity, 0.2, 1.5, 0.8);
+        e.Events.Complexity = Math.Clamp(e.Events.Complexity, 1, 4);
         e.MasterIntensity = Clamp(e.MasterIntensity, 0, 1, 0.5);
         e.MasterFrequency = Clamp(e.MasterFrequency, 0, 2, 1);
         e.MaxSimultaneousEffects = Math.Clamp(e.MaxSimultaneousEffects, 1, 16);

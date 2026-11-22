@@ -47,4 +47,12 @@ public static class Quads
 
     public static QuadInstance Frame(in RectF r, Vector4 color, float alpha, float thicknessPx, float dashPx, float dropout, float flickerHz, float seed, float time, float additive = 0.3f)
         => Make(ShaderMode.Frame, r, color with { W = alpha }, default, new Vector4(MathF.Max(0.5f, thicknessPx), dashPx, dropout, flickerHz), seed, time, additive);
+
+    /// <summary>Broken macroblock decoding (DCT-like patterns, mispredicted colour, smears).</summary>
+    public static QuadInstance CodecBlocks(in RectF r, Vector4 c1, Vector4 c2, float alpha, float cellPx, float density, float flickerHz, float smear, float seed, float time, float additive = 0.15f)
+        => Make(ShaderMode.CodecBlocks, r, c1 with { W = alpha }, c2 with { W = 1 }, new Vector4(MathF.Max(2, cellPx), density, flickerHz, Math.Clamp(smear, 0, 1)), seed, time, additive);
+
+    /// <summary>One 5×7 bitmap glyph filling <paramref name="r"/>. Bits come from <see cref="PixelFont"/>.</summary>
+    public static QuadInstance Glyph(in RectF r, Vector4 color, float alpha, int bitsA, int bitsB, float scanDim = 0.25f, float additive = 0.35f)
+        => Make(ShaderMode.Glyph, r, color with { W = alpha }, default, new Vector4(bitsA, bitsB, scanDim, 0), 0, 0, additive);
 }

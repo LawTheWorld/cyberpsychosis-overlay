@@ -146,17 +146,19 @@ public static class QaTools
 
         // Presets: apply a built-in, then save/reload a user profile.
         var profiles = (ProfilesViewModel)vm.Nav.First(n => n.Key == "profiles").Page;
-        var edgerunner = host.Profiles.Find("Edgerunner")!;
-        host.ApplyProfile(edgerunner);
+        var cyberpsycho = host.Profiles.Find("CYBERPSYCHO")!;
+        host.ApplyProfile(cyberpsycho);
         Pump();
-        Check("applying a preset updates the engine", Math.Abs(host.Engine.Config.MasterIntensity - edgerunner.Experience.MasterIntensity) < 1e-6
-                                                     && host.Engine.Config.Instability.Mode == Core.Model.InstabilityMode.Progressive);
+        Check("applying a preset updates the engine", Math.Abs(host.Engine.Config.MasterIntensity - cyberpsycho.Experience.MasterIntensity) < 1e-6
+                                                     && host.Engine.Config.Instability.Mode == Core.Model.InstabilityMode.Progressive
+                                                     && host.Engine.Config.Events.Pacing);
+        Check("exactly four official presets", host.Profiles.GetBuiltIns().Select(p => p.Name).SequenceEqual(new[] { "LOW", "MEDIUM", "HIGH", "CYBERPSYCHO" }));
         vm.Dashboard.MasterIntensity = 42;
         profiles.NewName = "QA Selftest";
         profiles.SaveCurrentAsCommand.Execute(null);
         var saved = host.Profiles.Find("QA Selftest");
         Check("save current as profile", saved is not null && Math.Abs(saved.Experience.MasterIntensity - 0.42) < 1e-6);
-        host.ApplyProfile(host.Profiles.Find("Stable Chrome")!);
+        host.ApplyProfile(host.Profiles.Find("LOW")!);
         host.ApplyProfile(host.Profiles.Find("QA Selftest")!);
         Pump();
         Check("saved profile reloads", Math.Abs(host.Engine.Config.MasterIntensity - 0.42) < 1e-6);

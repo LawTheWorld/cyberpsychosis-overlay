@@ -18,7 +18,7 @@ public sealed class DigitalNoiseEffect : EffectDefinition
         Code = "B1",
         Name = "Digital Noise",
         Description = "Clusters of corrupted signal blocks that flicker, hop sideways and dissolve.",
-        Category = EffectCategory.DesktopInterference,
+        Category = EffectCategory.DigitalInterference,
         Weight = 1.2,
         Parameters =
         [

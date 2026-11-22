@@ -170,6 +170,50 @@ float4 PSMain(VSOut i) : SV_Target
         }
         break;
     }
+    case 8: // CodecBlocks: P = (cell px, density, flicker Hz, smear 0..1)
+    {
+        // Imitates broken block-based video decoding: each macroblock shows a quantised DCT-like basis
+        // pattern, a flat mis-predicted colour, or a horizontally smeared streak.
+        float2 cell = floor(lp / it.P.x);
+        float frame = floor(t * it.P.z);
+        float lit = step(1.0 - it.P.y, Hash2(cell, seed + frame * 5.0));
+        float kind = Hash2(cell + 41.0, seed + frame * 3.0);
+        float2 f = frac(lp / it.P.x);
+        float v;
+        if (kind < it.P.w)
+        {
+            // Smear: value constant along x within the row band, varying per sub-row.
+            float row = floor(f.y * 4.0);
+            v = Hash2(float2(cell.y * 4.0 + row, 3.0), seed + frame);
+        }
+        else if (kind < it.P.w + (1.0 - it.P.w) * 0.55)
+        {
+            float u = 1.0 + floor(Hash2(cell + 7.0, seed + frame) * 4.0);
+            float w = floor(Hash2(cell + 13.0, seed + frame) * 4.0);
+            v = 0.5 + 0.5 * cos(3.14159 * u * f.x) * cos(3.14159 * w * f.y);
+            v = floor(v * 4.0) / 3.0; // coarse quantisation
+        }
+        else
+        {
+            v = Hash2(cell + 29.0, seed + frame);
+        }
+        float pick = Hash2(cell + 53.0, seed + frame * 11.0);
+        float3 dark = it.Color.rgb * 0.08;
+        col = pick < 0.45 ? lerp(dark, it.Color.rgb, v) : (pick < 0.8 ? lerp(dark, it.Color2.rgb, v) : lerp(it.Color.rgb, it.Color2.rgb, v));
+        a = lit * (0.55 + 0.45 * v);
+        break;
+    }
+    case 9: // Glyph 5x7 bitmap: P = (bits rows 0-3, bits rows 4-6, scanline dim 0..1, unused)
+    {
+        uint gx = (uint)min(floor(i.Uv.x * 5.0), 4.0);
+        uint gy = (uint)min(floor(i.Uv.y * 7.0), 6.0);
+        uint bitsA = (uint)(it.P.x + 0.5);
+        uint bitsB = (uint)(it.P.y + 0.5);
+        uint bit = gy < 4u ? (bitsA >> (gy * 5u + gx)) & 1u : (bitsB >> ((gy - 4u) * 5u + gx)) & 1u;
+        float scan = 1.0 - it.P.z * step(0.5, frac(lp.y * 0.5));
+        a = (float)bit * scan;
+        break;
+    }
     }
 
     float alpha = saturate(a * it.Color.a * GlobalAlpha);

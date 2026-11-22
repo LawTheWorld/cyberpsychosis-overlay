@@ -18,7 +18,7 @@ public sealed class NeuralPulseEffect : EffectDefinition
         Code = "B5",
         Name = "Red Neural Pulse",
         Description = "A soft red wave that travels across the display or expands from a point. Low contrast by design.",
-        Category = EffectCategory.DesktopInterference,
+        Category = EffectCategory.NeuralHallucinations,
         ScreenWide = true,
         MinInstability = 10,
         Weight = 0.6,

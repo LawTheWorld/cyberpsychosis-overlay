@@ -28,9 +28,10 @@ and the in-app monitor.
 | ApplicationHost | `App/Services/ApplicationHost.cs` (+ `App.xaml.cs` for single instance, tray, startup flags) |
 | OverlayManager | `Overlay/OverlayManager.cs` |
 | GraphicsRenderer | `Rendering/GraphicsDevice.cs`, `CompositionSurface.cs`, `OffscreenTarget.cs`, `ShaderCompiler.cs` |
-| EffectManager / AnomalyDirector (basic) | `Effects/Engine/EffectEngine.cs` (registry, instances, scheduler) — a richer director is Phase 5 |
+| EffectManager | `Effects/Engine/EffectEngine.cs` (registry, instances, weighted scheduler, pause, stage spawns) |
+| AnomalyDirector | `Effects/Engine/AnomalyDirector.cs` (event templates, focus, stabilisation/recovery, breakdown pacing) |
 | InstabilityController | `Core/Instability/InstabilityController.cs` |
-| WindowTracker | not yet (Phase 4) |
+| WindowTracker | `Platform.Windows/WindowTracker.cs` → `Core/Rendering/WindowSnapshot.cs`; targeting in `Effects/Drawing/RegionTarget.cs` |
 | CaptureManager | not yet (Phase 7, opt-in) |
 | ProfileManager | `Core/Profiles/ProfileManager.cs`, presets in `Effects/Presets/BuiltInPresets.cs` |
 | AudioManager | not yet (Phase 8) |
@@ -44,11 +45,25 @@ and the in-app monitor.
 |---|---|---|
 | UI (WPF dispatcher) | view-models, settings object, tray icon | Publishes immutable `EngineConfig` snapshots and enqueues `EngineCommand`s. |
 | `Cyberpsychosis.Render` | overlay windows, D3D device, swap chains, `EffectEngine` updates | Exists only while effects or a preview run. Exits by itself after ~2.5 s idle. |
-| `Cyberpsychosis.Hotkey` | `RegisterHotKey` + its message loop | Independent, so the emergency stop works if UI or render thread stall. |
+| `Cyberpsychosis.Hotkey.Emergency` | `RegisterHotKey` + its message loop | Independent, so the emergency stop works if UI or render thread stall. |
+| `Cyberpsychosis.Hotkey.Pause` | pause/resume hotkey | Separate thread; marshals the toggle to the UI thread. Optional (no fallbacks). |
 | `Cyberpsychosis.Monitor` | private engine + offscreen D3D target | Runs only while the Effects page is visible. |
 
 Cross-thread communication is limited to: `EffectEngine.Publish` (volatile swap of an immutable config),
 `EffectEngine.Enqueue` (concurrent queue), and read-only stats/performance snapshots (immutable records).
+
+## Window tracking
+
+`WindowTracker.Capture()` runs on the render thread about four times a second, only while a session is
+running (not paused) or a preview is active. It uses `EnumWindows`, `IsWindowVisible`, `IsIconic`,
+`GetWindowThreadProcessId` (to skip our own windows), window styles (skip tool/child/click-through
+windows), `DwmGetWindowAttribute` (cloaked state and extended frame bounds), `GetClassName` (skip
+shell/desktop windows) and `GetForegroundWindow`. It records bounds, z-order and foreground/maximised flags
+for up to 24 windows — no titles, process names or contents — and publishes an immutable `WindowSnapshot`
+via `EffectEngine.SetWindows`. A captionless, non-resizable foreground window covering its monitor marks
+the context **BorderlessFullscreen** ("game mode"): region-targeting effects then cover that display.
+Limitation: windows lower in the z-order can be partly hidden; targeting prefers front-most windows but
+does not compute occlusion. Settings → Appearance can turn tracking off.
 
 ## Overlay technique
 

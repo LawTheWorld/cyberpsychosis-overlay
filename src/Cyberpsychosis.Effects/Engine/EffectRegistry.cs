@@ -38,6 +38,14 @@ public sealed class EffectRegistry
     public static EffectRegistry CreateDefault()
     {
         var r = new EffectRegistry();
+        // Phase 3 core glitches first (they lead the Effects Library).
+        r.Register(new RgbDesyncEffect());
+        r.Register(new BlockCorruptionEffect());
+        r.Register(new WindowFragmentationEffect());
+        r.Register(new GhostFramesEffect());
+        r.Register(new HudCorruptionEffect());
+        r.Register(new BorderInstabilityEffect());
+        r.Register(new WarningStormEffect());
         r.Register(new DigitalNoiseEffect());
         r.Register(new DataTearingEffect());
         r.Register(new ScanlineDisruptionEffect());

@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
+using Cyberpsychosis.Core.Effects;
 using Cyberpsychosis.Core.Instability;
 using Cyberpsychosis.Core.Rendering;
 using Cyberpsychosis.Core.Safety;
@@ -6,7 +7,7 @@ using Cyberpsychosis.Core.Util;
 
 namespace Cyberpsychosis.Effects.Engine;
 
-public enum EngineCommandKind { StartSession, StopSession, StopAll, Preview, StopPreview, ClearInstances }
+public enum EngineCommandKind { StartSession, StopSession, StopAll, Preview, StopPreview, ClearInstances, Pause, Resume, TriggerEvent }
 
 public readonly record struct EngineCommand(EngineCommandKind Kind, string? EffectId = null, string? SurfaceDevice = null);
 
@@ -21,6 +22,13 @@ public sealed record EngineStats
     public long TotalSpawns { get; init; }
     public IReadOnlyList<string> ActiveEffectIds { get; init; } = Array.Empty<string>();
     public bool SessionLimitReached { get; init; }
+    public bool Paused { get; init; }
+    /// <summary>Name of the coordinated event currently running, or null.</summary>
+    public string? ActiveEvent { get; init; }
+    public PacingPhase Phase { get; init; }
+    public long EventsStarted { get; init; }
+    public ForegroundContext Context { get; init; }
+    public int TrackedWindows { get; init; }
     public static readonly EngineStats Empty = new();
 }
 
@@ -40,6 +48,10 @@ public sealed class EffectEngine
     private readonly EffectRenderContext _ctx = new();
     private readonly InstabilityController _instability;
     private readonly FlashGuard _flashGuard = new();
+    private readonly AnomalyDirector _director;
+    private readonly Func<string, DisplaySurface, double, double?, RectF?, long?, bool> _stageSpawn;
+    private readonly Action _stabilize;
+    private volatile WindowSnapshot _windows = WindowSnapshot.Empty;
     private EngineConfig _config;
     private EngineConfig? _pendingConfig;
     private double _now;
@@ -56,9 +68,21 @@ public sealed class EffectEngine
         _config = initialConfig;
         _instability = new InstabilityController(_rng);
         _flashGuard.MaxPerSecond = initialConfig.MaxFlashesPerSecond;
+        _director = new AnomalyDirector(_rng);
+        _stageSpawn = SpawnStageCallback;
+        _stabilize = Stabilize;
     }
 
     public bool SessionActive { get; private set; }
+    /// <summary>Session is running but hidden and frozen (instability, timers and instances preserved).</summary>
+    public bool Paused { get; private set; }
+    public AnomalyDirector Director => _director;
+    /// <summary>True when something would be drawn (paused sessions draw nothing except previews).</summary>
+    public bool HasVisibleContent => _instances.Count > 0 && (!Paused || HasPreview);
+    public WindowSnapshot Windows => _windows;
+
+    /// <summary>Thread-safe: publishes the latest window positions (bounds only).</summary>
+    public void SetWindows(WindowSnapshot snapshot) => _windows = snapshot ?? WindowSnapshot.Empty;
     public int InstanceCount => _instances.Count;
     public IReadOnlyList<EffectInstance> Instances => _instances;
     public double InstabilityLevel => _instability.Current;
@@ -100,6 +124,7 @@ public sealed class EffectEngine
         for (var i = _instances.Count - 1; i >= 0; i--)
         {
             var inst = _instances[i];
+            if (Paused && !inst.IsPreview) continue; // frozen while paused
             var cfg = _config.Effects.GetValueOrDefault(inst.Id);
             // Disabling a screen-wide effect type via safety settings removes running instances as well.
             if (cfg is null || (!_config.AllowScreenWide && cfg.Metadata.ScreenWide && !inst.Cancelled)) inst.Cancel();
@@ -108,7 +133,7 @@ public sealed class EffectEngine
             if (inst.IsFinished || !SurfaceExists(surfaces, inst.Surface)) _instances.RemoveAt(i);
         }
 
-        if (SessionActive)
+        if (SessionActive && !Paused)
         {
             _sessionSeconds += dt;
             _instability.Update(dt, _sessionSeconds, _config.Instability);
@@ -119,6 +144,7 @@ public sealed class EffectEngine
             }
             else
             {
+                _director.Update(_now, dt, _config, _instability.Current, surfaces, _windows, _stageSpawn, _stabilize);
                 Schedule(dt, surfaces);
             }
         }
@@ -134,10 +160,11 @@ public sealed class EffectEngine
         {
             var inst = _instances[i];
             if (inst.Surface.DeviceName != surface.DeviceName) continue;
+            if (Paused && !inst.IsPreview) continue;
             var cfg = _config.Effects.GetValueOrDefault(inst.Id);
             if (cfg is null) continue;
             _ctx.ResetCounters();
-            _ctx.Begin(batch, surface, inst, cfg, _config.ReducedMotion, Quality, _config.MaxLargeAreaOpacity);
+            _ctx.Begin(batch, surface, inst, cfg, _config.ReducedMotion, Quality, _config.MaxLargeAreaOpacity, _windows, _config.Coverage);
             inst.Render(_ctx);
             added += _ctx.QuadsAdded;
         }
@@ -156,6 +183,8 @@ public sealed class EffectEngine
         {
             case EngineCommandKind.StartSession:
                 SessionActive = true;
+                Paused = false;
+                _director.Reset(_now);
                 _sessionLimitReached = false;
                 _sessionSeconds = 0;
                 _cooldownUntil.Clear();
@@ -169,6 +198,7 @@ public sealed class EffectEngine
                 break;
             case EngineCommandKind.StopAll:
                 SessionActive = false;
+                Paused = false;
                 _pendingPreviews.Clear();
                 _instances.Clear();
                 break;
@@ -182,12 +212,23 @@ public sealed class EffectEngine
             case EngineCommandKind.Preview:
                 StartPreview(cmd.EffectId, cmd.SurfaceDevice, surfaces);
                 break;
+            case EngineCommandKind.Pause:
+                if (SessionActive) Paused = true;
+                break;
+            case EngineCommandKind.Resume:
+                Paused = false;
+                break;
+            case EngineCommandKind.TriggerEvent:
+                if (cmd.EffectId is not null && SessionActive && !Paused)
+                    _director.Trigger(cmd.EffectId, _now, surfaces, _windows);
+                break;
         }
     }
 
     private void StopSession()
     {
         SessionActive = false;
+        Paused = false;
         foreach (var i in _instances) if (!i.IsPreview) i.Cancel();
     }
 
@@ -204,6 +245,7 @@ public sealed class EffectEngine
         {
             Surface = surface, Config = cfg, Random = _rng, IsPreview = true,
             ReducedMotion = _config.ReducedMotion, Quality = Quality,
+            Windows = _windows, Coverage = _config.Coverage,
         });
         if (inst.IsLargeArea && !_flashGuard.TryAcquire(_now))
         {
@@ -229,7 +271,8 @@ public sealed class EffectEngine
 
     private void Schedule(double dt, IReadOnlyList<DisplaySurface> surfaces)
     {
-        if (surfaces.Count == 0 || _now < _globalCooldownUntil) return;
+        // While an event runs it owns the screen; afterwards the recovery period holds it stable.
+        if (surfaces.Count == 0 || _now < _globalCooldownUntil || _director.ActiveEvent is not null || _director.Recovering(_now)) return;
 
         var budget = Math.Max(1, (int)Math.Ceiling(_config.MaxSimultaneous * Math.Clamp(Quality, 0.3, 1)));
         var running = 0;
@@ -237,7 +280,8 @@ public sealed class EffectEngine
         if (running >= budget) return;
 
         var level = _instability.Current;
-        var density = InstabilityController.DensityFactor(level) * _config.MasterFrequency * Math.Clamp(Quality, 0.3, 1);
+        var density = InstabilityController.DensityFactor(level) * _config.MasterFrequency * Math.Clamp(Quality, 0.3, 1)
+                      * _director.DensityMultiplier(_now);
         if (density <= 0) return;
 
         _candidates.Clear();
@@ -290,6 +334,7 @@ public sealed class EffectEngine
         {
             Surface = surface, Config = cfg, Random = _rng, IsPreview = false,
             ReducedMotion = _config.ReducedMotion, Quality = Quality,
+            Windows = _windows, Coverage = _config.Coverage,
         });
         if (inst.IsLargeArea && !_flashGuard.TryAcquire(_now)) return null;
         _instances.Add(inst);
@@ -301,12 +346,52 @@ public sealed class EffectEngine
         return inst;
     }
 
+    /// <summary>
+    /// Spawns one stage of a coordinated event. Stages skip the global/per-effect cooldowns but still obey
+    /// the flash guard and a hard instance cap. Returns null if the effect is unknown, disabled or blocked.
+    /// </summary>
+    internal EffectInstance? SpawnStage(string id, DisplaySurface surface, double strengthScale, double? duration, RectF? focus, long? focusWindow)
+    {
+        var def = _registry.Find(id);
+        if (def is null || !_config.Effects.TryGetValue(id, out var cfg) || !cfg.Enabled || cfg.EffectiveStrength <= 0.001) return null;
+        if (def.Metadata.ScreenWide && !_config.AllowScreenWide) return null;
+        var cap = Math.Min(16, _config.MaxSimultaneous + 4);
+        var running = 0;
+        foreach (var i in _instances) if (!i.IsPreview && !i.Cancelled) running++;
+        if (running >= cap) return null;
+        var dmeta = def.Metadata.Find(ParamKeys.Duration);
+        var dur = duration is { } d && dmeta is not null ? Math.Clamp(d, dmeta.Min, dmeta.Max) : duration;
+        var inst = def.CreateInstance(new SpawnContext
+        {
+            Surface = surface, Config = cfg, Random = _rng, IsPreview = false,
+            ReducedMotion = _config.ReducedMotion, Quality = Quality,
+            Windows = _windows, Coverage = _config.Coverage,
+            StrengthScale = strengthScale, DurationOverride = dur, Focus = focus, FocusWindow = focusWindow,
+        });
+        if (inst.IsLargeArea && !_flashGuard.TryAcquire(_now)) return null;
+        inst.IsEventStage = true;
+        _instances.Add(inst);
+        _totalSpawns++;
+        return inst;
+    }
+
+    private bool SpawnStageCallback(string id, DisplaySurface surface, double scale, double? duration, RectF? focus, long? window)
+        => SpawnStage(id, surface, scale, duration, focus, window) is not null;
+
+    /// <summary>Sudden stabilisation: every running scheduled instance snaps away (0.2 s cancel fade).</summary>
+    private void Stabilize()
+    {
+        foreach (var i in _instances) if (!i.IsPreview) i.Cancel();
+    }
+
     private void PublishStats()
     {
         var old = _stats;
         if (old.SessionActive == SessionActive && old.ActiveInstances == _instances.Count && old.TotalSpawns == _totalSpawns
             && Math.Abs(old.InstabilityLevel - _instability.Current) < 0.05 && Math.Abs(old.SessionSeconds - _sessionSeconds) < 0.25
-            && old.SessionLimitReached == _sessionLimitReached && old.PreviewActive == HasPreview)
+            && old.SessionLimitReached == _sessionLimitReached && old.PreviewActive == HasPreview
+            && old.Paused == Paused && ReferenceEquals(old.ActiveEvent, _director.ActiveEvent?.Name) && old.Phase == _director.Phase
+            && old.Context == _windows.Context && old.TrackedWindows == _windows.Count)
             return; // avoid allocating a new snapshot every frame
         var ids = _instances.Count == 0 ? Array.Empty<string>() : _instances.Select(i => i.Id).Distinct().ToArray();
         _stats = new EngineStats
@@ -319,6 +404,12 @@ public sealed class EffectEngine
             TotalSpawns = _totalSpawns,
             ActiveEffectIds = ids,
             SessionLimitReached = _sessionLimitReached,
+            Paused = Paused,
+            ActiveEvent = _director.ActiveEvent?.Name,
+            Phase = _director.Phase,
+            EventsStarted = _director.EventsStarted,
+            Context = _windows.Context,
+            TrackedWindows = _windows.Count,
         };
     }
 }

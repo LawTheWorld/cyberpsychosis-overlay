@@ -9,7 +9,7 @@ public sealed class AppSettings
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     /// <summary>Name of the profile the current experience was loaded from.</summary>
-    public string ActiveProfile { get; set; } = "Neural Interference";
+    public string ActiveProfile { get; set; } = "MEDIUM";
 
     /// <summary>True when the experience was changed after the profile was applied.</summary>
     public bool ProfileModified { get; set; }
@@ -41,6 +41,12 @@ public sealed class ExperienceSettings
 
     public AudioSettings Audio { get; set; } = new();
 
+    /// <summary>Coordinated multi-stage events run by the anomaly director.</summary>
+    public EventSettings Events { get; set; } = new();
+
+    /// <summary>Screen coverage, 0.1..1: scales the size of regions that effects corrupt.</summary>
+    public double Coverage { get; set; } = 0.5;
+
     public ExperienceSettings Clone() => new()
     {
         MasterIntensity = MasterIntensity,
@@ -50,7 +56,25 @@ public sealed class ExperienceSettings
         GlobalCooldownSeconds = GlobalCooldownSeconds,
         Effects = Effects.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.Ordinal),
         Audio = Audio.Clone(),
+        Events = Events.Clone(),
+        Coverage = Coverage,
     };
+}
+
+/// <summary>Settings for the anomaly director's coordinated events.</summary>
+public sealed class EventSettings
+{
+    public bool Enabled { get; set; } = true;
+    /// <summary>Average events per minute at instability 50 and master frequency 100%.</summary>
+    public double Frequency { get; set; } = 0.6;
+    /// <summary>Strength multiplier (0.2..1.5) for effects spawned by an event.</summary>
+    public double Intensity { get; set; } = 0.8;
+    /// <summary>Highest template complexity allowed (1..4). Higher tiers run more stages and effects.</summary>
+    public int Complexity { get; set; } = 2;
+    /// <summary>Breakdown pacing: calm → escalation → breakdown → sudden stabilisation, repeating.</summary>
+    public bool Pacing { get; set; }
+
+    public EventSettings Clone() => (EventSettings)MemberwiseClone();
 }
 
 public enum InstabilityMode { Manual, Progressive, Randomized }
@@ -101,6 +125,8 @@ public sealed class GlobalSettings
     public PerformanceSettings Performance { get; set; } = new();
     public SafetySettings Safety { get; set; } = new();
     public HotkeySettings EmergencyHotkey { get; set; } = new();
+    /// <summary>Global pause/resume hotkey. Optional: if it is taken by another app, pausing stays available in the UI and tray.</summary>
+    public HotkeySettings PauseHotkey { get; set; } = new() { Key = "F10" };
     public DisplaySettings Display { get; set; } = new();
     public GeneralSettings General { get; set; } = new();
 }
@@ -160,6 +186,8 @@ public sealed class DisplaySettings
     public List<string> DisabledMonitors { get; set; } = new();
     /// <summary>Device name of the display used for previews; empty = primary.</summary>
     public string PreviewMonitor { get; set; } = "";
+    /// <summary>Read visible window positions (bounds only) so effects can attach to windows and detect borderless-fullscreen apps.</summary>
+    public bool TrackWindows { get; set; } = true;
 }
 
 public sealed class GeneralSettings

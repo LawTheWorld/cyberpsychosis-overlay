@@ -10,14 +10,35 @@ for disabled effects too.
 
 ## Implemented
 
+All effects are **synthetic overlay drawings**. Nothing samples, copies or shifts real screen pixels; an
+"RGB split" or "fragmented window" is drawn geometry placed over the screen. Window-aware effects use only
+the *bounds* of visible windows (see ARCHITECTURE.md → Window tracking).
+
+### Phase 3 core glitches
+
+| Code | Effect | Category | Targets | Specific settings |
+|---|---|---|---|---|
+| C1 | **RGB Desynchronization** — red/cyan outline copies of a window snap apart at a set rate (with "almost aligned" stutter steps), plus chromatic fringe slices across it | Screen Distortion | window / region | displacement, fringe slices, snap rate |
+| C2 | **Digital Block Corruption** — grid-aligned macroblock cluster that erupts, spreads and collapses: DCT-like basis patterns, mispredicted flat colour, smeared rows (new `CodecBlocks` shader mode) and displaced dark holes | Digital Interference | region (window 55%) | block size, clusters, smear, mutation rate |
+| A2 | **Window Fragmentation** — a window appears cut into bands that jump sideways: dark gap where a band "left", bright leading edge and seams, decoder blocks along the cut | Window Glitches | window | bands, shift, jump rate |
+| C3 | **Ghost Frames** — stuttering afterimage silhouettes (dashed outlines, title-bar ghost, brackets) trail the window, drop frames and snap back | Window Glitches | window | afterimages, trail offset, stutter |
+| D1 | **HUD Corruption** — fictional diagnostic panel boots from a line, shows readouts/segment bars/hex dump/blinking warning, corrupts progressively (glyph substitution, bit flips, row displacement, split-channel ghost text) and collapses | HUD Corruption | inside a window corner / region | text size, corruption |
+| A3 | **Window Border Instability** — jittering split-channel dashed outlines, noise strips hugging every edge, corner brackets and codec blocks crawling along the frame | Window Glitches | window | edge width, jitter |
+| D2 | **Neural Warning Storm** — many short-lived fictional warning tags popping in/out instantly across the display | HUD Corruption | display | tags, text size |
+
+HUD text uses an original 5×7 bitmap font (`Effects/Drawing/PixelFont.cs`, uppercase/digits/punctuation)
+rendered by the `Glyph` shader mode; all strings are invented for this app.
+
+### Baseline effects
+
 | Code | Effect | Category | Screen-wide | Min. instability | Specific settings |
 |---|---|---|---|---|---|
-| B1 | **Digital Noise** — clusters of corrupted signal blocks that flicker, hop sideways in quantised steps and dissolve, with thin chromatic bars; blocks also shatter into scattered shards that snap back | Desktop Interference | no | 0 | cluster size, noise grain, shatter |
+| B1 | **Digital Noise** — clusters of corrupted signal blocks that flicker, hop sideways in quantised steps and dissolve, with thin chromatic bars; blocks also shatter into scattered shards that snap back | Digital Interference | no | 0 | cluster size, noise grain, shatter |
 | A4 | **Horizontal Data Tearing** (synthetic) — thin strips inside a horizontal band that break into separately displaced fragments, shear across the band and occasionally snap in hard tear frames, each with a dark shadow and asymmetric red/cyan copies | Screen Distortion | no | 0 | strips, displacement, fragmentation |
-| B2 | **Scanline Disruption** — faint scrolling scanlines over a display plus slowly rolling soft interference bands with a bright tracking line, plus broken chroma-split scanline segments and thin hold slips (line corruption) | Desktop Interference | yes | 0 | line spacing, interference bands, line corruption |
-| B4 | **Corrupted Grid** — a calibration grid with dropped segments, corner brackets, ruler ticks and a scanning sweep | Desktop Interference | no (large-area if big) | 15 | cell size, coverage |
-| B5 | **Red Neural Pulse** — a soft red wave sweeping across a display, or an expanding ring from a random point | Desktop Interference | yes | 10 | style (sweep / ring / random) |
-| B8 | **Peripheral Interference** — noise concentrated at the display edges that creeps in and recedes, keeping the centre readable | Desktop Interference | yes | 5 | edge depth, noise grain |
+| B2 | **Scanline Disruption** — faint scrolling scanlines over a display plus slowly rolling soft interference bands with a bright tracking line, plus broken chroma-split scanline segments and thin hold slips (line corruption) | Digital Interference | yes | 0 | line spacing, interference bands, line corruption |
+| B4 | **Corrupted Grid** — calibration grid with dropped segments, corner brackets, ruler ticks and a scanning sweep | Digital Interference | no (large-area if big) | 15 | cell size, coverage |
+| B5 | **Red Neural Pulse** — a soft red wave sweeping across a display, or an expanding ring | Neural Hallucinations | yes | 10 | style (sweep / ring / random) |
+| B8 | **Peripheral Interference** — noise at the display edges that creeps in and recedes | Digital Interference | yes | 5 | edge depth, noise grain |
 
 ### Sandevistan (manual)
 
@@ -31,33 +52,55 @@ for disabled effects too.
 |---|---|---|---|---|---|
 | X1 | **Reality Desync** — stacked bands of duplicated geometry accelerate sideways out of register with growing red/cyan separation and a dark vacancy behind them, then snap back with an overshoot and a registration-mark tick | Screen Distortion | no (large-area if big) | 10 | bands, displacement, drift time |
 | X2 | **Chromatic Shockwave** — a pressure front races out from a point: red ring leading, cyan trailing, bright core between, dispersion widening with radius; echo fronts and chromatic shards ride the wave; contracting impact flare at the origin | Screen Distortion | yes (large-area) | 20 | echo fronts, dispersion, shards |
-| X3 | **Signal Decay** — a region loses signal step by step: grey desaturation veil, dropout blocks growing coarser and denser, thickening snow, rolling hold lines and a fictional five-bar meter draining; a calibration plate at total loss, then the signal snaps back | Desktop Interference | no (large-area if big) | 5 | region size, blockiness |
+| X3 | **Signal Decay** — a region loses signal step by step: grey desaturation veil, dropout blocks growing coarser and denser, thickening snow, rolling hold lines and a fictional five-bar meter draining; a calibration plate at total loss, then the signal snaps back | Digital Interference | no (large-area if big) | 5 | region size, blockiness |
 | X4 | **Frame Collapse** — a region breaks into tile frames that fold (width, then height) and get pulled into a focal point in a distance-staggered wave, leaving dark vacancies; they hold as jittering chips around a reticle, then unfold back with a slight overshoot | Screen Distortion | no (large-area if big) | 25 | tiles across, region size |
-| X5 | **Pixel Bleeding** — a cluster of corrupted colour blocks leaks its colour as thin smears that drip down (or bleed sideways) at different speeds, fading along their length with bright droplet heads | Desktop Interference | no | 5 | blocks, drip length, direction |
+| X5 | **Pixel Bleeding** — a cluster of corrupted colour blocks leaks its colour as thin smears that drip down (or bleed sideways) at different speeds, fading along their length with bright droplet heads | Digital Interference | no | 5 | blocks, drip length, direction |
 | X6 | **Temporal Echo** — HUD shards dash between waypoints in stuttering steps, each trailed by fading red/cyan copies of its own past positions (our elements redrawn at earlier times, never other apps' pixels) | Neural Hallucinations | no | 10 | shards, echoes, echo lag, stutter |
-| X7 | **Data Rot** — corrupted cells spread slowly from one to three seeds with a ragged, glowing front; rotted cells turn dark with a shifting hex-digit-like segment texture, then the rot recedes and the cells heal | Desktop Interference | no | 15 | cell size, spread |
-| X8 | **Phantom Diagnostics** — fictional cyberware diagnostic panels scan in near the display edges (never the centre): scrambling title, three meters whose readings drift and spike, blinking status word. Invented wording only; text uses a private 3×5 font until A's glyph renderer is merged | HUD Effects | no | 10 | panels, scramble, text size |
-| X9 | **Ghost Signals** — faint dotted oscilloscope traces drift across the display, their amplitudes beating in and out against each other, over soft slowly rolling interference bands | Desktop Interference | yes (large-area) | 0 | waveforms, amplitude, bands |
-| X10 | **Optical Recalibration** — scattered, red/cyan-split corner brackets converge on a target with a damped wobble while a calibration line sweeps across then down, rulers tick and a focus ring pulls in to lock | HUD Effects | no (large-area if big) | 0 | target size, misalignment |
+| X7 | **Data Rot** — corrupted cells spread slowly from one to three seeds with a ragged, glowing front; rotted cells turn dark with a shifting hex-digit-like segment texture, then the rot recedes and the cells heal | Digital Interference | no | 15 | cell size, spread |
+| X8 | **Phantom Diagnostics** — fictional cyberware diagnostic panels scan in near the display edges (never the centre): scrambling title, three meters whose readings drift and spike, blinking status word. Invented wording only; text uses a private 3×5 font | HUD Corruption | no | 10 | panels, scramble, text size |
+| X9 | **Ghost Signals** — faint dotted oscilloscope traces drift across the display, their amplitudes beating in and out against each other, over soft slowly rolling interference bands | Digital Interference | yes (large-area) | 0 | waveforms, amplitude, bands |
+| X10 | **Optical Recalibration** — scattered, red/cyan-split corner brackets converge on a target with a damped wobble while a calibration line sweeps across then down, rulers tick and a focus ring pulls in to lock | HUD Corruption | no (large-area if big) | 0 | target size, misalignment |
 | X11 | **False Window Echo** — invented window-sized outlines with a header line shed stuttering red/cyan ghost copies that slide out and snap back; the frames are made up by the effect, no real window is read or touched | Window Glitches | no | 10 | frames, echoes, spread |
 | X12 | **Neural Intrusion** — circuit-like veins creep in from the display edges, turning at right angles and branching, with pads at bends, bright growing tips and signal pulses, then retract to the edges | Neural Hallucinations | no | 20 | tendrils, reach |
 
 Card mapping (S1): strength = intensity, duration = engaged time, cooldown = recharge. State machine, driver and
 settings: `Effects/Sandevistan/`, `Core/Sandevistan/`. Emergency stop ends it instantly.
 
-"Screen-wide" effects can be disabled globally (Settings → Safety). All large elements are subject to the
-large-area opacity cap and the onset limiter (see SAFETY.md).
+### Targeting rules (`RegionTarget`)
+
+1. An event's focus window or region, if the instance was spawned by the anomaly director.
+2. The whole display when the foreground window is borderless-fullscreen on it (game mode).
+3. A front-most window on the instance's display (foreground weighted ×3), followed if it moves.
+4. Otherwise a synthetic region sized by the profile's **coverage**.
+
+"Screen-wide" effects can be disabled globally (Settings → Safety). Every quad passes the large-area
+opacity cap; instances that can cover large regions (block corruption / fragmentation on big windows)
+take a flash-guard token and get the minimum large-area fade.
+
+## Coordinated events (Cyberpsychosis Episodes)
+
+The `AnomalyDirector` chains effects into staged sequences focused on one window/region, then forces a
+**sudden stabilisation** (all running instances snap away) and a short recovery. Normal scheduling is
+suspended while an event runs. Templates (`AnomalyDirector.Templates`):
+
+| Event | Tier | Min. instability | Stages |
+|---|---|---|---|
+| SIGNAL STORM | 1 | 0 | noise → tearing → blocks → display-wide noise |
+| WINDOW DESYNC | 1 | 0 | border instability → RGB desync → ghost frames → fragmentation |
+| NEURAL COLLAPSE | 2 | 15 | RGB anomalies → tearing spreads → diagnostic HUD → blocks → fragmentation → ghosts |
+| OPTICAL BREAKDOWN | 3 | 35 | scanlines → RGB → ghosts → heavy tearing → blocks → warning storm → fragmentation |
+| CRITICAL OVERLOAD | 4 | 55 | neural pulse → warning storm → RGB → blocks → HUD → tearing → fragmentation → ghosts → grid → display-wide blocks |
+
+Controls (Instability page): enable, frequency, intensity, complexity (highest tier), breakdown pacing,
+screen coverage, and "trigger now" buttons. **Breakdown pacing** (CYBERPSYCHO) cycles
+calm → escalating density → breakdown event → stabilised (nothing scheduled) → calm.
+Stage spawns skip cooldowns but still obey the flash guard and a hard cap of max-simultaneous + 4 (≤ 16).
 
 ## Planned (see ROADMAP.md)
 
-- **Window Glitches** (Phase 4, needs the WindowTracker): RGB channel separation, edge corruption,
-  afterimages, fragmentation, temporal ghosting, border instability, localized pixel dissolve —
-  attached to real window bounds without touching the windows.
-- **Neural Hallucinations / HUD** (Phase 3 remainder): fictional cyberware diagnostics with glitching
-  typography, scrambling, loading indicators and corrupted progress bars (needs a glyph atlas).
-- **Desktop Interference**: datamosh-style smearing (synthetic), screen desynchronization, digital rain.
-- **Cyberpsychosis Events** (Phase 5): Neural Desync, Optical Breakdown, Critical Instability.
-- **Capture-based distortion** (Phase 7, opt-in only).
+- Pixel dissolve, data smearing, optical desynchronization, signal loss, corrupted image slices,
+  red/cyan afterimage, screen fragment shuffle, digital recovery (Phase 4 remainder).
+- Capture-based distortion (Phase 7, opt-in only).
 
 ## Adding an effect
 
@@ -68,6 +111,7 @@ large-area opacity cap and the onset limiter (see SAFETY.md).
 3. Implement a nested `EffectInstance`:
    - Pick random layout in the constructor using `Random` (seeded per instance).
    - Override `IsLargeArea` if any element can exceed 10% of a display.
+   - For window-aware effects, pick a `RegionTarget` in the constructor and call `Current(ctx)` each frame.
    - In `Render(ctx)`, emit quads through `ctx.Add(Quads.…)`. Read live values from `ctx.Strength`,
      `ctx.Get("key")`, `ctx.Primary`/`Secondary`, `ctx.Time`. Respect `ctx.ReducedMotion`
      (no jitter/scrolling). Do not allocate per frame; use `Hash.F/S` for per-step randomness.
@@ -83,4 +127,6 @@ no further code.
 `ShaderMode` (C#) ↔ `overlay.hlsl`: Solid (feather), NoiseBlocks (cell, density, flicker Hz, secondary mix),
 Scanlines (spacing, thickness, scroll), SoftBand (centre, half-width, axis, noise), Ring (radius, thickness,
 noise), Grid (cell, line, dropout, flicker), EdgeNoise (edge depth, cell, density, flicker), Frame
-(thickness, dash, dropout, flicker). Factories in `Effects/Drawing/Quads.cs`.
+(thickness, dash, dropout, flicker), CodecBlocks (cell, density, flicker, smear), Glyph (5×7 bitmap bits in
+two floats, scanline dim). Factories in `Effects/Drawing/Quads.cs`; composite helpers in `Shapes.cs`
+(outlines drawn as thin strips so they are not dimmed by the large-area cap), text in `HudText.cs`.

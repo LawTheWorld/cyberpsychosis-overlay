@@ -37,7 +37,7 @@ real hardware and eyes. Record date, build, GPU, display layout and results.
 
 ## 5. Photosensitivity review
 
-1. Settings → Safety: set large-area cap to 50%, onsets to 3, run "Critical Breakdown" for 5 minutes.
+1. Settings → Safety: set large-area cap to 50%, onsets to 3, run "CYBERPSYCHO" for 5 minutes.
    Confirm no full-screen flash, large effects fade in/out, flicker only in small regions.
 2. Enable reduced motion: no hopping/jitter/scrolling; animations visibly slower and softer.
 

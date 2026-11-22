@@ -18,9 +18,81 @@ using Microsoft.Win32;
 namespace Cyberpsychosis.App.ViewModels;
 
 // ============================================================== DASHBOARD
+public sealed partial class PresetCard : ObservableObject
+{
+    public PresetCard(Profile p, int tier) { Profile = p; Tier = tier; }
+    public Profile Profile { get; }
+    public int Tier { get; }
+    public string Name => Profile.Name;
+    public string Description => Profile.Description;
+    public string TierText => $"TIER {Tier}";
+    public string Summary => $"MASTER {Profile.Experience.MasterIntensity * 100:0}%  ·  MAX {Profile.Experience.MaxSimultaneousEffects}  ·  EVENTS L{Profile.Experience.Events.Complexity}";
+    public bool IsSignature => Profile.Name == BuiltInPresets.Cyberpsycho;
+    [ObservableProperty] private bool _isActive;
+}
+
 public sealed partial class DashboardViewModel : PageViewModel
 {
-    public DashboardViewModel(ApplicationHost host) : base(host) { }
+    public DashboardViewModel(ApplicationHost host) : base(host)
+    {
+        var tier = 1;
+        foreach (var p in host.Profiles.GetBuiltIns()) Presets.Add(new PresetCard(p, tier++));
+        UpdatePresetSelection();
+    }
+
+    public ObservableCollection<PresetCard> Presets { get; } = new();
+
+    private void UpdatePresetSelection()
+    {
+        foreach (var c in Presets) c.IsActive = c.Name == Host.Settings.ActiveProfile;
+    }
+
+    [RelayCommand]
+    private void ApplyPreset(PresetCard? card)
+    {
+        if (card is null) return;
+        if (BuiltInPresets.IsHighIntensity(card.Profile.Experience) && !Dialogs.Confirm("CYBERPSYCHO preset",
+                $"'{card.Name}' is the most intense mode: dense, fast, coordinated visual breakdowns. Photosensitivity limits still apply and the emergency stop ({Host.ActiveHotkey?.ToString() ?? "tray menu"}) always works. Apply it?", "APPLY", true))
+            return;
+        Host.ApplyProfile(card.Profile);
+        UpdatePresetSelection();
+        OnPropertyChanged(string.Empty);
+    }
+
+    public override void OnSettingsReplaced()
+    {
+        base.OnSettingsReplaced();
+        UpdatePresetSelection();
+    }
+
+    public bool IsPaused => Host.IsPaused;
+    public string PauseText => Host.IsPaused ? "RESUME" : "PAUSE";
+    public string PauseHint => Host.ActivePauseHotkey?.ToString() ?? "NO HOTKEY";
+
+    [RelayCommand]
+    private void TogglePause() => Host.TogglePause();
+
+    [RelayCommand]
+    private void EmergencyStop() => Task.Run(() => Host.EmergencyStop("dashboard"));
+
+    public string EventText => Host.SessionRequested && Host.Engine.Stats.ActiveEvent is { } ev ? ev : "—";
+    public string PhaseText => Host.Engine.Stats.Phase == Effects.Engine.PacingPhase.Off ? "OFF" : Host.Engine.Stats.Phase.ToString().ToUpperInvariant();
+    public string ContextText
+    {
+        get
+        {
+            var st = Host.Engine.Stats;
+            if (!Host.Settings.Global.Display.TrackWindows) return "WINDOW AWARENESS OFF";
+            if (!Host.SessionRequested) return "IDLE";
+            var ctx = st.Context switch
+            {
+                Core.Rendering.ForegroundContext.BorderlessFullscreen => "BORDERLESS FULLSCREEN (GAME MODE)",
+                Core.Rendering.ForegroundContext.Application => "APPLICATION",
+                _ => "DESKTOP",
+            };
+            return $"{ctx}  ·  {st.TrackedWindows} WINDOW(S) TRACKED";
+        }
+    }
     public override string Title => "DASHBOARD";
     public override string Subtitle => "Neural link status and master controls.";
 
@@ -55,6 +127,7 @@ public sealed partial class DashboardViewModel : PageViewModel
     };
 
     public bool IsActive => Host.SessionRequested;
+    public bool CanPause => Host.SessionRequested;
     public double CurrentLevel => Host.SessionRequested ? Host.Engine.Stats.InstabilityLevel : E.Instability.Mode switch
     {
         InstabilityMode.Progressive => E.Instability.ProgressiveStart,
@@ -112,6 +185,13 @@ public sealed partial class DashboardViewModel : PageViewModel
     public override void Refresh()
     {
         OnPropertyChanged(nameof(IsActive));
+        OnPropertyChanged(nameof(CanPause));
+        OnPropertyChanged(nameof(IsPaused));
+        OnPropertyChanged(nameof(PauseText));
+        OnPropertyChanged(nameof(PauseHint));
+        OnPropertyChanged(nameof(EventText));
+        OnPropertyChanged(nameof(PhaseText));
+        OnPropertyChanged(nameof(ContextText));
         OnPropertyChanged(nameof(CurrentLevel));
         OnPropertyChanged(nameof(CurrentLevelNormalized));
         OnPropertyChanged(nameof(CurrentLevelText));
@@ -173,17 +253,67 @@ public sealed partial class InstabilityViewModel : PageViewModel
     public double MasterFrequency { get => E.MasterFrequency * 100; set { E.MasterFrequency = Math.Clamp(value / 100, 0, 2); Changed(nameof(MasterFrequency)); } }
     public double MaxSimultaneous { get => E.MaxSimultaneousEffects; set { E.MaxSimultaneousEffects = (int)Math.Clamp(Math.Round(value), 1, 16); Changed(nameof(MaxSimultaneous)); } }
     public double GlobalCooldown { get => E.GlobalCooldownSeconds; set { E.GlobalCooldownSeconds = Math.Clamp(value, 0, 30); Changed(nameof(GlobalCooldown)); } }
+    public double Coverage { get => E.Coverage * 100; set { E.Coverage = Math.Clamp(value / 100, 0.1, 1); Changed(nameof(Coverage)); } }
+
+    // Anomaly director (coordinated events)
+    private EventSettings Ev => E.Events;
+    public bool EventsEnabled { get => Ev.Enabled; set { Ev.Enabled = value; Changed(nameof(EventsEnabled)); } }
+    public double EventFrequency { get => Ev.Frequency; set { Ev.Frequency = Math.Clamp(Math.Round(value, 1), 0, 6); Changed(nameof(EventFrequency)); } }
+    public double EventIntensity { get => Ev.Intensity * 100; set { Ev.Intensity = Math.Clamp(value / 100, 0.2, 1.5); Changed(nameof(EventIntensity)); } }
+    public double EventComplexity
+    {
+        get => Ev.Complexity;
+        set { Ev.Complexity = (int)Math.Clamp(Math.Round(value), 1, 4); Changed(nameof(EventComplexity)); OnPropertyChanged(nameof(ComplexityText)); RefreshTemplates(); }
+    }
+    public string ComplexityText => $"Allows: {string.Join(", ", Effects.Engine.AnomalyDirector.Templates.Where(t => t.Complexity <= Ev.Complexity).Select(t => t.Name))}";
+    public bool Pacing { get => Ev.Pacing; set { Ev.Pacing = value; Changed(nameof(Pacing)); } }
+
+    public ObservableCollection<EventTemplateItem> Templates { get; } = new();
+    private void RefreshTemplates()
+    {
+        if (Templates.Count == 0)
+            foreach (var t in Effects.Engine.AnomalyDirector.Templates) Templates.Add(new EventTemplateItem(t));
+        foreach (var t in Templates) t.Allowed = t.Template.Complexity <= Ev.Complexity;
+    }
+    [RelayCommand]
+    private void TriggerEvent(EventTemplateItem? item)
+    {
+        if (item is null) return;
+        if (!Host.SessionRequested || Host.IsPaused) { EventStatus = "Start (or resume) effects first — events run inside a session."; return; }
+        Host.TriggerEvent(item.Template.Id);
+        EventStatus = $"Triggered {item.Template.Name}.";
+    }
+    [ObservableProperty] private string _eventStatus = "";
+    public string LiveEventText => Host.SessionRequested
+        ? $"EVENT  {Host.Engine.Stats.ActiveEvent ?? "—"}  ·  PACING {Host.Engine.Stats.Phase.ToString().ToUpperInvariant()}  ·  {Host.Engine.Stats.EventsStarted} EVENTS THIS SESSION"
+        : "SESSION INACTIVE";
 
     public double LiveLevel => Host.SessionRequested ? Host.Engine.Stats.InstabilityLevel : double.NaN;
     public string LiveText => Host.SessionRequested ? $"LIVE  {Host.Engine.Stats.InstabilityLevel:0}  ·  {InstabilityController.TierName(Host.Engine.Stats.InstabilityLevel)}" : "SESSION INACTIVE";
     public double LiveNormalized => Host.SessionRequested ? Host.Engine.Stats.InstabilityLevel / 100 : 0;
     public string Summary => $"Density ×{InstabilityController.DensityFactor(I.Mode == InstabilityMode.Manual ? I.Level : I.Mode == InstabilityMode.Progressive ? I.ProgressiveMax : I.RandomMax) * E.MasterFrequency:0.00} at peak";
 
+    public override void OnNavigatedTo()
+    {
+        base.OnNavigatedTo();
+        RefreshTemplates();
+    }
+
     public override void Refresh()
     {
+        OnPropertyChanged(nameof(LiveEventText));
         OnPropertyChanged(nameof(LiveText));
         OnPropertyChanged(nameof(LiveNormalized));
     }
+}
+
+public sealed partial class EventTemplateItem : ObservableObject
+{
+    public EventTemplateItem(Effects.Engine.EventTemplate t) => Template = t;
+    public Effects.Engine.EventTemplate Template { get; }
+    public string Name => Template.Name;
+    public string Detail => $"L{Template.Complexity}  ·  {Template.Stages.Count} STAGES  ·  {Template.StabilizeAt:0.0}s  ·  MIN INSTABILITY {Template.MinInstability:0}";
+    [ObservableProperty] private bool _allowed = true;
 }
 
 // ============================================================== PROFILES
@@ -395,6 +525,12 @@ public sealed partial class DisplaysViewModel : PageViewModel
 
     public ObservableCollection<MonitorItem> Monitors { get; } = new();
 
+    public bool TrackWindows
+    {
+        get => Host.Settings.Global.Display.TrackWindows;
+        set { Host.Settings.Global.Display.TrackWindows = value; Host.OnGlobalChanged(); OnPropertyChanged(); }
+    }
+
     public IReadOnlyList<PaletteOption> Palettes { get; } =
     [
         new("Crimson / Cyan (default)", "#FF2A4D", "#29F3FF"),
@@ -481,7 +617,11 @@ public sealed class AudioViewModel(ApplicationHost host) : PageViewModel(host)
 // ============================================================== SETTINGS
 public sealed partial class SettingsViewModel : PageViewModel
 {
-    public SettingsViewModel(ApplicationHost host) : base(host) { _candidateHotkey = host.Settings.Global.EmergencyHotkey.Clone(); }
+    public SettingsViewModel(ApplicationHost host) : base(host)
+    {
+        _candidateHotkey = host.Settings.Global.EmergencyHotkey.Clone();
+        _candidatePauseHotkey = host.Settings.Global.PauseHotkey.Clone();
+    }
     public override string Title => "SETTINGS";
     public override string Subtitle => "Startup, emergency stop, safety and accessibility, data and diagnostics.";
 
@@ -518,6 +658,20 @@ public sealed partial class SettingsViewModel : PageViewModel
         ApplyHotkey();
     }
     [ObservableProperty] private string _hotkeyStatus = "";
+
+    // Pause hotkey
+    [ObservableProperty] private HotkeySettings _candidatePauseHotkey;
+    public string ActivePauseHotkey => Host.ActivePauseHotkey?.ToString() ?? "NONE REGISTERED";
+    [RelayCommand]
+    private void ApplyPauseHotkey()
+    {
+        if (CandidatePauseHotkey.ToString() == (Host.ActiveHotkey?.ToString() ?? ""))
+            PauseHotkeyStatus = "That combination is the emergency stop. Choose a different one.";
+        else if (Host.SetPauseHotkey(CandidatePauseHotkey)) PauseHotkeyStatus = $"Pause/resume is now {CandidatePauseHotkey}.";
+        else PauseHotkeyStatus = $"{CandidatePauseHotkey} is unavailable. The previous pause hotkey stays active.";
+        OnPropertyChanged(nameof(ActivePauseHotkey));
+    }
+    [ObservableProperty] private string _pauseHotkeyStatus = "";
 
     // Safety
     public bool ReducedMotion { get => G.Safety.ReducedMotion; set { G.Safety.ReducedMotion = value; Host.OnGlobalChanged(); OnPropertyChanged(); } }
