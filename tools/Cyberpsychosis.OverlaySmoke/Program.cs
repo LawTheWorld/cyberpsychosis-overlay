@@ -1,6 +1,6 @@
 ﻿// Overlay smoke test: renders every effect on the real overlay, verifies click-through with the
 // system hit test, captures a screenshot, measures cost and verifies that stopping removes every
-// overlay window. Usage: OverlaySmoke [--shot <png>] [--seconds <n>] [--session]
+// overlay window. Usage: OverlaySmoke [--shot <png>] [--seconds <n>] [--session] [--effects id,id] [--shot-delay <s>]
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -18,6 +18,9 @@ using Cyberpsychosis.Platform.Windows.Native;
 var shot = Arg("--shot");
 var seconds = double.Parse(Arg("--seconds") ?? "5", System.Globalization.CultureInfo.InvariantCulture);
 var session = args.Contains("--session");
+// Optional: preview only these effect ids (comma-separated) and take the screenshot after this many seconds.
+var only = Arg("--effects")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+var shotDelay = double.Parse(Arg("--shot-delay") ?? "1.5", System.Globalization.CultureInfo.InvariantCulture);
 Log.Initialize(Path.Combine(Path.GetTempPath(), "cyberpsychosis-smoke-logs"));
 Log.LineWritten += Console.WriteLine;
 
@@ -44,13 +47,14 @@ overlay.StateChanged += s => Console.WriteLine($"[smoke] overlay state: {s}");
 var proc = Process.GetCurrentProcess();
 overlay.EnsureRunning();
 if (session) engine.Enqueue(new EngineCommand(EngineCommandKind.StartSession));
-else foreach (var def in registry.All) engine.Enqueue(new EngineCommand(EngineCommandKind.Preview, def.Metadata.Id));
+else foreach (var def in registry.All)
+    if (only is null || only.Contains(def.Metadata.Id)) engine.Enqueue(new EngineCommand(EngineCommandKind.Preview, def.Metadata.Id));
 overlay.Wake();
 
 var sw = Stopwatch.StartNew();
 while (overlay.State != OverlayState.Running && sw.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(20);
 Console.WriteLine($"[smoke] running after {sw.ElapsedMilliseconds} ms");
-Thread.Sleep(1500);
+Thread.Sleep(TimeSpan.FromSeconds(Math.Clamp(shotDelay, 0.2, 20)));
 
 // Click-through: the system hit test at several points must never return an overlay window.
 var bad = 0;

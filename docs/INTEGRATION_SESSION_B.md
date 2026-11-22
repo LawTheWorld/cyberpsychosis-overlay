@@ -26,6 +26,14 @@ tree was extracted to a scratch folder and built/tested there.
     keeps them off. Consequence: Sandevistan is unavailable on LOW unless the user enables its card.
   - Two B tests assumed A's effects were absent; they are now independent of that.
 
+## 0b. On-screen check (2026-11-22, user-authorised)
+
+Five short OverlaySmoke runs (3–4 s each, primary display 1920×1080, RTX 2070 SUPER) with screenshots:
+S1; X1+X3+X5+X8; X2+X9+X12; X4+X6+X7+X10+X11; and the improved A4+B1+B2. Every effect drew as designed.
+In every run: 0 click-through hit-test violations, ~58.5 fps (60 fps cap), CPU 0.19–0.27 ms per frame,
+65–724 quads, and stopping removed all overlay windows in 25–30 ms. Not covered: multi-monitor, mixed DPI,
+reduced motion on screen, long sessions.
+
 ## 1. Hot-file touches
 
 | File | Change | Merge result vs 10b8e7e |
@@ -35,6 +43,10 @@ tree was extracted to a scratch folder and built/tested there.
 | `src/Cyberpsychosis.Effects/Library/DataTearingEffect.cs` (§A, own commit) | fragments, shear, hard tear frames, asymmetric channels; new `fragmentation` param | clean (A never edited this file) |
 | `src/Cyberpsychosis.Effects/Library/ScanlineDisruptionEffect.cs` (§A, own commit) | corrupted scanline segments + hold slips; new `corruption` param (0 = original look) | clean (avoids A's category line) |
 | `src/Cyberpsychosis.Effects/Library/DigitalNoiseEffect.cs` (§A, own commit) | blocks shatter into scattered shards; new `shatter` param (0 = original) | clean (avoids A's category line) |
+
+Also touched (tool, not app code): `tools/Cyberpsychosis.OverlaySmoke/Program.cs` gained two optional
+arguments, `--effects id,id` (preview only these) and `--shot-delay <s>` (default 1.5 s, the old fixed
+value). A did not modify this file in 10b8e7e.
 
 Each §A commit is self-contained and can be cherry-picked or dropped. New parameters default safely when
 missing from saved JSON (tested). Apart from the rows above no shared file is modified. No `ShaderMode` was added (A's `CodecBlocks = 8` / `Glyph = 9` are
