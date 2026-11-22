@@ -245,7 +245,7 @@ public class AdvancedEffectTests
             s.Experience.MasterIntensity = 1;
             s.Global.Safety.ReducedMotion = reduced;
             var es = s.Experience.Effects[GhostSignalsEffect.Id];
-            es.Values["waves"] = 1; es.Values["bands"] = 0; es.Values[ParamKeys.Duration] = 8;
+            es.Enabled = true; es.Values["waves"] = 1; es.Values["bands"] = 0; es.Values[ParamKeys.Duration] = 8;
             var engine = TestHelpers.Engine(_registry, s, 51);
             engine.Spawn(_registry.Find(GhostSignalsEffect.Id)!, TestHelpers.Primary);
             var batch = new QuadBatch(4096);

@@ -40,6 +40,7 @@ public sealed class SandevistanEffect : EffectDefinition
                     + "Activated by its hotkey; never triggers on its own. Visual only — nothing is actually slowed down.",
         Category = EffectCategory.ScreenDistortion,
         ScreenWide = true,
+        DefaultEnabled = false, // screen-wide: opt-in (presets MEDIUM+ enable it; LOW has no screen-wide effects)
         Weight = 0,
         Parameters =
         [

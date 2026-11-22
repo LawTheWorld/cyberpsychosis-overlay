@@ -26,6 +26,7 @@ public sealed class GhostSignalsEffect : EffectDefinition
         Description = "Faint dotted waveforms drift across the display, beating in and out against each other over soft rolling interference bands.",
         Category = AdvancedCategories.Interference,
         ScreenWide = true,
+        DefaultEnabled = false, // screen-wide: opt-in (presets MEDIUM+ enable it; LOW has no screen-wide effects)
         MinInstability = 0,
         Weight = 0.8,
         Parameters =

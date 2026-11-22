@@ -23,7 +23,7 @@ public static class AdvancedPresetValues
         switch (presetName)
         {
             case Low:
-                Set(e, SandevistanEffect.Id, true, 0.55, null, 5, ("trails", 3), ("trailSpread", 14));
+                Set(e, SandevistanEffect.Id, false, 0.55, null, 5, ("trails", 3), ("trailSpread", 14)); // LOW: no screen-wide effects (user can enable)
                 Set(e, RealityDesyncEffect.Id, true, 0.3, 1.0, 1.2, ("bands", 5), ("displacement", 20), ("drift", 0.9));
                 Set(e, SignalDecayEffect.Id, true, 0.3, 0.6, 2.5, ("size", 0.2), ("blockiness", 12));
                 Set(e, ChromaticShockwaveEffect.Id, false);
@@ -32,7 +32,7 @@ public static class AdvancedPresetValues
                 Set(e, TemporalEchoEffect.Id, true, 0.3, 0.8, 1.6, ("elements", 3), ("echoes", 3));
                 Set(e, DataRotEffect.Id, false);
                 Set(e, PhantomDiagnosticsEffect.Id, true, 0.35, 0.6, 2.5, ("panels", 1), ("scramble", 0.15));
-                Set(e, GhostSignalsEffect.Id, true, 0.25, 0.6, 4, ("waves", 2), ("amplitude", 20), ("bands", 0));
+                Set(e, GhostSignalsEffect.Id, false, 0.25, 0.6, 4, ("waves", 2), ("amplitude", 20), ("bands", 0));
                 Set(e, OpticalRecalibrationEffect.Id, true, 0.3, 0.6, 2.2, ("size", 0.18), ("misalign", 30));
                 Set(e, FalseWindowEchoEffect.Id, true, 0.3, 1.0, 1.6, ("frames", 1), ("echoes", 2), ("spread", 10));
                 Set(e, NeuralIntrusionEffect.Id, false);

@@ -20,10 +20,11 @@ public class EpisodeTests
         public FakeSink(EffectRegistry registry) => _registry = registry;
         public bool Ready { get; set; } = true;
         public HashSet<string> Extra { get; } = new();
+        public HashSet<string> Hidden { get; } = new();
         public List<(double Time, string Id, string Device, double Scale, double Duration)> Log { get; } = new(4096);
         public int Stabilizes { get; private set; }
         public double Now { get; set; }
-        public bool IsAvailable(string id) => _registry.Find(id) is not null || Extra.Contains(id);
+        public bool IsAvailable(string id) => (_registry.Find(id) is not null || Extra.Contains(id)) && !Hidden.Contains(id);
         public bool Spawn(string id, DisplaySurface s, double scale, double duration) { Log.Add((Now, id, s.DeviceName, scale, duration)); return true; }
         public void Stabilize() => Stabilizes++;
     }
@@ -192,13 +193,14 @@ public class EpisodeTests
     public void Alternatives_UseOnlyAvailableEffects_AndPreferVariety()
     {
         var sink = new FakeSink(_registry);
+        sink.Hidden.Add("rgb-desync"); // as on a build without Session A's effect
         var sch = new EpisodeScheduler(new SeededRandom(5));
         for (var i = 0; i < 30; i++)
         {
             sch.Trigger(EpisodeLibrary.TotalDesynchronization, i * 10, TestHelpers.OneDisplay, sink);
             Run(sch, sink, On(s => s.Frequency = 0), i * 10, 4);
         }
-        Assert.DoesNotContain(sink.Log, l => l.Id == "rgb-desync"); // Session A's effect is not on this branch
+        Assert.DoesNotContain(sink.Log, l => l.Id == "rgb-desync"); // hidden: never chosen
 
         var withA = new FakeSink(_registry);
         withA.Extra.Add("rgb-desync");
@@ -328,7 +330,7 @@ public class EngineEpisodeSinkTests
         var sink = new EngineEpisodeSink(engine, _registry);
         Assert.False(sink.IsAvailable(RealityDesyncEffect.Id));
         Assert.False(sink.IsAvailable(ChromaticShockwaveEffect.Id)); // screen-wide
-        Assert.False(sink.IsAvailable("rgb-desync"));                 // not registered on this branch
+        Assert.False(sink.IsAvailable("no-such-effect"));             // not registered
         Assert.True(sink.IsAvailable(SignalDecayEffect.Id));
     }
 }

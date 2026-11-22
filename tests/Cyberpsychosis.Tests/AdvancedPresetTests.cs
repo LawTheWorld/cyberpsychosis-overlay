@@ -65,7 +65,10 @@ public class AdvancedPresetTests
                 Assert.True(Strength(tiers[i], id) >= Strength(tiers[i - 1], id), $"{id} weaker in {AdvancedPresetValues.Names[i]}");
         Assert.False(tiers[0].Effects[ChromaticShockwaveEffect.Id].Enabled); // LOW: no screen-wide shockwave
         Assert.True(tiers[3].Effects[RealityDesyncEffect.Id].Values["displacement"] > tiers[0].Effects[RealityDesyncEffect.Id].Values["displacement"] * 4);
-        Assert.All(tiers, t => Assert.True(t.Effects[SandevistanEffect.Id].Enabled)); // manual mode always available
+        Assert.All(tiers.Skip(1), t => Assert.True(t.Effects[SandevistanEffect.Id].Enabled)); // manual mode on MEDIUM+
+        var registry = EffectRegistry.CreateDefault();
+        foreach (var id in SessionBIds.Where(id => registry.Find(id)!.Metadata.ScreenWide))
+            Assert.False(tiers[0].Effects[id].Enabled, $"LOW must not enable screen-wide {id}");
     }
 
     [Fact]
