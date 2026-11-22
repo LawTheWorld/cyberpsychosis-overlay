@@ -31,6 +31,19 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
 - ⬜ Corrupted window borders (Phase 4)
 - ⬜ HUD diagnostic fragments / neural hallucination text (needs glyph atlas renderer)
 
+## Session B branch — advanced effects + Sandevistan 🟡
+
+Branch `feature/advanced-effects-sandevistan`, not merged. See docs/SESSION_B_PLAN.md and
+docs/INTEGRATION_SESSION_B.md.
+
+- ✅ Sandevistan state machine, visual (S1) and render-thread driver, with tests (unit level)
+- ⬜ Sandevistan wiring in the host (hotkey, settings, emergency stop, pause) — Session A, per the integration guide
+- ⬜ Sandevistan effect slow-down applied to other effects (needs a small engine hook)
+- ✅ Advanced effects X1 Reality Desync, X2 Chromatic Shockwave, X3 Signal Decay, X4 Frame Collapse (tests pass; not yet checked on screen)
+- ⬜ Cyberpsychosis episodes (EpisodeDefinition / EpisodeScheduler)
+- ⬜ Per-preset values for the new effects
+- ⬜ X5–X12, existing-effect improvements
+
 ## Phase 4 — Window awareness ⬜
 
 WindowTracker with documented APIs (EnumWindows, GetWindowRect/DwmGetWindowAttribute extended frame

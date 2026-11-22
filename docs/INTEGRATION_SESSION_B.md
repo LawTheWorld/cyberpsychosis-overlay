@@ -17,7 +17,13 @@ New files only:
 
 ```
 src/Cyberpsychosis.Core/Sandevistan/SandevistanSettings.cs
-src/Cyberpsychosis.Effects/Advanced/AdvancedEffects.cs
+src/Cyberpsychosis.Effects/Advanced/AdvancedEffects.cs        (registration list)
+src/Cyberpsychosis.Effects/Advanced/AdvancedDraw.cs           (private helpers; may delegate to A's Shapes after merge)
+src/Cyberpsychosis.Effects/Advanced/RealityDesyncEffect.cs    X1
+src/Cyberpsychosis.Effects/Advanced/ChromaticShockwaveEffect.cs X2
+src/Cyberpsychosis.Effects/Advanced/SignalDecayEffect.cs      X3
+src/Cyberpsychosis.Effects/Advanced/FrameCollapseEffect.cs    X4
+tests/Cyberpsychosis.Tests/AdvancedEffectTests.cs
 src/Cyberpsychosis.Effects/Sandevistan/SandevistanController.cs
 src/Cyberpsychosis.Effects/Sandevistan/SandevistanEffect.cs
 src/Cyberpsychosis.Effects/Sandevistan/SandevistanDriver.cs
@@ -88,7 +94,21 @@ new code for them.
 - Suggested future schema addition (A's `EffectSchema.cs`): `EffectMetadata.ManualOnly` so the GUI can
   hide the frequency slider for `S1` instead of showing a 0–0 slider.
 
-## 3. Capture
+## 3. Advanced effects — merge notes
+
+- X1–X4 need nothing from A: they register through `AdvancedEffects`, get GUI cards from their
+  `ParameterDescriptor`s and pass the generic `SafetyRenderTests`.
+- **Presets**: A's new `BuiltInPresets` (LOW/MEDIUM/HIGH/CYBERPSYCHO) normalises every registered effect, so
+  X1–X4 and S1 will appear in all four with their defaults (enabled). Per-preset values are planned in a
+  separate `AdvancedPresetValues.cs` (plan step 5) with a one-line hook for A to call from `Make(...)`.
+- **A's preset test** `SixPresets_…` in this branch still expects the old six names; it is A's test and
+  will be replaced by A's four-preset version at merge (no conflict from this branch: tests untouched).
+- **AnomalyDirector**: X-effects are not referenced by A's templates. Episodes (plan step 4) will compose
+  with the director through an `IEpisodeSink` that maps onto A's `SpawnStage` after merge.
+- After merge, effects that pick a region could prefer `SpawnContext.Focus` (A's addition) when set.
+  Not done here because `Focus` does not exist on this branch.
+
+## 4. Capture
 
 No capture of any kind is used. Afterimages/trails are past positions of geometry the effect itself
 draws (computed analytically, no history buffers of other content).
