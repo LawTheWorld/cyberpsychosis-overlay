@@ -34,6 +34,7 @@ public static class AdvancedPresetValues
                 Set(e, PhantomDiagnosticsEffect.Id, true, 0.35, 0.6, 2.5, ("panels", 1), ("scramble", 0.15));
                 Set(e, GhostSignalsEffect.Id, true, 0.25, 0.6, 4, ("waves", 2), ("amplitude", 20), ("bands", 0));
                 Set(e, OpticalRecalibrationEffect.Id, true, 0.3, 0.6, 2.2, ("size", 0.18), ("misalign", 30));
+                Set(e, FalseWindowEchoEffect.Id, true, 0.3, 1.0, 1.6, ("frames", 1), ("echoes", 2), ("spread", 10));
                 return true;
             case Medium:
                 Set(e, SandevistanEffect.Id, true, 0.7, null, 6, ("trails", 4), ("trailSpread", 20));
@@ -47,6 +48,7 @@ public static class AdvancedPresetValues
                 Set(e, PhantomDiagnosticsEffect.Id, true, 0.5, 1.2, 3, ("panels", 2), ("scramble", 0.3));
                 Set(e, GhostSignalsEffect.Id, true, 0.4, 1.2, 5, ("waves", 3), ("amplitude", 36), ("bands", 1));
                 Set(e, OpticalRecalibrationEffect.Id, true, 0.45, 1.2, 2.6, ("size", 0.25), ("misalign", 60));
+                Set(e, FalseWindowEchoEffect.Id, true, 0.5, 2, 2, ("frames", 2), ("echoes", 4), ("spread", 20));
                 return true;
             case High:
                 Set(e, SandevistanEffect.Id, true, 0.85, null, 7, ("trails", 6), ("trailSpread", 28));
@@ -60,6 +62,7 @@ public static class AdvancedPresetValues
                 Set(e, PhantomDiagnosticsEffect.Id, true, 0.7, 2.2, 3.5, ("panels", 2), ("scramble", 0.5));
                 Set(e, GhostSignalsEffect.Id, true, 0.55, 2, 6, ("waves", 3), ("amplitude", 60), ("bands", 1));
                 Set(e, OpticalRecalibrationEffect.Id, true, 0.65, 2, 2.6, ("size", 0.3), ("misalign", 110));
+                Set(e, FalseWindowEchoEffect.Id, true, 0.7, 3.5, 2.2, ("frames", 2), ("echoes", 5), ("spread", 32));
                 return true;
             case Cyberpsycho:
                 Set(e, SandevistanEffect.Id, true, 1.0, null, 8, ("trails", 8), ("trailSpread", 36));
@@ -73,6 +76,7 @@ public static class AdvancedPresetValues
                 Set(e, PhantomDiagnosticsEffect.Id, true, 0.9, 3.5, 4, ("panels", 3), ("scramble", 0.75));
                 Set(e, GhostSignalsEffect.Id, true, 0.7, 3, 7, ("waves", 4), ("amplitude", 90), ("bands", 2));
                 Set(e, OpticalRecalibrationEffect.Id, true, 0.85, 3, 2.8, ("size", 0.38), ("misalign", 170));
+                Set(e, FalseWindowEchoEffect.Id, true, 0.9, 5, 2.6, ("frames", 3), ("echoes", 6), ("spread", 48));
                 return true;
             default:
                 return false;

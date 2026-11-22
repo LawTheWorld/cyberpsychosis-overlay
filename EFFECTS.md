@@ -39,6 +39,7 @@ for disabled effects too.
 | X8 | **Phantom Diagnostics** — fictional cyberware diagnostic panels scan in near the display edges (never the centre): scrambling title, three meters whose readings drift and spike, blinking status word. Invented wording only; text uses a private 3×5 font until A's glyph renderer is merged | HUD Effects | no | 10 | panels, scramble, text size |
 | X9 | **Ghost Signals** — faint dotted oscilloscope traces drift across the display, their amplitudes beating in and out against each other, over soft slowly rolling interference bands | Desktop Interference | yes (large-area) | 0 | waveforms, amplitude, bands |
 | X10 | **Optical Recalibration** — scattered, red/cyan-split corner brackets converge on a target with a damped wobble while a calibration line sweeps across then down, rulers tick and a focus ring pulls in to lock | HUD Effects | no (large-area if big) | 0 | target size, misalignment |
+| X11 | **False Window Echo** — invented window-sized outlines with a header line shed stuttering red/cyan ghost copies that slide out and snap back; the frames are made up by the effect, no real window is read or touched | Window Glitches | no | 10 | frames, echoes, spread |
 
 Card mapping (S1): strength = intensity, duration = engaged time, cooldown = recharge. State machine, driver and
 settings: `Effects/Sandevistan/`, `Core/Sandevistan/`. Emergency stop ends it instantly.

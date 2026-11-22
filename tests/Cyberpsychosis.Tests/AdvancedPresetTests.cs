@@ -18,7 +18,7 @@ public class AdvancedPresetTests
     private static readonly string[] SessionBIds =
         [SandevistanEffect.Id, RealityDesyncEffect.Id, ChromaticShockwaveEffect.Id, SignalDecayEffect.Id, FrameCollapseEffect.Id,
          PixelBleedingEffect.Id, TemporalEchoEffect.Id, DataRotEffect.Id, PhantomDiagnosticsEffect.Id,
-         GhostSignalsEffect.Id, OpticalRecalibrationEffect.Id];
+         GhostSignalsEffect.Id, OpticalRecalibrationEffect.Id, FalseWindowEchoEffect.Id];
 
     [Fact]
     public void EveryRegisteredSessionBEffect_HasPresetValues()

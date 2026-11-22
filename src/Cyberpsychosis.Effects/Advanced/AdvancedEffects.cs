@@ -22,5 +22,6 @@ public static class AdvancedEffects
         r.Register(new PhantomDiagnosticsEffect());
         r.Register(new GhostSignalsEffect());
         r.Register(new OpticalRecalibrationEffect());
+        r.Register(new FalseWindowEchoEffect());
     }
 }
