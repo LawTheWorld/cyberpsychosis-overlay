@@ -31,6 +31,7 @@ public static class EpisodeLibrary
             new(0.35, Alt(RgbDesync, RealityDesyncEffect.Id), 1.0, 0.9),
             new(0.8, DataTearingEffect.Id, 0.6, 1.0, count: 2),
             new(1.3, RealityDesyncEffect.Id, 1.2, 1.0, chance: 0.7),
+            new(1.5, FalseWindowEchoEffect.Id, 1.4, 1.0, chance: 0.8),
             new(1.9, FrameCollapseEffect.Id, 1.4, 1.0, jitter: 0.05),
         ], 3.4, 4),
 
@@ -48,6 +49,7 @@ public static class EpisodeLibrary
         new(GhostProtocol, "GHOST PROTOCOL", 2, 15, 0.9, StrengthCurve.Bell,
         [
             new(0.0, PeripheralInterferenceEffect.Id, 3.5, 0.6),
+            new(0.2, GhostSignalsEffect.Id, 3.5, 0.7),
             new(0.4, Alt(GhostFrames, TemporalEchoEffect.Id, RealityDesyncEffect.Id), 1.4, 0.7),
             new(1.0, SignalDecayEffect.Id, 2.4, 0.6),
             new(1.6, Alt(GhostFrames, TemporalEchoEffect.Id, RealityDesyncEffect.Id), 1.2, 0.8, chance: 0.75),
@@ -57,6 +59,7 @@ public static class EpisodeLibrary
         new(NeuralCollapse, "NEURAL COLLAPSE", 3, 40, 0.9, StrengthCurve.RampUp,
         [
             new(0.0, NeuralPulseEffect.Id, 3.0, 0.8),
+            new(0.3, NeuralIntrusionEffect.Id, 3.2, 0.9),
             new(0.5, CorruptedGridEffect.Id, 1.8, 0.9),
             new(1.1, RealityDesyncEffect.Id, 1.2, 1.0),
             new(1.6, FrameCollapseEffect.Id, 1.6, 1.0),
@@ -67,6 +70,7 @@ public static class EpisodeLibrary
         [
             new(0.0, PeripheralInterferenceEffect.Id, 5.0, 0.8),
             new(0.2, DigitalNoiseEffect.Id, 0.9, 0.9, count: 3),
+            new(0.4, NeuralIntrusionEffect.Id, 4.5, 1.0),
             new(0.6, Alt(RgbDesync, RealityDesyncEffect.Id), 1.2, 1.0, count: 2),
             new(1.2, SignalDecayEffect.Id, 3.0, 1.0),
             new(1.4, DataRotEffect.Id, 4.0, 1.0),
@@ -85,6 +89,7 @@ public static class EpisodeLibrary
             new(0.9, TemporalEchoEffect.Id, 1.8, 1.0),
             new(1.4, Alt(GhostFrames, TemporalEchoEffect.Id, RealityDesyncEffect.Id), 1.0, 0.8, chance: 0.7),
             new(2.4, DataTearingEffect.Id, 0.5, 1.0, count: 2),
+            new(2.0, OpticalRecalibrationEffect.Id, 1.4, 0.9),
         ], 3.2, 6),
     ];
 
