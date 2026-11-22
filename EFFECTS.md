@@ -34,6 +34,7 @@ for disabled effects too.
 | X3 | **Signal Decay** — a region loses signal step by step: grey desaturation veil, dropout blocks growing coarser and denser, thickening snow, rolling hold lines and a fictional five-bar meter draining; a calibration plate at total loss, then the signal snaps back | Desktop Interference | no (large-area if big) | 5 | region size, blockiness |
 | X4 | **Frame Collapse** — a region breaks into tile frames that fold (width, then height) and get pulled into a focal point in a distance-staggered wave, leaving dark vacancies; they hold as jittering chips around a reticle, then unfold back with a slight overshoot | Screen Distortion | no (large-area if big) | 25 | tiles across, region size |
 | X5 | **Pixel Bleeding** — a cluster of corrupted colour blocks leaks its colour as thin smears that drip down (or bleed sideways) at different speeds, fading along their length with bright droplet heads | Desktop Interference | no | 5 | blocks, drip length, direction |
+| X6 | **Temporal Echo** — HUD shards dash between waypoints in stuttering steps, each trailed by fading red/cyan copies of its own past positions (our elements redrawn at earlier times, never other apps' pixels) | Neural Hallucinations | no | 10 | shards, echoes, echo lag, stutter |
 
 Card mapping (S1): strength = intensity, duration = engaged time, cooldown = recharge. State machine, driver and
 settings: `Effects/Sandevistan/`, `Core/Sandevistan/`. Emergency stop ends it instantly.

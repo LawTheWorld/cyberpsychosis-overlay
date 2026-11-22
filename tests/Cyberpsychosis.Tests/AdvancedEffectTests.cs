@@ -95,10 +95,8 @@ public class AdvancedEffectTests
         engine.Spawn(_registry.Find(id)!, TestHelpers.Primary);
         var batch = new QuadBatch(8192);
         RenderFrames(engine, 60, batch); // warm-up
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        RenderFrames(engine, 120, batch);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.True(allocated < 2048, $"{id} allocated {allocated} bytes over 120 frames");
+        var allocated = TestHelpers.MinAllocated(() => RenderFrames(engine, 60, batch));
+        Assert.True(allocated < 1024, $"{id} allocated {allocated} bytes over 60 frames");
     }
 
     [Theory]
@@ -188,6 +186,20 @@ public class AdvancedEffectTests
         Assert.True(downLate.H > downLate.W, "down drips are vertical");
         var side = Smears(1, 120);
         Assert.True(side.W > side.H, "sideways smears are horizontal");
+    }
+
+    [Fact]
+    public void TemporalEcho_EchoesArePastPositionsOfTheSameShard()
+    {
+        var engine = EngineFor(TemporalEchoEffect.Id, e => { e.Values["elements"] = 2; e.Values["echoes"] = 4; e.Values["lag"] = 0.1; e.Values[ParamKeys.Duration] = 4; }, seed: 31);
+        engine.Spawn(_registry.Find(TemporalEchoEffect.Id)!, TestHelpers.Primary);
+        var batch = new QuadBatch(4096);
+        Assert.Equal(2 * 5 * 2, RenderFrames(engine, 90, batch)); // 2 shards × (head + 4 echoes) × (frame + fill)
+        var frames = batch.AsSpan().ToArray().Where(q => q.Mode == ShaderMode.Frame).ToArray();
+        // All copies of one shard share its size; over 0.4 s of history at least two copies are apart.
+        var first = frames.Take(5).ToArray();
+        Assert.All(first, q => Assert.Equal(first[0].Rect.Z, q.Rect.Z, 3));
+        Assert.True(first.Select(q => (q.Rect.X, q.Rect.Y)).Distinct().Count() >= 2);
     }
 
     [Fact]

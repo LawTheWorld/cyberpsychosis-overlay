@@ -17,5 +17,6 @@ public static class AdvancedEffects
         r.Register(new SignalDecayEffect());
         r.Register(new FrameCollapseEffect());
         r.Register(new PixelBleedingEffect());
+        r.Register(new TemporalEchoEffect());
     }
 }
