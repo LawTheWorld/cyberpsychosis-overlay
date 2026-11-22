@@ -11,7 +11,7 @@ every commit on the branch.
 | `src/Cyberpsychosis.Effects/Engine/EffectRegistry.cs` | one line at the end of `CreateDefault()`: `Advanced.AdvancedEffects.RegisterAll(r);` | none expected (A's additions are at the top of the method) | keep both A's registrations and this line |
 | `src/Cyberpsychosis.Effects/Engine/EffectEngine.cs` (commit "Add engine TimeScale hook…", isolated) | (a) 3 lines after `Quality`: `TimeScale` property (0.1..1) + backing field; (b) the `inst.Advance(...)` line in `Update` multiplies by `(inst is ITimeScaleExempt ? 1 : _timeScale)` | likely a small conflict: A added `if (Paused && !inst.IsPreview) continue;` two lines above the `Advance` line | take A's version of the loop and re-apply only the `* (inst is ITimeScaleExempt ? 1 : _timeScale)` factor on the `Advance` line; keep the property. If A prefers, drop this commit: Sandevistan still works, other effects just don't slow down |
 
-No other shared file is modified. No `ShaderMode` was added (A's `CodecBlocks = 8` / `Glyph = 9` are
+Apart from the two rows above no shared file is modified. No `ShaderMode` was added (A's `CodecBlocks = 8` / `Glyph = 9` are
 untouched); every Session B effect uses the existing modes 0–7.
 
 New files only:
@@ -25,6 +25,11 @@ src/Cyberpsychosis.Effects/Advanced/ChromaticShockwaveEffect.cs X2
 src/Cyberpsychosis.Effects/Advanced/SignalDecayEffect.cs      X3
 src/Cyberpsychosis.Effects/Advanced/FrameCollapseEffect.cs    X4
 tests/Cyberpsychosis.Tests/AdvancedEffectTests.cs
+src/Cyberpsychosis.Core/Episodes/EpisodeSettings.cs
+src/Cyberpsychosis.Effects/Episodes/{EpisodeDefinition,EpisodeLibrary,EpisodeScheduler,EngineEpisodeSink}.cs
+src/Cyberpsychosis.Effects/Presets/AdvancedPresetValues.cs
+src/Cyberpsychosis.Effects/Engine/TimeScaleExempt.cs           (marker interface for the TimeScale hook)
+tests/Cyberpsychosis.Tests/{EpisodeTests,AdvancedPresetTests}.cs
 src/Cyberpsychosis.Effects/Sandevistan/SandevistanController.cs
 src/Cyberpsychosis.Effects/Sandevistan/SandevistanEffect.cs
 src/Cyberpsychosis.Effects/Sandevistan/SandevistanDriver.cs
