@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Cyberpsychosis.App/Cyberpsychosis.App.csproj" />
+    <Project Path="src/Cyberpsychosis.Audio/Cyberpsychosis.Audio.csproj" />
     <Project Path="src/Cyberpsychosis.Core/Cyberpsychosis.Core.csproj" />
     <Project Path="src/Cyberpsychosis.Effects/Cyberpsychosis.Effects.csproj" />
     <Project Path="src/Cyberpsychosis.Overlay/Cyberpsychosis.Overlay.csproj" />

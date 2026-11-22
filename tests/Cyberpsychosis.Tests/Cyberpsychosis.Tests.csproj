@@ -15,5 +15,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cyberpsychosis.Core\Cyberpsychosis.Core.csproj" />
     <ProjectReference Include="..\..\src\Cyberpsychosis.Effects\Cyberpsychosis.Effects.csproj" />
+    <ProjectReference Include="..\..\src\Cyberpsychosis.Audio\Cyberpsychosis.Audio.csproj" />
   </ItemGroup>
 </Project>

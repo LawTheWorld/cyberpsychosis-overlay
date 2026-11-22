@@ -51,7 +51,10 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
   recovery events, per-dimension intensity mapping, play/pause/stop/restart/seek/loop/speed, manual override,
   graphical WPF editor (zoom, pan, snap, multi-select, copy/paste, duplicate section, undo/redo, inspector),
   saved per profile (docs/TIMELINE.md). Audio cues are silent until M5; mouse editing not yet hand-tested.
-- ⬜ M5 Audio engine · ⬜ M6 Effect improvements + new effects · ⬜ M7 Episode editor
+- ✅ M5 Audio engine: original synthesised sound pack (12 families, 60 variations), lock-free mixer with
+  voice cap, category/effect volumes, cooldowns, rate limits, −1 dBFS limiter; shared-mode WASAPI (NAudio) with
+  device-change recovery; synced to effects, episodes, director events, Sandevistan and timeline cues; pause /
+  stop / emergency silence; imported clips with provenance; Audio Studio page (docs/AUDIO.md). Listening tests pending. · ⬜ M6 Effect improvements + new effects · ⬜ M7 Episode editor
 - ⬜ M8 GUI redesign (Sandevistan / episodes / audio pages) · ⬜ M9 QA + optimisation
 
 ## Session B branch — advanced effects + Sandevistan 🟡

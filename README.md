@@ -44,6 +44,9 @@ Working today:
   edits are kept as a modified working copy or saved as a custom profile. Effects never start automatically.
 - **Timeline Studio**: design intensity over time (e.g. 100 → 70 → 100 %) with master and per-effect curves,
   Sandevistan, episode, audio-cue and recovery events; saved with the profile. See docs/TIMELINE.md.
+- **Audio Studio**: original synthesised sounds (no samples) synchronised with the visuals — off by default,
+  per-category and per-effect volume, quiet mode, previews, import of clips you have the rights to. Never changes
+  Windows volume; emergency stop silences instantly. See docs/AUDIO.md.
 - Pause/Resume (dashboard, tray, global hotkey **Ctrl+Alt+Shift+F10**) hides effects instantly and
   freezes the session; resume continues it.
 - Emergency stop hotkey (default **Ctrl+Alt+Shift+F12**, with automatic fallbacks), tray menu with

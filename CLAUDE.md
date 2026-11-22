@@ -23,6 +23,8 @@ dotnet test tests/Cyberpsychosis.Tests
 dotnet run --project src/Cyberpsychosis.App
 dotnet run --project tools/Cyberpsychosis.OverlaySmoke -- --seconds 5 --shot overlay.png   # draws on screen; --effects id1,id2, --quality N, --timeline
 dotnet run --project tools/Cyberpsychosis.RenderStill -- --out stills --quality 100 --effects id1  # off-screen PNGs, no desktop capture
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --audio-check a.txt    # silent device check
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --export-sounds .\snd   # sound pack as WAV
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --selftest out.txt     # GUI → engine checks
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --render-pages .\pages # off-screen UI PNGs
 ```
@@ -50,6 +52,8 @@ own single-instance lock, so QA runs work while the user's copy is open.
 - No per-frame allocations in effects or the render loop.
 - Use `engine.EffectiveStrengthOf(cfg)` (timeline/per-effect aware), not `cfg.EffectiveStrength`, in engine code.
   Timeline edits go through `Settings.Experience.Timeline` + `OnExperienceChanged()`; the engine gets a clone.
+- Audio: off by default; never change Windows/device volume; never exclusive mode; all built-in sounds are
+  synthesised in `Cyberpsychosis.Audio` (no samples/ripped audio). Emergency stop must call `Audio.EmergencyStop()`.
 - Graphics quality is not intensity: effects scale element counts with `ctx.Quality` (render detail) and
   afterimage/echo samples with `ctx.Temporal`, never strength/frequency. Engine `Quality` is only the adaptive
   scheduling-density factor. Settings JSON is camelCase (write test JSON that way).

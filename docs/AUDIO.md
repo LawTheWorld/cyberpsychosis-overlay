@@ -1,0 +1,62 @@
+# Audio
+
+Off by default, per profile, conservative volume (20 %), limiter at −1 dBFS. CYBERPSYCHOSIS never changes the
+Windows or device volume and never opens a device in exclusive mode.
+
+## Architecture
+
+| Piece | Where | Role |
+|---|---|---|
+| DSP + sound pack | `src/Cyberpsychosis.Audio/Dsp.cs`, `SoundBank.cs` | Oscillators, seeded noise, state-variable filters, FM, bit-crushing, saturation, delay, small reverb. 12 cue families × 2–8 variations rendered at start-up on a background thread (~0.5 s, ~10 MB). Mono 48 kHz float, DC-removed, faded, normalised (cues −3 dBFS peak, loops −6, atmosphere −20). |
+| Mixer | `Mixer.cs` | Pulled by the device callback; lock-free command queue; up to 24 voices (cap configurable), priority-based stealing, per-category gain, 30 ms master ramp, 80 ms pause fade, soft-knee compressor + tanh ceiling (output never above −1 dBFS), allocation-free. |
+| Front end | `AudioEngine.cs` | Settings, quiet mode, category/effect volume, per-cue cooldown, 6 sounds/s per category (bursts dropped, never queued), variation choice (never the same asset twice in a row), ±6 % pitch / level variation, imported-clip resolution, Sandevistan loop handles, atmosphere (session only). |
+| Cue map | `AudioCueMap.cs` | Effect id → cue. Scanlines are deliberately silent. |
+| Engine sync | `IAudioEventSink` in `EffectEngine.cs` | Called on the render thread at the exact moment of: effect spawn/preview (with a small stereo spread), episode start/end, director event start, stabilisation/recovery, Sandevistan phase change, timeline audio cue. |
+| Device | `App/Services/AudioService.cs` (NAudio.Wasapi 2.2.1, MIT) | Shared-mode WASAPI, 40 ms latency, default render device. Opened only while audio is enabled and a session or preview can sound; released after 10 s idle. Default-device changes and device errors reopen the stream; repeated failures disable output with a status message. |
+| Imported clips | `App/Services/AudioLibrary.cs` | User clips (WAV/MP3/FLAC/AIFF/M4A, ≤ 30 s, ≤ 50 MB) copied to `%APPDATA%\Cyberpsychosis\audio` with `index.json` provenance (original path, date, duration, rights confirmation). Decoded once to mono 48 kHz, loud clips turned down to −3 dBFS. Missing/undecodable → the generated sound. Never uploaded. |
+
+Lifecycle: Start → device opens, atmosphere may start; Pause → 80 ms fade, voices frozen, triggers ignored;
+Resume → continues; Stop → 40 ms fade; **Emergency stop → the next audio block is silent** (called first, before
+the overlay teardown); profile change → settings re-applied immediately.
+
+## Cue map
+
+| Cue (family) | Variations | Played for |
+|---|---|---|
+| sandevistan-activate / -loop / -deactivate | 5 / 3 / 4 | Sandevistan phases (hotkey, timeline, preview) |
+| glitch-burst | 8 | block corruption, fragmentation, noise, tearing, frame collapse, pixel bleeding |
+| neural-interference | 6 | episode onsets (complexity 1–2), peripheral, ghost signals, neural intrusion |
+| breakdown | 4 | heavy episode onsets (complexity ≥ 3) |
+| cyberware-warning | 6 | HUD corruption, warning storm, phantom diagnostics, director event onsets |
+| temporal-desync | 6 | RGB desync, ghost frames, reality desync, temporal echo, false window echo |
+| signal-corruption | 5 | signal decay, data rot |
+| optical-recovery | 4 | stabilisation, episode end, optical recalibration, timeline recovery |
+| electronic-pulse | 6 | border instability, corrupted grid, neural pulse, chromatic shockwave |
+| atmosphere | 2 | optional background bed, only during a session |
+
+Every family's recipe is shown in the Audio Studio and in `SoundBank.Recipes`.
+
+## Licensing / provenance
+
+All built-in sounds are synthesised from code in this repository: no samples, no third-party recordings, nothing
+downloaded or extracted. Imported clips are the user's responsibility; the app requires an explicit confirmation
+that the user has the right to use the recording and stores that with the clip.
+
+## Testing
+
+```powershell
+dotnet test tests/Cyberpsychosis.Tests                                  # 380 tests incl. assets, mixer, limiter, engine, sync
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --audio-check audio.txt      # opens the device, streams SILENCE 1.5 s
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --export-sounds .\sounds      # every variation as WAV + levels.csv
+```
+
+Automated: every asset finite/DC-free/no clicky ends/headroom/not silent, loops seamless, deterministic,
+variations distinct; limiter ≤ −1 dBFS with 24 full-scale voices at 2× gain; voice cap and stealing; kill → next
+block silent; pause fade and resume; category mute; allocation-free mixing; cooldowns and rate limits; quiet mode;
+imported clip + missing-clip fallback; atmosphere only during sessions; settings round-trip/sanitising; the engine
+emits each audio moment (spawn, preview, episode start/end, director event, stabilisation, Sandevistan phases,
+timeline cue). GUI self-test: 8 audio checks (no sound is played).
+
+**Not verified by a person yet:** how the sounds actually sound (timbre, loudness balance between families, how
+they sit with the visuals), behaviour while a game is running, device hot-plug, Bluetooth latency. Development
+measurement only: `--audio-check` passed on the dev machine's Realtek speakers (shared mode, 48 kHz float).

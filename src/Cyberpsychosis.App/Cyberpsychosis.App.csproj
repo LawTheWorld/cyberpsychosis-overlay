@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,6 +31,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Cyberpsychosis.Core\Cyberpsychosis.Core.csproj" />
     <ProjectReference Include="..\Cyberpsychosis.Effects\Cyberpsychosis.Effects.csproj" />
+    <ProjectReference Include="..\Cyberpsychosis.Audio\Cyberpsychosis.Audio.csproj" />
     <ProjectReference Include="..\Cyberpsychosis.Overlay\Cyberpsychosis.Overlay.csproj" />
     <ProjectReference Include="..\Cyberpsychosis.Platform.Windows\Cyberpsychosis.Platform.Windows.csproj" />
     <ProjectReference Include="..\Cyberpsychosis.Rendering\Cyberpsychosis.Rendering.csproj" />

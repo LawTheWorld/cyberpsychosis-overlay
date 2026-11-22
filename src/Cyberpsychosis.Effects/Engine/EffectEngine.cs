@@ -16,6 +16,22 @@ public enum EngineCommandKind { StartSession, StopSession, StopAll, Preview, Sto
 
 public readonly record struct EngineCommand(EngineCommandKind Kind, string? EffectId = null, string? SurfaceDevice = null, double Value = 0);
 
+/// <summary>
+/// Receives audio-relevant moments from the render thread, exactly when they happen (one shared clock). Calls must
+/// be cheap and non-blocking; the audio front end only enqueues mixer commands.
+/// </summary>
+public interface IAudioEventSink
+{
+    void EffectStarted(string effectId, float pan, bool preview);
+    void EpisodeStarted(string episodeId, int complexity);
+    void EpisodeEnded();
+    void DirectorEventStarted(string name);
+    /// <summary>Sudden stabilisation / recovery (director end, timeline recovery).</summary>
+    void Stabilized();
+    void SandevistanPhaseChanged(SandevistanPhase phase);
+    void TimelineCue(string cueId);
+}
+
 /// <summary>Where the master intensity currently comes from (precedence: manual override &gt; timeline &gt; profile).</summary>
 public enum MasterSource { Profile, Timeline, ManualOverride }
 
@@ -82,6 +98,12 @@ public sealed class EffectEngine
     private double _sandevistanReleaseAt = double.PositiveInfinity;
     private string? _lastTimelineEvent;
     private volatile bool _manualOverride;
+    private EpisodeDefinition? _audioEpisode;
+    private EventTemplate? _audioEvent;
+    private SandevistanPhase _audioSvPhase;
+
+    /// <summary>Audio hook (set before the render thread starts). Null = silent.</summary>
+    public IAudioEventSink? Audio { get; set; }
     private volatile WindowSnapshot _windows = WindowSnapshot.Empty;
     private EngineConfig _config;
     private EngineConfig? _pendingConfig;
@@ -254,6 +276,7 @@ public sealed class EffectEngine
         }
 
         _sandevistan?.Update(surfaces);
+        EmitAudioTransitions();
 
         PublishStats();
     }
@@ -385,6 +408,7 @@ public sealed class EffectEngine
         }
         _instances.Add(inst);
         _totalSpawns++;
+        Audio?.EffectStarted(id, PanFor(inst), true);
     }
 
     private readonly List<(string Id, string Device, double Since)> _pendingPreviews = new();
@@ -469,6 +493,7 @@ public sealed class EffectEngine
         if (inst.IsLargeArea && !_flashGuard.TryAcquire(_now)) return null;
         _instances.Add(inst);
         _totalSpawns++;
+        Audio?.EffectStarted(def.Metadata.Id, PanFor(inst), false);
         _cooldownUntil[def.Metadata.Id] = _now + cfg.Cooldown;
         // Lower timeline intensity stretches the global cooldown too: it is what actually limits the spawn rate.
         _globalCooldownUntil = _now + _config.GlobalCooldown / Math.Max(0.15, _freqFactor);
@@ -503,6 +528,7 @@ public sealed class EffectEngine
         inst.IsEventStage = true;
         _instances.Add(inst);
         _totalSpawns++;
+        Audio?.EffectStarted(id, PanFor(inst), false);
         return inst;
     }
 
@@ -514,6 +540,7 @@ public sealed class EffectEngine
     {
         // The manual Sandevistan is user-controlled: an event's stabilisation must not end it.
         foreach (var i in _instances) if (!i.IsPreview && i.Id != SandevistanEffect.Id) i.Cancel();
+        Audio?.Stabilized();
     }
 
     private void PublishStats()
@@ -555,6 +582,31 @@ public sealed class EffectEngine
             Recovering = InRecovery,
         };
     }
+
+    private void EmitAudioTransitions()
+    {
+        var a = Audio;
+        var ep = _episodes.Active;
+        if (!ReferenceEquals(ep, _audioEpisode))
+        {
+            if (ep is not null) a?.EpisodeStarted(ep.Id, ep.Complexity);
+            else a?.EpisodeEnded();
+            _audioEpisode = ep;
+        }
+        var ev = _director.ActiveEvent;
+        if (!ReferenceEquals(ev, _audioEvent))
+        {
+            if (ev is not null) a?.DirectorEventStarted(ev.Name);
+            _audioEvent = ev;
+        }
+        if (_sandevistanController is { } c)
+        {
+            var phase = c.Snapshot.Phase;
+            if (phase != _audioSvPhase) { a?.SandevistanPhaseChanged(phase); _audioSvPhase = phase; }
+        }
+    }
+
+    private static float PanFor(EffectInstance inst) => ((inst.Seed * 2654435761u) % 1000) / 1000f * 0.8f - 0.4f;
 
     /// <summary>Profile coverage scaled by the timeline mapping.</summary>
     private double Coverage => Math.Clamp(_config.Coverage * _coverageFactor, 0.1, 1);
@@ -655,6 +707,7 @@ public sealed class EffectEngine
         public void AudioCue(string id)
         {
             e._lastTimelineEvent = "AUDIO CUE " + id;
+            e.Audio?.TimelineCue(id);
             try { e.AudioCue?.Invoke(id); } catch { /* never let a listener break the render loop */ }
         }
     }

@@ -1,0 +1,208 @@
+using System.Collections.ObjectModel;
+using Cyberpsychosis.App.Services;
+using Cyberpsychosis.Audio;
+using Cyberpsychosis.Core.Diagnostics;
+using Cyberpsychosis.Core.Model;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Win32;
+
+namespace Cyberpsychosis.App.ViewModels;
+
+public sealed record ClipOption(string Id, string Label);
+
+/// <summary>Volume row for a mixer category, with a preview of its representative cue.</summary>
+public sealed partial class CategoryRow(AudioViewModel owner, AudioCategory category, string label, string previewCue, string description) : ObservableObject
+{
+    public AudioCategory Category { get; } = category;
+    public string Label { get; } = label;
+    public string Description { get; } = description;
+    public double Volume
+    {
+        get => owner.S.CategoryVolumes.TryGetValue(Category.ToString(), out var v) ? v * 100 : 100;
+        set { owner.S.CategoryVolumes[Category.ToString()] = Math.Clamp(Math.Round(value) / 100, 0, 1.5); owner.Changed(); OnPropertyChanged(); }
+    }
+    [RelayCommand] private void Preview() => owner.PreviewCue(previewCue);
+    public void RefreshVolume() => OnPropertyChanged(nameof(Volume));
+}
+
+/// <summary>One cue family: recipe, source (generated or an imported clip) and preview.</summary>
+public sealed partial class CueRow(AudioViewModel owner, SoundFamily family) : ObservableObject
+{
+    public string Id => family.Id;
+    public string Name => family.Name.ToUpperInvariant();
+    public string Recipe => family.Recipe;
+    public string Info => $"{family.Category.ToString().ToUpperInvariant()} · {family.Variations.Count} VARIATIONS{(family.Loop ? " · LOOP" : "")}";
+    public IReadOnlyList<ClipOption> Sources => owner.Sources;
+    public ClipOption? Source
+    {
+        get => owner.Sources.FirstOrDefault(s => s.Id == (owner.S.CueAssignments.TryGetValue(Id, out var c) ? c : "")) ?? owner.Sources[0];
+        set
+        {
+            if (value is null) return;
+            if (value.Id.Length == 0) owner.S.CueAssignments.Remove(Id); else owner.S.CueAssignments[Id] = value.Id;
+            owner.Changed();
+            OnPropertyChanged();
+        }
+    }
+    [RelayCommand] private void Preview() => owner.PreviewCue(Id);
+    public void RefreshSources() { OnPropertyChanged(nameof(Sources)); OnPropertyChanged(nameof(Source)); }
+}
+
+/// <summary>Per-effect volume (0 silences that effect's sound).</summary>
+public sealed partial class EffectVolumeRow(AudioViewModel owner, string effectId, string name, string cue) : ObservableObject
+{
+    public string Name { get; } = name.ToUpperInvariant();
+    public string Cue { get; } = cue;
+    public double Volume
+    {
+        get => owner.S.EffectVolumes.TryGetValue(effectId, out var v) ? v * 100 : 100;
+        set { owner.S.EffectVolumes[effectId] = Math.Clamp(Math.Round(value) / 100, 0, 1.5); owner.Changed(); OnPropertyChanged(); }
+    }
+    public void RefreshVolume() => OnPropertyChanged(nameof(Volume));
+}
+
+/// <summary>
+/// Audio Studio. Binding map: every control edits <c>Settings.Experience.Audio</c> (per profile) and calls
+/// <c>host.OnExperienceChanged()</c>, which re-applies settings to the audio engine and debounce-saves.
+/// Previews play through the real mixer and device. Imports go to <see cref="AudioLibrary"/> after an explicit
+/// rights confirmation.
+/// </summary>
+public sealed partial class AudioViewModel : PageViewModel
+{
+    public AudioViewModel(ApplicationHost host) : base(host)
+    {
+        Categories =
+        [
+            new(this, AudioCategory.Sandevistan, "SANDEVISTAN", "sandevistan-activate", "Activation, active loop, deactivation"),
+            new(this, AudioCategory.Breakdown, "EPISODES / BREAKDOWN", "breakdown", "Heavy episode onsets"),
+            new(this, AudioCategory.Glitch, "DIGITAL GLITCHES", "glitch-burst", "Block, tearing, noise, fragmentation"),
+            new(this, AudioCategory.Neural, "NEURAL INTERFERENCE", "neural-interference", "Episode onsets, peripheral, intrusion"),
+            new(this, AudioCategory.Warning, "CYBERWARE WARNINGS", "cyberware-warning", "HUD, warning storm, diagnostics, director events"),
+            new(this, AudioCategory.Temporal, "TEMPORAL DESYNC", "temporal-desync", "RGB desync, echoes, ghost frames"),
+            new(this, AudioCategory.Signal, "SIGNAL CORRUPTION", "signal-corruption", "Signal decay, data rot"),
+            new(this, AudioCategory.Recovery, "OPTICAL RECOVERY", "optical-recovery", "Stabilisation, episode end, recalibration"),
+            new(this, AudioCategory.Pulse, "ELECTRONIC PULSES", "electronic-pulse", "Pulses, shockwaves, grids, borders"),
+            new(this, AudioCategory.Atmosphere, "ATMOSPHERE", "atmosphere", "Optional background texture (off unless enabled)"),
+        ];
+        EffectVolumes = new(host.Registry.All
+            .Where(d => AudioCueMap.ForEffect(d.Metadata.Id) is not null || d.Metadata.Id == "sandevistan")
+            .Select(d => new EffectVolumeRow(this, d.Metadata.Id, d.Metadata.Name, d.Metadata.Id == "sandevistan" ? "sandevistan-*" : AudioCueMap.ForEffect(d.Metadata.Id)!))
+            .OrderBy(r => r.Name));
+        RebuildSources();
+    }
+
+    public override string Title => "AUDIO STUDIO";
+    public override string Subtitle => "Original synthesised sound design synchronised with the visuals. Off by default; saved per profile; never changes Windows volume.";
+
+    internal AudioSettings S => Host.Settings.Experience.Audio;
+    internal void Changed() { Host.OnExperienceChanged(); OnPropertyChanged(nameof(StatusText)); }
+
+    public bool Enabled { get => S.Enabled; set { S.Enabled = value; Changed(); OnPropertyChanged(); OnPropertyChanged(nameof(PreviewHint)); } }
+    public double MasterVolume { get => S.MasterVolume * 100; set { S.MasterVolume = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }
+    public bool QuietMode { get => S.QuietMode; set { S.QuietMode = value; Changed(); OnPropertyChanged(); } }
+    public bool Atmosphere { get => S.Atmosphere; set { S.Atmosphere = value; Changed(); OnPropertyChanged(); } }
+    public double MaxVoices { get => S.MaxVoices; set { S.MaxVoices = (int)Math.Clamp(Math.Round(value), 2, 24); Changed(); OnPropertyChanged(); } }
+    public double CooldownMs { get => S.CooldownMs; set { S.CooldownMs = Math.Clamp(Math.Round(value / 10) * 10, 30, 2000); Changed(); OnPropertyChanged(); } }
+    public double Variation { get => S.Variation * 100; set { S.Variation = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }
+    public string SoundPackText => "ORIGINAL — synthesised by CYBERPSYCHOSIS (no samples). Replace individual cues with your own clips below.";
+    public string PreviewHint => S.Enabled ? "" : "Turn audio on to preview sounds.";
+
+    public ObservableCollection<CategoryRow> Categories { get; }
+    public ObservableCollection<CueRow> Cues { get; } = new();
+    public ObservableCollection<EffectVolumeRow> EffectVolumes { get; }
+    public ObservableCollection<ImportedClip> Clips { get; } = new();
+    public IReadOnlyList<ClipOption> Sources { get; private set; } = [new("", "GENERATED (original)")];
+    [ObservableProperty] private ImportedClip? _selectedClip;
+    [ObservableProperty] private string _status = "";
+
+    public string StatusText => Host.Audio.Ready ? Host.Audio.Status : "GENERATING SOUND PACK…";
+    public string VoicesText => $"{Host.Audio.ActiveVoices} / {S.MaxVoices} VOICES";
+    public double PeakValue => Math.Min(100, Host.Audio.Peak / AudioFormat.Ceiling * 100);
+    public string LibraryProblems => string.Join("\n", Host.Audio.Library.Problems);
+
+    internal void PreviewCue(string cue)
+    {
+        var r = Host.Audio.Preview(cue);
+        Status = r switch
+        {
+            TriggerResult.Played => $"Previewing {cue}.",
+            TriggerResult.Disabled => "Turn audio on to preview sounds.",
+            TriggerResult.UnknownCue => Host.Audio.Ready ? $"Unknown cue {cue}." : "The sound pack is still being generated…",
+            _ => $"Not played ({r}).",
+        };
+    }
+
+    [RelayCommand]
+    private void Import()
+    {
+        var dlg = new OpenFileDialog { Filter = "Audio (*.wav;*.mp3;*.flac;*.aiff;*.m4a)|*.wav;*.mp3;*.flac;*.aiff;*.aif;*.m4a|All files (*.*)|*.*" };
+        if (dlg.ShowDialog() != true) return;
+        if (!Dialogs.Confirm("Confirm you may use this recording",
+                $"Import '{System.IO.Path.GetFileName(dlg.FileName)}'?\n\nOnly import audio you made yourself or have permission/licence to use. CYBERPSYCHOSIS copies it into its own folder on this PC; it is never uploaded or shared. Max 30 s, 50 MB.",
+                "I HAVE THE RIGHTS — IMPORT"))
+            return;
+        try
+        {
+            var clip = Host.Audio.Library.Import(dlg.FileName, rightsConfirmed: true, licenseNote: "User confirmed rights at import");
+            RebuildSources();
+            Status = $"Imported '{clip.Name}' ({clip.DurationSeconds:0.0} s). Assign it to a cue below.";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or FormatException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            Status = "Import failed: " + ex.Message;
+            Log.Warn($"Audio import failed: {ex}");
+        }
+    }
+
+    [RelayCommand]
+    private void DeleteClip()
+    {
+        if (SelectedClip is not { } c) return;
+        if (!Dialogs.Confirm("Delete clip", $"Delete the imported clip '{c.Name}'? Cues using it fall back to the generated sound.", "DELETE", true)) return;
+        Host.Audio.Library.Delete(c.Id);
+        foreach (var k in S.CueAssignments.Where(kv => kv.Value == c.Id).Select(kv => kv.Key).ToList()) S.CueAssignments.Remove(k);
+        Changed();
+        RebuildSources();
+        Status = $"Deleted '{c.Name}'.";
+    }
+
+    [RelayCommand]
+    private void ResetLevels()
+    {
+        S.CategoryVolumes.Clear();
+        S.EffectVolumes.Clear();
+        Changed();
+        foreach (var c in Categories) c.RefreshVolume();
+        foreach (var e in EffectVolumes) e.RefreshVolume();
+        Status = "Category and effect volumes reset to 100 %.";
+    }
+
+    private void RebuildSources()
+    {
+        Clips.Clear();
+        foreach (var c in Host.Audio.Library.Clips) Clips.Add(c);
+        Sources = new[] { new ClipOption("", "GENERATED (original)") }
+            .Concat(Host.Audio.Library.Clips.Select(c => new ClipOption(c.Id, "IMPORTED: " + c.Name))).ToList();
+        OnPropertyChanged(nameof(Sources));
+        foreach (var r in Cues) r.RefreshSources();
+        OnPropertyChanged(nameof(LibraryProblems));
+    }
+
+    private void EnsureCues()
+    {
+        if (Cues.Count > 0 || Host.Audio.Engine is not { } e) return;
+        foreach (var f in e.Families.OrderBy(f => f.Category).ThenBy(f => f.Name)) Cues.Add(new CueRow(this, f));
+    }
+
+    public override void OnNavigatedTo() { EnsureCues(); base.OnNavigatedTo(); }
+    public override void OnSettingsReplaced() { base.OnSettingsReplaced(); foreach (var r in Cues) r.RefreshSources(); }
+
+    public override void Refresh()
+    {
+        EnsureCues();
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(VoicesText));
+        OnPropertyChanged(nameof(PeakValue));
+    }
+}

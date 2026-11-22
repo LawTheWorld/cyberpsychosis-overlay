@@ -250,6 +250,26 @@ public static class QaTools
         host.OnExperienceChanged();
         vm.SelectedNav = vm.Nav[0];
 
+        // Audio Studio (no preview, no session: nothing is played).
+        var audio = (AudioViewModel)vm.Nav.First(n => n.Key == "audio").Page;
+        for (var i = 0; i < 60 && !host.Audio.Ready; i++) { Pump(); Thread.Sleep(50); }
+        Check("sound pack generated", host.Audio.Ready && host.Audio.Engine!.Families.Count == Audio.SoundBank.Recipes.Count);
+        Check("audio is off by default in presets", !host.Profiles.Find("MEDIUM")!.Experience.Audio.Enabled);
+        audio.OnNavigatedTo();
+        Check("cue list populated", audio.Cues.Count == Audio.SoundBank.Recipes.Count);
+        audio.Enabled = true;
+        audio.MasterVolume = 30;
+        Check("enabling audio reaches the engine", host.Audio.Engine!.Enabled && Math.Abs(host.Audio.Engine.Mixer.MasterGain - 0.3f) < 1e-4);
+        audio.QuietMode = true;
+        Check("quiet mode lowers the mix", Math.Abs(host.Audio.Engine.Mixer.MasterGain - 0.075f) < 1e-4);
+        audio.QuietMode = false;
+        audio.Categories.First(c => c.Category == Audio.AudioCategory.Glitch).Volume = 40;
+        Check("category volume is stored in the profile", Math.Abs(host.Settings.Experience.Audio.CategoryVolumes["Glitch"] - 0.4) < 1e-9);
+        audio.Enabled = false;
+        Check("disabling audio silences the engine", !host.Audio.Engine.Enabled && host.Audio.Engine.Mixer.MasterGain == 0);
+        audio.ResetLevelsCommand.Execute(null);
+        Check("reset levels", host.Settings.Experience.Audio.CategoryVolumes.Count == 0);
+
         // Persistence across launches: save and load the settings file.
         host.SaveNow();
         var reloaded = new Core.Settings.SettingsStore(Core.Settings.AppPaths.SettingsFile).Load();

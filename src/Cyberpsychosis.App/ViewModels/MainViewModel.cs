@@ -26,7 +26,7 @@ public sealed partial class MainViewModel : ObservableObject
             new("timeline", "TIMELINE STUDIO", new TimelineViewModel(host)),
             new("displays", "APPEARANCE", new DisplaysViewModel(host)),
             new("performance", "PERFORMANCE", new PerformanceViewModel(host)),
-            new("audio", "AUDIO", new AudioViewModel(host)),
+            new("audio", "AUDIO STUDIO", new AudioViewModel(host)),
             new("settings", "SETTINGS", new SettingsViewModel(host)),
         ];
         _selectedNav = Nav[0];

@@ -788,12 +788,6 @@ public sealed partial class PerformanceViewModel : PageViewModel
     }
 }
 
-// ============================================================== AUDIO (not implemented yet)
-public sealed class AudioViewModel(ApplicationHost host) : PageViewModel(host)
-{
-    public override string Title => "AUDIO";
-    public override string Subtitle => "Optional original sound design — scheduled for Phase 8.";
-}
 
 // ============================================================== SETTINGS
 public sealed partial class SettingsViewModel : PageViewModel

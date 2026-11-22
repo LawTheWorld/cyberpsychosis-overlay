@@ -177,3 +177,10 @@ clamped on load; an unreadable file is backed up as `settings.json.corrupt-*` an
   reported in `EngineStats.LastTimelineEvent`. `AudioCue` event for the audio engine.
 - UI: `Controls/TimelineCanvas` (custom `FrameworkElement`, `ITimelineEditorHost`) + `TimelineViewModel`
   (undo/redo snapshots, inspector, transport; 30 Hz playhead polling of `EffectEngine.LivePlayhead`).
+
+## Audio (Milestone 5)
+
+New project `Cyberpsychosis.Audio` (net10.0, no Windows deps: DSP, sound pack, mixer, front end, cue map) and
+`App/Services/AudioService` + `AudioLibrary` (NAudio.Wasapi output, device notifications, imported clips). The
+engine reports audio moments through `IAudioEventSink` on the render thread; the sink only enqueues mixer
+commands. Details: docs/AUDIO.md.

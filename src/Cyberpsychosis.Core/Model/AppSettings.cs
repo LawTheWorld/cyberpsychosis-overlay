@@ -123,11 +123,56 @@ public sealed class EffectSettings
 }
 
 /// <summary>Persisted audio preferences. The audio engine itself is a Phase 8 item and is not implemented yet.</summary>
+/// <summary>
+/// Per-profile audio preferences. Off by default; conservative volume; a limiter keeps output below −1 dBFS.
+/// Windows' own volume is never changed — all gain is applied inside the app's mixer.
+/// </summary>
 public sealed class AudioSettings
 {
     public bool Enabled { get; set; }
+    /// <summary>0..1 (linear gain of the app's mix).</summary>
     public double MasterVolume { get; set; } = 0.2;
-    public AudioSettings Clone() => (AudioSettings)MemberwiseClone();
+    /// <summary>Quiet mode: −12 dB, fewer voices, longer cooldowns.</summary>
+    public bool QuietMode { get; set; }
+    /// <summary>Maximum simultaneous voices (2..24).</summary>
+    public int MaxVoices { get; set; } = 10;
+    /// <summary>Minimum time between two sounds of the same cue (ms, 30..2000).</summary>
+    public double CooldownMs { get; set; } = 120;
+    /// <summary>Random pitch/level variation 0..1 (0 = always identical playback rate and level).</summary>
+    public double Variation { get; set; } = 0.5;
+    /// <summary>Optional quiet background texture (off by default; never forced in games).</summary>
+    public bool Atmosphere { get; set; }
+    /// <summary>Sound pack id ("original" = the built-in synthesised pack).</summary>
+    public string SoundPack { get; set; } = "original";
+    /// <summary>Category name → volume 0..1.5 (missing = 1).</summary>
+    public Dictionary<string, double> CategoryVolumes { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Effect id → volume 0..1.5 (missing = 1; 0 silences that effect's sound).</summary>
+    public Dictionary<string, double> EffectVolumes { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Cue id → imported clip id (replaces the generated sound for that cue).</summary>
+    public Dictionary<string, string> CueAssignments { get; set; } = new(StringComparer.Ordinal);
+
+    public AudioSettings Clone() => new()
+    {
+        Enabled = Enabled, MasterVolume = MasterVolume, QuietMode = QuietMode, MaxVoices = MaxVoices, CooldownMs = CooldownMs,
+        Variation = Variation, Atmosphere = Atmosphere, SoundPack = SoundPack,
+        CategoryVolumes = new(CategoryVolumes ?? new(), StringComparer.Ordinal),
+        EffectVolumes = new(EffectVolumes ?? new(), StringComparer.Ordinal),
+        CueAssignments = new(CueAssignments ?? new(), StringComparer.Ordinal),
+    };
+
+    public AudioSettings Sanitize()
+    {
+        static double C(double v, double lo, double hi, double fb) => double.IsFinite(v) ? Math.Clamp(v, lo, hi) : fb;
+        MasterVolume = C(MasterVolume, 0, 1, 0.2);
+        MaxVoices = Math.Clamp(MaxVoices, 2, 24);
+        CooldownMs = C(CooldownMs, 30, 2000, 120);
+        Variation = C(Variation, 0, 1, 0.5);
+        SoundPack = string.IsNullOrWhiteSpace(SoundPack) ? "original" : SoundPack;
+        CategoryVolumes = new((CategoryVolumes ?? new()).Where(kv => kv.Key is not null).ToDictionary(kv => kv.Key, kv => C(kv.Value, 0, 1.5, 1)), StringComparer.Ordinal);
+        EffectVolumes = new((EffectVolumes ?? new()).Where(kv => kv.Key is not null).ToDictionary(kv => kv.Key, kv => C(kv.Value, 0, 1.5, 1)), StringComparer.Ordinal);
+        CueAssignments = new((CueAssignments ?? new()).Where(kv => kv.Key is not null && !string.IsNullOrWhiteSpace(kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal);
+        return this;
+    }
 }
 
 public sealed class GlobalSettings

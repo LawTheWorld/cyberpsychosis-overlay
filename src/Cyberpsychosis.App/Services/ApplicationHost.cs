@@ -48,6 +48,8 @@ public sealed class ApplicationHost : IDisposable
     public OverlayManager Overlay { get; private set; }
     /// <summary>Manual Sandevistan state machine (thread-safe). Driven on the render thread by the engine.</summary>
     public SandevistanController Sandevistan { get; } = new();
+    /// <summary>Audio engine + device output (off unless enabled in the profile).</summary>
+    public AudioService Audio { get; private set; } = null!;
     public HotkeySettings? ActiveSandevistanHotkey => _sandevistanHotkey?.Active;
     public HotkeySettings? ActiveHotkey => _hotkeys?.Active;
     public HotkeySettings? ActivePauseHotkey => _pauseHotkey?.Active;
@@ -100,6 +102,9 @@ public sealed class ApplicationHost : IDisposable
         Engine = new EffectEngine(Registry, EngineConfig.Build(Settings, Registry));
         Sandevistan.ToggleEndsEarly = Settings.Global.Sandevistan.ToggleEndsEarly;
         Engine.AttachSandevistan(Sandevistan);
+        Audio = new AudioService();
+        Audio.Apply(Settings.Experience.Audio);
+        Engine.Audio = Audio;
         Overlay = new OverlayManager(Engine, OverlayOptions.From(Settings.Global));
         Overlay.StateChanged += OnOverlayStateChanged;
 
@@ -155,6 +160,7 @@ public sealed class ApplicationHost : IDisposable
         Engine.Enqueue(new EngineCommand(EngineCommandKind.StartSession));
         Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
         Overlay.EnsureRunning();
+        Audio.SessionStarted();
         Log.Info("Effects started.");
         SessionStateChanged?.Invoke();
     }
@@ -163,6 +169,7 @@ public sealed class ApplicationHost : IDisposable
     {
         SessionRequested = false;
         _paused = false;
+        Audio.SessionStopped();
         Engine.Enqueue(new EngineCommand(EngineCommandKind.StopAll));
         if (!Overlay.Stop(TimeSpan.FromMilliseconds(1500))) Escalate("stop");
         Log.Info("Effects stopped.");
@@ -181,6 +188,7 @@ public sealed class ApplicationHost : IDisposable
         _paused = true;
         Engine.Enqueue(new EngineCommand(EngineCommandKind.Pause));
         Sandevistan.Pause();
+        Audio.Pause();
         Overlay.Wake();
         Log.Info("Effects paused.");
         SessionStateChanged?.Invoke();
@@ -193,6 +201,7 @@ public sealed class ApplicationHost : IDisposable
         _paused = false;
         Engine.Enqueue(new EngineCommand(EngineCommandKind.Resume));
         Sandevistan.Resume();
+        Audio.Resume();
         Overlay.EnsureRunning();
         Log.Info("Effects resumed.");
         SessionStateChanged?.Invoke();
@@ -309,6 +318,7 @@ public sealed class ApplicationHost : IDisposable
         try
         {
             Log.Warn($"EMERGENCY STOP ({source}).");
+            Audio?.EmergencyStop(); // silent from the next audio block
             Sandevistan.EmergencyStop();
             Engine.Enqueue(new EngineCommand(EngineCommandKind.StopAll));
             if (!Overlay.Stop(TimeSpan.FromMilliseconds(1500))) Escalate("emergency stop");
@@ -418,6 +428,7 @@ public sealed class ApplicationHost : IDisposable
     {
         var cfg = EngineConfig.Build(Settings, Registry);
         Engine.Publish(cfg);
+        Audio?.Apply(Settings.Experience.Audio);
         Overlay.Wake();
         ConfigPublished?.Invoke(cfg);
     }
@@ -642,6 +653,7 @@ public sealed class ApplicationHost : IDisposable
         _pauseHotkey = null;
         _sandevistanHotkey?.Dispose();
         _sandevistanHotkey = null;
+        try { Audio?.Dispose(); } catch (Exception ex) { Log.Warn($"Audio shutdown: {ex.Message}"); }
     }
 
     public void Dispose()

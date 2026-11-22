@@ -78,3 +78,10 @@ only when you press it.
   `RegisterHotKey` like the emergency stop and never intercepts other keys.
 - Coordinated events cannot bypass the photosensitivity rules: stage spawns go through the same
   flash guard, opacity caps and a hard instance cap. After each event the screen is forced stable.
+
+## Audio
+
+Off by default; conservative default volume; a limiter keeps output at or below −1 dBFS. The app never changes the
+Windows or device volume and never takes exclusive access to a device. Bursts are rate-limited and dropped, never
+queued. Pause fades out, Stop fades in 40 ms, the emergency stop silences the next audio block. Background
+atmosphere only plays during a session and only when enabled. Imported clips stay on the PC.

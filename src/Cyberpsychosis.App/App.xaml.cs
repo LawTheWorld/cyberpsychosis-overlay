@@ -96,6 +96,30 @@ public partial class App : Application
             });
             return;
         }
+        var audioCheckIdx = Array.IndexOf(e.Args, "--audio-check");
+        if (audioCheckIdx >= 0 && audioCheckIdx + 1 < e.Args.Length)
+        {
+            var file = e.Args[audioCheckIdx + 1];
+            Task.Run(() =>
+            {
+                try { System.IO.File.WriteAllText(file, AudioQa.DeviceCheck()); }
+                catch (Exception ex) { System.IO.File.WriteAllText(file, "AUDIO CHECK CRASHED: " + ex); }
+                Dispatcher.BeginInvoke(ExitApplication);
+            });
+            return;
+        }
+        var exportIdx = Array.IndexOf(e.Args, "--export-sounds");
+        if (exportIdx >= 0 && exportIdx + 1 < e.Args.Length)
+        {
+            var dir = e.Args[exportIdx + 1];
+            Task.Run(() =>
+            {
+                try { AudioQa.ExportSounds(dir); }
+                catch (Exception ex) { Log.Error("Sound export failed", ex); }
+                Dispatcher.BeginInvoke(ExitApplication);
+            });
+            return;
+        }
         var selftestIdx = Array.IndexOf(e.Args, "--selftest");
         if (selftestIdx >= 0 && selftestIdx + 1 < e.Args.Length)
         {

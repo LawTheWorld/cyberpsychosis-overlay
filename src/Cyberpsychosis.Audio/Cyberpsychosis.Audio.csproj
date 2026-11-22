@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Cyberpsychosis.Audio</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cyberpsychosis.Core\Cyberpsychosis.Core.csproj" />
+    <InternalsVisibleTo Include="Cyberpsychosis.Tests" />
+  </ItemGroup>
+</Project>

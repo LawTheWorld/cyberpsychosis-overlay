@@ -179,7 +179,7 @@ public sealed class SettingsStore
         if (i.RandomMax < i.RandomMin) (i.RandomMin, i.RandomMax) = (i.RandomMax, i.RandomMin);
         i.RandomChangeSeconds = Clamp(i.RandomChangeSeconds, 5, 3600, 45);
         i.TransitionSeconds = Clamp(i.TransitionSeconds, 0.5, 120, 6);
-        e.Audio.MasterVolume = Clamp(e.Audio.MasterVolume, 0, 1, 0.2);
+        e.Audio.Sanitize();
         // Rebuild with an ordinal comparer in case the deserializer created a default dictionary.
         e.Effects = new Dictionary<string, EffectSettings>(
             e.Effects.Where(kv => kv.Value is not null), StringComparer.Ordinal);
