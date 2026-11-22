@@ -18,5 +18,6 @@ public static class AdvancedEffects
         r.Register(new FrameCollapseEffect());
         r.Register(new PixelBleedingEffect());
         r.Register(new TemporalEchoEffect());
+        r.Register(new DataRotEffect());
     }
 }

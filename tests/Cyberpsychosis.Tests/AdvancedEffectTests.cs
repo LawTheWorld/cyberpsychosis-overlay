@@ -203,6 +203,23 @@ public class AdvancedEffectTests
     }
 
     [Fact]
+    public void DataRot_SpreadsThenRecedes()
+    {
+        var engine = EngineFor(DataRotEffect.Id, e => { e.Values[ParamKeys.Duration] = 6; e.Values[ParamKeys.Strength] = 1; e.Values["spread"] = 1; }, seed: 41);
+        engine.Spawn(_registry.Find(DataRotEffect.Id)!, TestHelpers.Primary);
+        var batch = new QuadBatch(4096);
+        int DarkCells() => batch.AsSpan().ToArray().Count(q => q.Mode == ShaderMode.Solid && q.Color.X < 0.05f && q.Color.Z < 0.05f);
+        RenderFrames(engine, 30, batch);   // 0.5 s
+        var early = DarkCells();
+        RenderFrames(engine, 210, batch);  // 4.0 s: full spread
+        var peak = DarkCells();
+        RenderFrames(engine, 90, batch);   // 5.5 s: receding
+        var late = DarkCells();
+        Assert.True(peak > early * 2, $"early {early}, peak {peak}");
+        Assert.True(late < peak, $"late {late}, peak {peak}");
+    }
+
+    [Fact]
     public void FrameCollapse_TilesShrinkThenRestore_AndStaySmall()
     {
         float Area(int frames)
