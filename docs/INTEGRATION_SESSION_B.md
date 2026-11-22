@@ -107,9 +107,9 @@ new code for them.
 
 ## 3. Advanced effects — merge notes
 
-- X1–X8 need nothing from A: they register through `AdvancedEffects`, get GUI cards from their
+- X1–X12 need nothing from A: they register through `AdvancedEffects`, get GUI cards from their
   `ParameterDescriptor`s and pass the generic `SafetyRenderTests`.
-- **Presets**: per-tier values for S1 and X1–X8 live in `Effects/Presets/AdvancedPresetValues.cs`. In A's
+- **Presets**: per-tier values for S1 and X1–X12 live in `Effects/Presets/AdvancedPresetValues.cs`. In A's
   `BuiltInPresets.Make(...)`, right after `tweak(e);` (before A's clamp loop), add:
   ```csharp
   AdvancedPresetValues.Apply(name, e);                       // Session B effects for LOW/MEDIUM/HIGH/CYBERPSYCHO
