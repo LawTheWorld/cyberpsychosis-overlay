@@ -4,10 +4,12 @@ using Cyberpsychosis.Core.Instability;
 using Cyberpsychosis.Core.Rendering;
 using Cyberpsychosis.Core.Safety;
 using Cyberpsychosis.Core.Util;
+using Cyberpsychosis.Effects.Episodes;
+using Cyberpsychosis.Effects.Sandevistan;
 
 namespace Cyberpsychosis.Effects.Engine;
 
-public enum EngineCommandKind { StartSession, StopSession, StopAll, Preview, StopPreview, ClearInstances, Pause, Resume, TriggerEvent }
+public enum EngineCommandKind { StartSession, StopSession, StopAll, Preview, StopPreview, ClearInstances, Pause, Resume, TriggerEvent, TriggerEpisode }
 
 public readonly record struct EngineCommand(EngineCommandKind Kind, string? EffectId = null, string? SurfaceDevice = null);
 
@@ -28,6 +30,8 @@ public sealed record EngineStats
     public PacingPhase Phase { get; init; }
     public long EventsStarted { get; init; }
     public ForegroundContext Context { get; init; }
+    /// <summary>Name of the Cyberpsychosis episode currently running, or null.</summary>
+    public string? ActiveEpisode { get; init; }
     public int TrackedWindows { get; init; }
     public static readonly EngineStats Empty = new();
 }
@@ -51,6 +55,9 @@ public sealed class EffectEngine
     private readonly AnomalyDirector _director;
     private readonly Func<string, DisplaySurface, double, double?, RectF?, long?, bool> _stageSpawn;
     private readonly Action _stabilize;
+    private readonly EpisodeScheduler _episodes;
+    private readonly EngineEpisodeSink _episodeSink;
+    private SandevistanDriver? _sandevistan;
     private volatile WindowSnapshot _windows = WindowSnapshot.Empty;
     private EngineConfig _config;
     private EngineConfig? _pendingConfig;
@@ -71,7 +78,19 @@ public sealed class EffectEngine
         _director = new AnomalyDirector(_rng);
         _stageSpawn = SpawnStageCallback;
         _stabilize = Stabilize;
+        _episodes = new EpisodeScheduler(_rng);
+        _episodeSink = new EngineEpisodeSink(this, registry);
     }
+
+    /// <summary>Episode scheduler (render thread).</summary>
+    public EpisodeScheduler Episodes => _episodes;
+
+    /// <summary>
+    /// Connects the manual Sandevistan controller. The engine then drives its visual every tick (after the
+    /// scheduler), so StopAll / emergency stop also end the engagement. Call once, before the render thread starts.
+    /// </summary>
+    public void AttachSandevistan(SandevistanController controller)
+        => _sandevistan = new SandevistanDriver(controller, this, _registry);
 
     public bool SessionActive { get; private set; }
     /// <summary>Session is running but hidden and frozen (instability, timers and instances preserved).</summary>
@@ -144,10 +163,16 @@ public sealed class EffectEngine
             }
             else
             {
-                _director.Update(_now, dt, _config, _instability.Current, surfaces, _windows, _stageSpawn, _stabilize);
+                // Episodes and director events never overlap: the director only runs while no episode is
+                // running or recovering, and the episode sink is not ready while the director owns the screen.
+                if (_episodes.PhaseAt(_now) == EpisodePhase.Idle)
+                    _director.Update(_now, dt, _config, _instability.Current, surfaces, _windows, _stageSpawn, _stabilize);
+                _episodes.Update(_now, dt, _config.Episodes, _instability.Current, _config.MasterFrequency, surfaces, _episodeSink);
                 Schedule(dt, surfaces);
             }
         }
+
+        _sandevistan?.Update(surfaces);
 
         PublishStats();
     }
@@ -199,6 +224,7 @@ public sealed class EffectEngine
             case EngineCommandKind.StopAll:
                 SessionActive = false;
                 Paused = false;
+                _episodes.EmergencyStop();
                 _pendingPreviews.Clear();
                 _instances.Clear();
                 break;
@@ -214,6 +240,9 @@ public sealed class EffectEngine
                 break;
             case EngineCommandKind.Pause:
                 if (SessionActive) Paused = true;
+                // Cue times are engine time, which keeps running while paused: end the episode so its
+                // remaining cues cannot all fire at once on resume.
+                if (Paused) _episodes.Cancel(_now, _episodeSink);
                 break;
             case EngineCommandKind.Resume:
                 Paused = false;
@@ -222,6 +251,10 @@ public sealed class EffectEngine
                 if (cmd.EffectId is not null && SessionActive && !Paused)
                     _director.Trigger(cmd.EffectId, _now, surfaces, _windows);
                 break;
+            case EngineCommandKind.TriggerEpisode:
+                if (cmd.EffectId is not null && SessionActive && !Paused && _director.ActiveEvent is null)
+                    _episodes.Trigger(cmd.EffectId, _now, surfaces, _episodeSink);
+                break;
         }
     }
 
@@ -229,6 +262,7 @@ public sealed class EffectEngine
     {
         SessionActive = false;
         Paused = false;
+        _episodes.EmergencyStop();
         foreach (var i in _instances) if (!i.IsPreview) i.Cancel();
     }
 
@@ -272,7 +306,8 @@ public sealed class EffectEngine
     private void Schedule(double dt, IReadOnlyList<DisplaySurface> surfaces)
     {
         // While an event runs it owns the screen; afterwards the recovery period holds it stable.
-        if (surfaces.Count == 0 || _now < _globalCooldownUntil || _director.ActiveEvent is not null || _director.Recovering(_now)) return;
+        if (surfaces.Count == 0 || _now < _globalCooldownUntil || _director.ActiveEvent is not null || _director.Recovering(_now)
+            || _episodes.PhaseAt(_now) != EpisodePhase.Idle) return;
 
         var budget = Math.Max(1, (int)Math.Ceiling(_config.MaxSimultaneous * Math.Clamp(Quality, 0.3, 1)));
         var running = 0;
@@ -381,7 +416,8 @@ public sealed class EffectEngine
     /// <summary>Sudden stabilisation: every running scheduled instance snaps away (0.2 s cancel fade).</summary>
     private void Stabilize()
     {
-        foreach (var i in _instances) if (!i.IsPreview) i.Cancel();
+        // The manual Sandevistan is user-controlled: an event's stabilisation must not end it.
+        foreach (var i in _instances) if (!i.IsPreview && i.Id != SandevistanEffect.Id) i.Cancel();
     }
 
     private void PublishStats()
@@ -391,7 +427,8 @@ public sealed class EffectEngine
             && Math.Abs(old.InstabilityLevel - _instability.Current) < 0.05 && Math.Abs(old.SessionSeconds - _sessionSeconds) < 0.25
             && old.SessionLimitReached == _sessionLimitReached && old.PreviewActive == HasPreview
             && old.Paused == Paused && ReferenceEquals(old.ActiveEvent, _director.ActiveEvent?.Name) && old.Phase == _director.Phase
-            && old.Context == _windows.Context && old.TrackedWindows == _windows.Count)
+            && old.Context == _windows.Context && old.TrackedWindows == _windows.Count
+            && ReferenceEquals(old.ActiveEpisode, _episodes.Active?.Name))
             return; // avoid allocating a new snapshot every frame
         var ids = _instances.Count == 0 ? Array.Empty<string>() : _instances.Select(i => i.Id).Distinct().ToArray();
         _stats = new EngineStats
@@ -410,6 +447,7 @@ public sealed class EffectEngine
             EventsStarted = _director.EventsStarted,
             Context = _windows.Context,
             TrackedWindows = _windows.Count,
+            ActiveEpisode = _episodes.Active?.Name,
         };
     }
 }

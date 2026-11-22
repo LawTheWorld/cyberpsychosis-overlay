@@ -16,6 +16,7 @@ public sealed class GlobalHotkeyService : IDisposable
     private const int HotkeyId = 0xC9B1;
     private const uint WM_REGISTER = WM_APP + 1;
     private const uint WM_SHUTDOWN = WM_APP + 2;
+    private const uint WM_UNREGISTER = WM_APP + 3;
 
     /// <summary>Tried in order if the requested hotkey is already taken by another application.</summary>
     public static readonly HotkeySettings[] Fallbacks =
@@ -76,6 +77,12 @@ public sealed class GlobalHotkeyService : IDisposable
         return tcs.Task.Wait(TimeSpan.FromSeconds(3)) ? tcs.Task.Result : null;
     }
 
+    /// <summary>Releases the current hotkey (if any). Used by optional hotkeys the user switched off.</summary>
+    public void Unregister()
+    {
+        if (_threadId != 0) PostThreadMessageW(_threadId, WM_UNREGISTER, 0, 0);
+    }
+
     private void Loop()
     {
         _threadId = GetCurrentThreadId();
@@ -91,6 +98,11 @@ public sealed class GlobalHotkeyService : IDisposable
                     break;
                 case WM_REGISTER:
                     while (_requests.TryDequeue(out var r)) r.Tcs.TrySetResult(DoRegister(r.Request));
+                    break;
+                case WM_UNREGISTER:
+                    if (_registered) UnregisterHotKey(0, HotkeyId);
+                    _registered = false;
+                    Active = null;
                     break;
                 case WM_SHUTDOWN:
                     if (_registered) UnregisterHotKey(0, HotkeyId);

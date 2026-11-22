@@ -7,6 +7,8 @@ using Cyberpsychosis.Core.Profiles;
 using Cyberpsychosis.Core.Settings;
 using Cyberpsychosis.Effects.Engine;
 using Cyberpsychosis.Effects.Presets;
+using Cyberpsychosis.Effects.Sandevistan;
+using Cyberpsychosis.Core.Sandevistan;
 using Cyberpsychosis.Overlay;
 using Cyberpsychosis.Platform.Windows;
 
@@ -24,6 +26,7 @@ public sealed class ApplicationHost : IDisposable
     private readonly DispatcherTimer _saveTimer;
     private GlobalHotkeyService? _hotkeys;
     private GlobalHotkeyService? _pauseHotkey;
+    private GlobalHotkeyService? _sandevistanHotkey;
     private int _emergencyInProgress;
 
     public ApplicationHost(Dispatcher ui)
@@ -42,6 +45,9 @@ public sealed class ApplicationHost : IDisposable
     public AppSettings Settings { get; private set; }
     public EffectEngine Engine { get; private set; }
     public OverlayManager Overlay { get; private set; }
+    /// <summary>Manual Sandevistan state machine (thread-safe). Driven on the render thread by the engine.</summary>
+    public SandevistanController Sandevistan { get; } = new();
+    public HotkeySettings? ActiveSandevistanHotkey => _sandevistanHotkey?.Active;
     public HotkeySettings? ActiveHotkey => _hotkeys?.Active;
     public HotkeySettings? ActivePauseHotkey => _pauseHotkey?.Active;
     public bool SessionRequested { get; private set; }
@@ -90,6 +96,8 @@ public sealed class ApplicationHost : IDisposable
         catch (Exception ex) { Log.Warn($"Could not read startup registration: {ex.Message}"); }
 
         Engine = new EffectEngine(Registry, EngineConfig.Build(Settings, Registry));
+        Sandevistan.ToggleEndsEarly = Settings.Global.Sandevistan.ToggleEndsEarly;
+        Engine.AttachSandevistan(Sandevistan);
         Overlay = new OverlayManager(Engine, OverlayOptions.From(Settings.Global));
         Overlay.StateChanged += OnOverlayStateChanged;
 
@@ -106,6 +114,9 @@ public sealed class ApplicationHost : IDisposable
         _pauseHotkey.Pressed += () => _ui.BeginInvoke(TogglePause);
         if (_pauseHotkey.Register(Settings.Global.PauseHotkey, allowFallbacks: false) is null)
             Log.Warn($"Pause hotkey {Settings.Global.PauseHotkey} unavailable; pause stays available in the dashboard and tray.");
+        _sandevistanHotkey = new GlobalHotkeyService("Sandevistan");
+        _sandevistanHotkey.Pressed += () => _ui.BeginInvoke(ActivateSandevistan);
+        RegisterSandevistanHotkey();
         SaveNow();
     }
 
@@ -145,6 +156,7 @@ public sealed class ApplicationHost : IDisposable
         if (!SessionRequested || IsPaused) return;
         _paused = true;
         Engine.Enqueue(new EngineCommand(EngineCommandKind.Pause));
+        Sandevistan.Pause();
         Overlay.Wake();
         Log.Info("Effects paused.");
         SessionStateChanged?.Invoke();
@@ -156,9 +168,64 @@ public sealed class ApplicationHost : IDisposable
         if (!SessionRequested || !IsPaused) return;
         _paused = false;
         Engine.Enqueue(new EngineCommand(EngineCommandKind.Resume));
+        Sandevistan.Resume();
         Overlay.EnsureRunning();
         Log.Info("Effects resumed.");
         SessionStateChanged?.Invoke();
+    }
+
+    // ---------------------------------------------------------------- Sandevistan
+
+    /// <summary>Hotkey/UI/tray activation. Starts the overlay (like a preview) when the engagement begins.</summary>
+    public void ActivateSandevistan()
+    {
+        if (IsShuttingDown) return;
+        var r = Sandevistan.RequestActivate();
+        if (r == SandevistanRequestResult.Activated)
+        {
+            Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
+            Overlay.EnsureRunning();
+        }
+        Log.Info($"Sandevistan activation request: {r}.");
+    }
+
+    public void DeactivateSandevistan() => Sandevistan.RequestDeactivate();
+
+    private void RegisterSandevistanHotkey()
+    {
+        if (_sandevistanHotkey is null) return;
+        var sv = Settings.Global.Sandevistan;
+        if (!sv.HotkeyEnabled) { _sandevistanHotkey.Unregister(); return; }
+        if (_sandevistanHotkey.Register(sv.Hotkey, allowFallbacks: false) is null)
+            Log.Warn($"Sandevistan hotkey {sv.Hotkey} unavailable; activation stays available in the app and tray.");
+    }
+
+    /// <summary>Applies Sandevistan hotkey/behaviour changes from the UI.</summary>
+    public bool SetSandevistanHotkey(HotkeySettings hk)
+    {
+        if (_sandevistanHotkey is null) return false;
+        if (SandevistanSettings.SameCombination(hk, Settings.Global.EmergencyHotkey) || SandevistanSettings.SameCombination(hk, Settings.Global.PauseHotkey))
+            return false;
+        var ok = _sandevistanHotkey.RegisterExact(hk);
+        if (ok is null) return false;
+        Settings.Global.Sandevistan.Hotkey = ok;
+        SaveNow();
+        return true;
+    }
+
+    public void OnSandevistanSettingsChanged()
+    {
+        Sandevistan.ToggleEndsEarly = Settings.Global.Sandevistan.ToggleEndsEarly;
+        RegisterSandevistanHotkey();
+        ScheduleSave();
+    }
+
+    /// <summary>Runs a Cyberpsychosis episode now (session must be active and unpaused).</summary>
+    public void TriggerEpisode(string episodeId)
+    {
+        if (!SessionRequested || IsPaused) return;
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.TriggerEpisode, episodeId));
+        Overlay.Wake();
     }
 
     public void TogglePause()
@@ -187,6 +254,7 @@ public sealed class ApplicationHost : IDisposable
         try
         {
             Log.Warn($"EMERGENCY STOP ({source}).");
+            Sandevistan.EmergencyStop();
             Engine.Enqueue(new EngineCommand(EngineCommandKind.StopAll));
             if (!Overlay.Stop(TimeSpan.FromMilliseconds(1500))) Escalate("emergency stop");
             _ui.BeginInvoke(() =>
@@ -417,6 +485,8 @@ public sealed class ApplicationHost : IDisposable
         _hotkeys = null;
         _pauseHotkey?.Dispose();
         _pauseHotkey = null;
+        _sandevistanHotkey?.Dispose();
+        _sandevistanHotkey = null;
     }
 
     public void Dispose()

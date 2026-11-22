@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using Cyberpsychosis.Core.Episodes;
+using Cyberpsychosis.Core.Sandevistan;
 
 namespace Cyberpsychosis.Core.Model;
 
@@ -47,6 +49,9 @@ public sealed class ExperienceSettings
     /// <summary>Screen coverage, 0.1..1: scales the size of regions that effects corrupt.</summary>
     public double Coverage { get; set; } = 0.5;
 
+    /// <summary>Cyberpsychosis episodes (data-driven multi-effect sequences). Missing in old JSON → disabled.</summary>
+    public EpisodeSettings Episodes { get; set; } = new();
+
     public ExperienceSettings Clone() => new()
     {
         MasterIntensity = MasterIntensity,
@@ -58,6 +63,7 @@ public sealed class ExperienceSettings
         Audio = Audio.Clone(),
         Events = Events.Clone(),
         Coverage = Coverage,
+        Episodes = (Episodes ?? new EpisodeSettings()).Clone(),
     };
 }
 
@@ -129,6 +135,8 @@ public sealed class GlobalSettings
     public HotkeySettings PauseHotkey { get; set; } = new() { Key = "F10" };
     public DisplaySettings Display { get; set; } = new();
     public GeneralSettings General { get; set; } = new();
+    /// <summary>Sandevistan activation hotkey and behaviour (timing/look live in the effect card).</summary>
+    public SandevistanSettings Sandevistan { get; set; } = new();
 }
 
 public enum QualityPreset { Low, Balanced, High }

@@ -119,6 +119,7 @@ public sealed class SettingsStore
         g.Safety.SessionLimitMinutes = Clamp(g.Safety.SessionLimitMinutes, 0, 24 * 60, 120);
         if (string.IsNullOrWhiteSpace(g.EmergencyHotkey.Key)) g.EmergencyHotkey = new HotkeySettings();
         if (string.IsNullOrWhiteSpace(g.PauseHotkey.Key)) g.PauseHotkey = new HotkeySettings { Key = "F10" };
+        g.Sandevistan = (g.Sandevistan ?? new()).Sanitize(g.EmergencyHotkey, g.PauseHotkey);
         return s;
     }
 
@@ -128,6 +129,7 @@ public sealed class SettingsStore
         e.Effects ??= new(StringComparer.Ordinal);
         e.Audio ??= new();
         e.Events ??= new();
+        e.Episodes = (e.Episodes ?? new()).Sanitize();
         e.Coverage = Clamp(e.Coverage, 0.1, 1, 0.5);
         e.Events.Frequency = Clamp(e.Events.Frequency, 0, 6, 0.6);
         e.Events.Intensity = Clamp(e.Events.Intensity, 0.2, 1.5, 0.8);

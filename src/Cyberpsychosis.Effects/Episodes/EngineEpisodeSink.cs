@@ -4,12 +4,10 @@ using Cyberpsychosis.Effects.Engine;
 namespace Cyberpsychosis.Effects.Episodes;
 
 /// <summary>
-/// Episode sink for this branch's engine: cues spawn through <see cref="EffectEngine.Spawn"/>, so the flash
-/// guard, opacity caps and <c>StopAll</c> apply. Limitations on this branch (no engine API for them yet):
-/// the per-cue strength scale and duration are not applied — instances use their card's strength and
-/// duration. After the Session A merge, replace this with an adapter over A's
-/// <c>EffectEngine.SpawnStage(id, surface, strengthScale, duration, focus, window)</c>, which supports both.
-/// Render thread only.
+/// Episode sink over the engine's stage API: cues spawn through <see cref="EffectEngine.SpawnStage"/>, so the
+/// flash guard, opacity caps, hard instance cap and <c>StopAll</c> apply, and the per-cue strength scale and
+/// duration are honoured. Not ready while the anomaly director owns the screen (event or recovery), so
+/// episodes and director events never overlap. Render thread only.
 /// </summary>
 public sealed class EngineEpisodeSink : IEpisodeSink
 {
@@ -26,7 +24,8 @@ public sealed class EngineEpisodeSink : IEpisodeSink
     /// <summary>Hard cap on running instances while an episode fires (same idea as A's stage cap).</summary>
     public int InstanceCap => Math.Min(16, _engine.Config.MaxSimultaneous + 4);
 
-    public bool Ready => _engine.SessionActive;
+    public bool Ready => _engine.SessionActive && !_engine.Paused
+                         && _engine.Director.ActiveEvent is null && !_engine.Director.Recovering(_engine.Now);
 
     public bool IsAvailable(string effectId)
     {
@@ -43,7 +42,7 @@ public sealed class EngineEpisodeSink : IEpisodeSink
         var list = _engine.Instances;
         for (var i = 0; i < list.Count; i++) if (!list[i].IsPreview && !list[i].Cancelled) running++;
         if (running >= InstanceCap) return false;
-        var inst = _engine.Spawn(_registry.Find(effectId)!, surface);
+        var inst = _engine.SpawnStage(effectId, surface, strengthScale, duration, null, null);
         if (inst is null) return false;
         Prune();
         if (_spawned.Count < _spawned.Capacity) _spawned.Add(inst);

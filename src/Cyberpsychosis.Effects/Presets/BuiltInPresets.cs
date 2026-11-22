@@ -145,6 +145,8 @@ public static class BuiltInPresets
         };
         registry.NormalizeExperience(e);
         tweak(e);
+        AdvancedPresetValues.Apply(name, e);              // Sandevistan + X1–X12 per tier
+        e.Episodes = AdvancedPresetValues.EpisodesFor(name);
         foreach (var def in registry.All) def.Metadata.Normalize(e.Effects[def.Metadata.Id]); // clamp tweaks
         return new Profile { Name = name, Description = description, Experience = e, BuiltIn = true };
     }

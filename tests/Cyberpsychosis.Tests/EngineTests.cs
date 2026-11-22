@@ -96,6 +96,7 @@ public class EngineTests
             x.Experience.MaxSimultaneousEffects = 2;
             x.Experience.GlobalCooldownSeconds = 0;
             x.Experience.Events.Enabled = false; // scheduler only; event caps are tested in DirectorTests
+            x.Experience.Episodes.Enabled = false; // episode cues use the stage cap (EpisodeTests)
             foreach (var e in x.Experience.Effects.Values) { e.Values[ParamKeys.Cooldown] = 0; e.Values[ParamKeys.Frequency] = 20; }
         });
         var engine = TestHelpers.Engine(_registry, s);
