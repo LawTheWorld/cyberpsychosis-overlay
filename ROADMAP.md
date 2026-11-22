@@ -39,10 +39,10 @@ docs/INTEGRATION_SESSION_B.md.
 - ✅ Sandevistan state machine, visual (S1) and render-thread driver, with tests (unit level)
 - ⬜ Sandevistan wiring in the host (hotkey, settings, emergency stop, pause) — Session A, per the integration guide
 - ✅ Sandevistan effect slow-down applied to other effects (engine `TimeScale` hook, isolated commit)
-- ✅ Advanced effects X1 Reality Desync, X2 Chromatic Shockwave, X3 Signal Decay, X4 Frame Collapse (tests pass; not yet checked on screen)
+- ✅ Advanced effects X1 Reality Desync, X2 Chromatic Shockwave, X3 Signal Decay, X4 Frame Collapse, X5 Pixel Bleeding, X6 Temporal Echo, X7 Data Rot, X8 Phantom Diagnostics (tests pass; not yet checked on screen)
 - ✅ Cyberpsychosis episodes: six episodes, seeded scheduler, engine sink (host wiring pending — Session A)
 - ✅ LOW/MEDIUM/HIGH/CYBERPSYCHO values for the new effects and episodes (one-line hook for A pending)
-- ⬜ X5–X12, existing-effect improvements
+- ⬜ X9–X12, existing-effect improvements
 
 ## Phase 4 — Window awareness ⬜
 

@@ -16,7 +16,16 @@ public class AdvancedPresetTests
     private readonly EffectRegistry _registry = EffectRegistry.CreateDefault();
 
     private static readonly string[] SessionBIds =
-        [SandevistanEffect.Id, RealityDesyncEffect.Id, ChromaticShockwaveEffect.Id, SignalDecayEffect.Id, FrameCollapseEffect.Id];
+        [SandevistanEffect.Id, RealityDesyncEffect.Id, ChromaticShockwaveEffect.Id, SignalDecayEffect.Id, FrameCollapseEffect.Id,
+         PixelBleedingEffect.Id, TemporalEchoEffect.Id, DataRotEffect.Id, PhantomDiagnosticsEffect.Id];
+
+    [Fact]
+    public void EveryRegisteredSessionBEffect_HasPresetValues()
+    {
+        var sessionB = EffectRegistry.CreateDefault().All.Select(d => d.Metadata)
+            .Where(m => m.Code.StartsWith('X') || m.Code.StartsWith('S')).Select(m => m.Id);
+        Assert.Equal(sessionB.OrderBy(x => x), SessionBIds.OrderBy(x => x));
+    }
 
     private ExperienceSettings Preset(string name)
     {

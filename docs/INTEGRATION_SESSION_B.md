@@ -24,6 +24,11 @@ src/Cyberpsychosis.Effects/Advanced/RealityDesyncEffect.cs    X1
 src/Cyberpsychosis.Effects/Advanced/ChromaticShockwaveEffect.cs X2
 src/Cyberpsychosis.Effects/Advanced/SignalDecayEffect.cs      X3
 src/Cyberpsychosis.Effects/Advanced/FrameCollapseEffect.cs    X4
+src/Cyberpsychosis.Effects/Advanced/PixelBleedingEffect.cs    X5
+src/Cyberpsychosis.Effects/Advanced/TemporalEchoEffect.cs     X6
+src/Cyberpsychosis.Effects/Advanced/DataRotEffect.cs          X7
+src/Cyberpsychosis.Effects/Advanced/PhantomDiagnosticsEffect.cs X8
+src/Cyberpsychosis.Effects/Advanced/MiniGlyphs.cs             (temporary 3x5 font for X8; replace with A's PixelFont/HudText)
 tests/Cyberpsychosis.Tests/AdvancedEffectTests.cs
 src/Cyberpsychosis.Core/Episodes/EpisodeSettings.cs
 src/Cyberpsychosis.Effects/Episodes/{EpisodeDefinition,EpisodeLibrary,EpisodeScheduler,EngineEpisodeSink}.cs
@@ -102,9 +107,9 @@ new code for them.
 
 ## 3. Advanced effects — merge notes
 
-- X1–X4 need nothing from A: they register through `AdvancedEffects`, get GUI cards from their
+- X1–X8 need nothing from A: they register through `AdvancedEffects`, get GUI cards from their
   `ParameterDescriptor`s and pass the generic `SafetyRenderTests`.
-- **Presets**: per-tier values for S1 and X1–X4 live in `Effects/Presets/AdvancedPresetValues.cs`. In A's
+- **Presets**: per-tier values for S1 and X1–X8 live in `Effects/Presets/AdvancedPresetValues.cs`. In A's
   `BuiltInPresets.Make(...)`, right after `tweak(e);` (before A's clamp loop), add:
   ```csharp
   AdvancedPresetValues.Apply(name, e);                       // Session B effects for LOW/MEDIUM/HIGH/CYBERPSYCHO
@@ -118,6 +123,7 @@ new code for them.
   will be replaced by A's four-preset version at merge (no conflict from this branch: tests untouched).
 - **AnomalyDirector**: X-effects are not referenced by A's templates. Episodes (plan step 4) will compose
   with the director through an `IEpisodeSink` that maps onto A's `SpawnStage` after merge.
+- **X8 text**: `MiniGlyphs` draws each glyph as solid runs (~6 quads/glyph, up to ~1000 quads for 3 panels). After merge, switch `PhantomDiagnosticsEffect` to A's glyph mode (`Quads.Glyph` + `PixelFont`, one quad per glyph) and delete `MiniGlyphs.cs`; the panel layout code stays.
 - After merge, effects that pick a region could prefer `SpawnContext.Focus` (A's addition) when set.
   Not done here because `Focus` does not exist on this branch.
 
