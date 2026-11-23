@@ -297,6 +297,41 @@ public static class QaTools
         Pump();
         Check("episode studio: deleting removes it from the engine", host.Engine.Episodes.Library.All(d => d.Id != created.Id));
 
+        // M8 pages: Gaming Mode, Graphics Quality, Sandevistan (settings reach the engine / overlay options; nothing drawn).
+        var gaming = vm.Nav.Select(n => n.Page).OfType<GamingModeViewModel>().Single();
+        gaming.AutoSwitch = true;
+        gaming.IntensityScale = 50;
+        gaming.OverrideFps = true;
+        gaming.GamingFps = 30;
+        Pump();
+        Check("gaming mode: rules reach the engine config", host.Engine.Config.Gaming.AutoSwitch && Math.Abs(host.Engine.Config.Gaming.IntensityScale - 0.5) < 1e-9);
+        Check("gaming mode: FPS override applies only while gaming",
+              Overlay.OverlayOptions.From(host.Settings.Global, gaming: true).FpsCap == 30 && Overlay.OverlayOptions.From(host.Settings.Global).FpsCap == host.Settings.Global.Performance.FpsCap);
+        gaming.YieldToExclusive = false;
+        Check("gaming mode: exclusive-fullscreen yield is configurable", !Overlay.OverlayOptions.From(host.Settings.Global).YieldToFullscreen);
+        gaming.YieldToExclusive = true;
+        gaming.AutoSwitch = false;
+        gaming.OverrideFps = false;
+        var gfx = vm.Nav.Select(n => n.Page).OfType<GraphicsQualityViewModel>().Single();
+        gfx.SetQualityCommand.Execute("15");
+        Check("graphics quality: PERFORMANCE tier lowers render scale and detail",
+              Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance) is { RenderScale: < 1f, AaSamples: 1 } q1 && q1.Detail < 0.7);
+        gfx.SetQualityCommand.Execute("100");
+        Check("graphics quality: CINEMATIC tier uses native resolution, 8x AA and full detail",
+              Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance) is { RenderScale: 1f, AaSamples: 8 } q2 && q2.Detail > 0.99);
+        Check("graphics quality: meters follow the slider", gfx.MeterDetail > 0.99 && gfx.MeterResolution > 0.99);
+        gfx.VisualQuality = 70;
+        var sv = vm.Nav.Select(n => n.Page).OfType<SandevistanViewModel>().Single();
+        Check("sandevistan page: embeds the profile's Sandevistan card", sv.Card?.Id == "sandevistan");
+        var hk = sv.HotkeyEnabled;
+        sv.ToggleEndsEarly = !sv.ToggleEndsEarly;
+        Check("sandevistan page: toggle-ends-early reaches the controller", host.Sandevistan.ToggleEndsEarly == host.Settings.Global.Sandevistan.ToggleEndsEarly);
+        sv.ToggleEndsEarly = !sv.ToggleEndsEarly;
+        Check("navigation: 13 pages, Ctrl+1..9 shortcuts", vm.Nav.Count == 13 && vm.Nav.Take(9).All(n => n.Shortcut.Length > 0));
+        vm.NavigateIndexCommand.Execute("3");
+        Check("navigation: Ctrl+3 opens Sandevistan", vm.SelectedNav.Key == "sandevistan");
+        vm.NavigateIndexCommand.Execute("1");
+
         // Persistence across launches: save and load the settings file.
         host.SaveNow();
         var reloaded = new Core.Settings.SettingsStore(Core.Settings.AppPaths.SettingsFile).Load();

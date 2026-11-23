@@ -1073,8 +1073,119 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================================================== PERFORMANCE -->
-    <DataTemplate DataType="{x:Type vm:PerformanceViewModel}">
+    <!-- ===================================================== SANDEVISTAN -->
+    <DataTemplate DataType="{x:Type vm:SandevistanViewModel}">
+        <StackPanel MaxWidth="1100" HorizontalAlignment="Left">
+            <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="◆ ENGAGE" Style="{StaticResource Btn.Cyan}" Command="{Binding EngageCommand}" MinWidth="120" Margin="0,0,6,0"
+                                ToolTip="Same as the hotkey: engages if charged (cooldown applies) and starts the overlay." AutomationProperties.Name="Engage Sandevistan"/>
+                        <Button Content="END NOW" Command="{Binding EndNowCommand}" MinWidth="100" Margin="0,0,6,0" AutomationProperties.Name="End Sandevistan"/>
+                        <Button Content="PREVIEW VISUAL" Style="{StaticResource Btn.Ghost}" Command="{Binding PreviewVisualCommand}"
+                                ToolTip="Plays the visual once on the preview display without starting a session or a cooldown."/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="22,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding PhaseText}" Style="{StaticResource T.Readout}" FontSize="22"/>
+                        <TextBlock Text="{Binding TimeText}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.Cyan}"/>
+                        <TextBlock Text="{Binding TimeScaleText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}"
+                                   Visibility="{Binding IsEngaged, Converter={StaticResource BoolVis}}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" MinWidth="170" VerticalAlignment="Center">
+                        <TextBlock Text="TIME-DILATION LEVEL" Style="{StaticResource T.Section}" Margin="0"/>
+                        <c:SegmentMeter Value="{Binding LevelValue}" Height="10" Margin="0,6,0,6"/>
+                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}"><Run Text="HOTKEY "/><Run Text="{Binding HotkeyText, Mode=OneWay}" Foreground="{StaticResource B.Cyan}"/></TextBlock>
+                    </StackPanel>
+                </Grid>
+            </c:ChamferBorder>
+            <TextBlock Text="{Binding CardStateText}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Amber}" Margin="2,0,0,10" TextWrapping="Wrap"
+                       Visibility="{Binding CardStateText, Converter={StaticResource StrVis}}"/>
+            <TextBlock Text="{Binding Status}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="2,0,0,10" TextWrapping="Wrap"
+                       Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition Width="360"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="// TIMING &amp; LOOK (SAVED WITH THE PROFILE)" Style="{StaticResource T.Section}" Margin="2,0,0,6"/>
+                    <ContentControl Content="{Binding Card}" Focusable="False"/>
+                </StackPanel>
+                <c:ChamferBorder Grid.Column="2" Style="{StaticResource Panel}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="// ACTIVATION HOTKEY" Style="{StaticResource T.Section}"/>
+                        <CheckBox Content="Global hotkey enabled" IsChecked="{Binding HotkeyEnabled}" Margin="0,0,0,8"
+                                  ToolTip="Engaging from this page and the tray works either way."/>
+                        <c:HotkeyBox Hotkey="{Binding CandidateHotkey}" Margin="0,0,0,6" AutomationProperties.Name="Sandevistan hotkey"/>
+                        <Button Content="APPLY HOTKEY" Command="{Binding ApplyHotkeyCommand}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                        <CheckBox Content="Pressing the hotkey while engaged ends it early" IsChecked="{Binding ToggleEndsEarly}"/>
+                        <TextBlock Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"
+                                   Text="Never the emergency-stop or pause combination; those always win. Emergency stop ends the Sandevistan instantly. Pausing the app holds it with its remaining time."/>
+                        <TextBlock Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="Purely visual: other effects slow down on screen; no application or game is slowed or touched."/>
+                    </StackPanel>
+                </c:ChamferBorder>
+            </Grid>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ===================================================== GAMING MODE -->
+    <DataTemplate DataType="{x:Type vm:GamingModeViewModel}">
+        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+            <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding RulesText}" Style="{StaticResource T.Readout}" FontSize="20"/>
+                        <TextBlock Text="{Binding DetectionText}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.Cyan}" Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding OverlayText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Amber}" Visibility="{Binding OverlayText, Converter={StaticResource StrVis}}"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="APPLY RECOMMENDED" Style="{StaticResource Btn.Cyan}" Command="{Binding ApplyRecommendedCommand}" VerticalAlignment="Center"
+                            ToolTip="60 % intensity, 50 % frequency, no screen-wide effects, 30 FPS overlay, quiet audio"/>
+                </Grid>
+            </c:ChamferBorder>
+            <TextBlock Text="{Binding Status}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="2,0,0,10" TextWrapping="Wrap"
+                       Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
+            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="// AUTO-SWITCH RULES" Style="{StaticResource T.Section}"/>
+                    <CheckBox Content="Apply these rules while a borderless-fullscreen app has focus" IsChecked="{Binding AutoSwitch}" Margin="0,0,0,10"/>
+                    <StackPanel IsEnabled="{Binding AutoSwitch}">
+                        <c:SliderRow Label="INTENSITY" Value="{Binding IntensityScale}" Minimum="10" Maximum="100" Step="5" Unit=" %" LabelWidth="190"
+                                     Hint="Multiplies the profile's (or timeline's) master intensity while gaming."/>
+                        <c:SliderRow Label="FREQUENCY" Value="{Binding FrequencyScale}" Minimum="10" Maximum="100" Step="5" Unit=" %" LabelWidth="190"
+                                     Hint="Multiplies how often effects start while gaming."/>
+                        <CheckBox Content="Suppress screen-wide effects (the manual Sandevistan is exempt)" IsChecked="{Binding BlockScreenWide}" Margin="0,8,0,6"/>
+                        <CheckBox Content="Override the overlay frame-rate cap" IsChecked="{Binding OverrideFps}" Margin="0,4,0,4"/>
+                        <c:SliderRow Label="GAMING FPS CAP" Value="{Binding GamingFps}" Minimum="15" Maximum="144" LabelWidth="190" IsEnabled="{Binding OverrideFps}"
+                                     Hint="Lower = less GPU time taken from the game. The overlay never renders when nothing is visible."/>
+                        <CheckBox Content="Force audio quiet mode (−12 dB, fewer voices)" IsChecked="{Binding QuietAudio}" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </c:ChamferBorder>
+            <c:ChamferBorder Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Text="// DETECTION &amp; COMPATIBILITY" Style="{StaticResource T.Section}"/>
+                    <CheckBox Content="Track window positions (bounds only) — required to detect borderless-fullscreen apps" IsChecked="{Binding TrackWindows}" Margin="0,0,0,6"/>
+                    <CheckBox Content="Pause the overlay completely while an exclusive-fullscreen app or presentation mode is active" IsChecked="{Binding YieldToExclusive}"/>
+                    <TextBlock Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"
+                               Text="The overlay is a click-through, non-activating window: mouse and keyboard always reach the game. Some games with anti-cheat or exclusive fullscreen may hide overlays; nothing is injected to get around that. Not yet verified against real games."/>
+                </StackPanel>
+            </c:ChamferBorder>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ===================================================== GRAPHICS QUALITY -->
+    <DataTemplate DataType="{x:Type vm:GraphicsQualityViewModel}">
         <StackPanel MaxWidth="980" HorizontalAlignment="Left">
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
@@ -1095,6 +1206,28 @@
                         <TextBlock Text="{Binding TierText}" Style="{StaticResource T.Readout}" Margin="0,0,14,0" VerticalAlignment="Center"/>
                         <TextBlock Text="{Binding ResolvedText}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.TextMuted}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="640"/>
                     </StackPanel>
+                    <TextBlock Text="// RESOLVED RENDERING" Style="{StaticResource T.Section}" Margin="0,16,0,6"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="RESOLUTION" Style="{StaticResource T.Label}" Margin="0,4"/>
+                        <c:SegmentMeter Grid.Column="1" Value="{Binding MeterResolution}" Height="8" Margin="8,6,0,6" ToolTip="Back-buffer scale (native from BALANCED up)"/>
+                        <TextBlock Grid.Row="1" Text="EDGE SAMPLING" Style="{StaticResource T.Label}" Margin="0,4"/>
+                        <c:SegmentMeter Grid.Row="1" Grid.Column="1" Value="{Binding MeterAa}" Height="8" Margin="8,6,0,6" ToolTip="1, 4 or 8 supersampling taps on hard-edged patterns"/>
+                        <TextBlock Grid.Row="2" Text="GRAIN FIDELITY" Style="{StaticResource T.Label}" Margin="0,4"/>
+                        <c:SegmentMeter Grid.Row="2" Grid.Column="1" Value="{Binding MeterGrain}" Height="8" Margin="8,6,0,6"/>
+                        <TextBlock Grid.Row="3" Text="GEOMETRIC DETAIL" Style="{StaticResource T.Label}" Margin="0,4"/>
+                        <c:SegmentMeter Grid.Row="3" Grid.Column="1" Value="{Binding MeterDetail}" Height="8" Margin="8,6,0,6" ToolTip="Fragments, shards, slices, particles per effect"/>
+                        <TextBlock Grid.Row="4" Text="TEMPORAL DETAIL" Style="{StaticResource T.Label}" Margin="0,4"/>
+                        <c:SegmentMeter Grid.Row="4" Grid.Column="1" Value="{Binding MeterTemporal}" Height="8" Margin="8,6,0,6" ToolTip="Afterimage / echo / trail samples"/>
+                    </Grid>
+                    <TextBlock Text="{Binding FineLayersText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Cyan}" Margin="0,8,0,0"/>
+                    <TextBlock Text="{Binding LiveQuality}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     <CheckBox Content="Adaptive quality — when frames get expensive, lower sampling, then resolution, temporal and particle detail; effect density only as a last resort" IsChecked="{Binding AutoQuality}" Margin="0,12,0,0"/>
                     <Expander Header="ADVANCED GRAPHICS" Margin="0,12,0,0" Foreground="{StaticResource B.TextMuted}">
                         <StackPanel Margin="0,8,0,0">
@@ -1123,6 +1256,12 @@
                     </Expander>
                 </StackPanel>
             </c:ChamferBorder>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ===================================================== PERFORMANCE -->
+    <DataTemplate DataType="{x:Type vm:PerformanceViewModel}">
+        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="// FRAME RATE &amp; MOTION" Style="{StaticResource T.Section}"/>
@@ -1135,6 +1274,8 @@
                     <c:SliderRow Label="FPS CAP (CUSTOM)" Value="{Binding FpsCap}" Minimum="15" Maximum="144" LabelWidth="190"
                                  Hint="Upper limit for the overlay renderer. 30 halves GPU work; nothing is rendered at all while no effect is visible."/>
                     <CheckBox Content="Reduced motion — no jitter or scrolling, slower and softer animation" IsChecked="{Binding ReducedMotion}" Margin="0,10,0,0"/>
+                    <TextBlock Style="{StaticResource T.Body}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Text="Rendering fidelity (resolution, anti-aliasing, detail) and adaptive quality are on the GRAPHICS QUALITY page; per-game frame caps on GAMING MODE."/>
                 </StackPanel>
             </c:ChamferBorder>
             <c:ChamferBorder Style="{StaticResource Panel}">

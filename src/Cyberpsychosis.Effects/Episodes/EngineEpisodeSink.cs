@@ -32,7 +32,7 @@ public sealed class EngineEpisodeSink : IEpisodeSink
         if (_registry.Find(effectId) is null) return false;
         if (!_engine.Config.Effects.TryGetValue(effectId, out var cfg)) return false;
         if (!cfg.Enabled || _engine.EffectiveStrengthOf(cfg) <= 0.001) return false;
-        return !cfg.Metadata.ScreenWide || _engine.Config.AllowScreenWide;
+        return !cfg.Metadata.ScreenWide || _engine.AllowScreenWideNow;
     }
 
     public bool Spawn(string effectId, DisplaySurface surface, double strengthScale, double duration)

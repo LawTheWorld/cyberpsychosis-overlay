@@ -64,6 +64,7 @@ public sealed record EngineStats
     public string? LastTimelineEvent { get; init; }
     public bool Recovering { get; init; }
     public int TrackedWindows { get; init; }
+    public bool GamingActive { get; init; }
     public static readonly EngineStats Empty = new();
 }
 
@@ -161,6 +162,12 @@ public sealed class EffectEngine
     }
 
     private bool InRecovery => _now < _recoveryUntil;
+
+    /// <summary>True while Gaming Mode rules apply (auto-switch on and the foreground is borderless fullscreen).</summary>
+    public bool GamingActive { get; private set; }
+
+    /// <summary>Screen-wide effects allowed right now (safety switch, and not blocked by Gaming Mode).</summary>
+    public bool AllowScreenWideNow => _config.AllowScreenWide && !(GamingActive && _config.Gaming.BlockScreenWide);
     private IReadOnlyList<DisplaySurface> _surfacesForTimeline = Array.Empty<DisplaySurface>();
 
     /// <summary>Episode scheduler (render thread).</summary>
@@ -248,7 +255,8 @@ public sealed class EffectEngine
             if (Paused && !inst.IsPreview) continue; // frozen while paused
             var cfg = _config.Effects.GetValueOrDefault(inst.Id);
             // Disabling a screen-wide effect type via safety settings removes running instances as well.
-            if (cfg is null || (!_config.AllowScreenWide && cfg.Metadata.ScreenWide && !inst.Cancelled)) inst.Cancel();
+            if (cfg is null || (!AllowScreenWideNow && cfg.Metadata.ScreenWide && !inst.IsPreview && !inst.Cancelled && inst.Id != SandevistanEffect.Id)
+                || (!_config.AllowScreenWide && cfg.Metadata.ScreenWide && !inst.Cancelled)) inst.Cancel();
             else if (!inst.IsPreview && !cfg.Enabled && !inst.Cancelled) inst.Cancel();
             inst.Advance(dt, (cfg?.Speed ?? 1) * speedScale * (inst is ITimeScaleExempt ? 1 : _timeScale));
             if (inst.IsFinished || !SurfaceExists(surfaces, inst.Surface)) _instances.RemoveAt(i);
@@ -450,7 +458,7 @@ public sealed class EffectEngine
             var meta = def.Metadata;
             var cfg = _config.Effects.GetValueOrDefault(meta.Id);
             if (cfg is null || !cfg.Enabled || EffectiveStrengthOf(cfg) <= 0.001 || cfg.Frequency <= 0) continue;
-            if (meta.ScreenWide && !_config.AllowScreenWide) continue;
+            if (meta.ScreenWide && !AllowScreenWideNow) continue;
             if (level < meta.MinInstability) continue;
             if (_cooldownUntil.TryGetValue(meta.Id, out var until) && _now < until) continue;
             if (meta.ScreenWide && IsRunning(meta.Id)) continue;
@@ -516,7 +524,7 @@ public sealed class EffectEngine
     {
         var def = _registry.Find(id);
         if (def is null || !_config.Effects.TryGetValue(id, out var cfg) || !cfg.Enabled || EffectiveStrengthOf(cfg) <= 0.001) return null;
-        if (def.Metadata.ScreenWide && !_config.AllowScreenWide) return null;
+        if (def.Metadata.ScreenWide && !AllowScreenWideNow) return null;
         var cap = Math.Min(16, _config.MaxSimultaneous + 4);
         var running = 0;
         foreach (var i in _instances) if (!i.IsPreview && !i.Cancelled) running++;
@@ -556,7 +564,7 @@ public sealed class EffectEngine
             && Math.Abs(old.InstabilityLevel - _instability.Current) < 0.05 && Math.Abs(old.SessionSeconds - _sessionSeconds) < 0.25
             && old.SessionLimitReached == _sessionLimitReached && old.PreviewActive == HasPreview
             && old.Paused == Paused && ReferenceEquals(old.ActiveEvent, _director.ActiveEvent?.Name) && old.Phase == _director.Phase
-            && old.Context == _windows.Context && old.TrackedWindows == _windows.Count
+            && old.Context == _windows.Context && old.TrackedWindows == _windows.Count && old.GamingActive == GamingActive
             && ReferenceEquals(old.ActiveEpisode, _episodes.Active?.Name)
             && old.TimelineState == _timeline.State && Math.Abs(old.TimelineTime - _timeline.Time) < 0.25
             && Math.Abs(old.EffectiveMaster - _master) < 0.02 && old.MasterSource == _masterSource
@@ -578,6 +586,7 @@ public sealed class EffectEngine
             Phase = _director.Phase,
             EventsStarted = _director.EventsStarted,
             Context = _windows.Context,
+            GamingActive = GamingActive,
             TrackedWindows = _windows.Count,
             ActiveEpisode = _episodes.Active?.Name,
             TimelineState = _timeline.State,
@@ -624,6 +633,18 @@ public sealed class EffectEngine
     /// at once — not every number multiplied by 0.4. Allocation-free.
     /// </summary>
     private void ResolveModulation()
+    {
+        ResolveTimelineModulation();
+        // Gaming Mode scales whatever the profile/timeline produced (never above it).
+        GamingActive = _config.Gaming.AutoSwitch && _windows.Context == ForegroundContext.BorderlessFullscreen;
+        if (GamingActive)
+        {
+            _master *= _config.Gaming.IntensityScale;
+            _freqFactor *= _config.Gaming.FrequencyScale;
+        }
+    }
+
+    private void ResolveTimelineModulation()
     {
         var tl = _config.Timeline;
         _effectMul.Clear();

@@ -128,6 +128,7 @@ public sealed class SettingsStore
         if (string.IsNullOrWhiteSpace(g.EmergencyHotkey.Key)) g.EmergencyHotkey = new HotkeySettings();
         if (string.IsNullOrWhiteSpace(g.PauseHotkey.Key)) g.PauseHotkey = new HotkeySettings { Key = "F10" };
         g.Sandevistan = (g.Sandevistan ?? new()).Sanitize(g.EmergencyHotkey, g.PauseHotkey);
+        g.Gaming = (g.Gaming ?? new()).Sanitize();
         return s;
     }
 

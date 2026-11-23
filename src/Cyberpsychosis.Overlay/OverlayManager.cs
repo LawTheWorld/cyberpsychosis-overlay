@@ -27,9 +27,11 @@ public sealed record OverlayOptions
     /// <summary>Poll visible window bounds a few times per second (read-only) for window-aware effects.</summary>
     public bool TrackWindows { get; init; } = true;
 
-    public static OverlayOptions From(GlobalSettings g) => new()
+    /// <param name="gaming">True while Gaming Mode rules apply (FPS cap override).</param>
+    public static OverlayOptions From(GlobalSettings g, bool gaming = false) => new()
     {
-        FpsCap = Math.Clamp(g.Performance.FpsCap, 15, 144),
+        FpsCap = gaming && g.Gaming is { AutoSwitch: true, FpsCap: > 0 } ? Math.Clamp(g.Gaming.FpsCap, 15, 144) : Math.Clamp(g.Performance.FpsCap, 15, 144),
+        YieldToFullscreen = g.Gaming?.YieldToExclusiveFullscreen ?? true,
         DisabledMonitors = g.Display.DisabledMonitors.ToArray(),
         AutoQuality = g.Performance.AutoQuality,
         Quality = RenderQuality.Resolve(g.Performance),

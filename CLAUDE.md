@@ -29,6 +29,9 @@ src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --selftest o
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --render-pages .\pages # off-screen UI PNGs
 ```
 
+If the user's copy of the app is running from `bin\Debug`, the App build cannot overwrite the exe: build QA copies
+with `dotnet build src/Cyberpsychosis.App -o <scratch dir>` instead of stopping their process.
+
 Use `$env:CYBERPSYCHOSIS_HOME` to isolate test data from the real `%APPDATA%\Cyberpsychosis`; it also gets its
 own single-instance lock, so QA runs work while the user's copy is open.
 

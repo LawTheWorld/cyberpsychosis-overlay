@@ -362,8 +362,19 @@ public sealed class ApplicationHost : IDisposable
     }
 
     /// <summary>Called periodically by the UI to reconcile session state (time limit reached etc.).</summary>
+    /// <summary>True while Gaming Mode rules apply (mirrors the engine; drives the FPS override and quiet audio).</summary>
+    public bool GamingActive { get; private set; }
+
     public void Poll()
     {
+        var gaming = SessionRequested && Engine.Stats.GamingActive;
+        if (gaming != GamingActive)
+        {
+            GamingActive = gaming;
+            Log.Info(gaming ? "Gaming Mode rules active (borderless-fullscreen foreground)." : "Gaming Mode rules released.");
+            Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, gaming));
+            Audio?.Apply(EffectiveAudio());
+        }
         if (!SessionRequested) return;
         var st = Engine.Stats;
         if (st.SessionLimitReached && !st.SessionActive)
@@ -447,16 +458,26 @@ public sealed class ApplicationHost : IDisposable
 
     public void OnGlobalChanged()
     {
-        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
+        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive));
         PublishConfig();
         ScheduleSave();
+    }
+
+    /// <summary>The profile's audio settings, with quiet mode forced while Gaming Mode asks for it.</summary>
+    private AudioSettings EffectiveAudio()
+    {
+        var a = Settings.Experience.Audio;
+        if (!GamingActive || !Settings.Global.Gaming.QuietAudio || a.QuietMode) return a;
+        var c = a.Clone();
+        c.QuietMode = true;
+        return c;
     }
 
     private void PublishConfig()
     {
         var cfg = EngineConfig.Build(Settings, Registry);
         Engine.Publish(cfg);
-        Audio?.Apply(Settings.Experience.Audio);
+        Audio?.Apply(EffectiveAudio());
         Overlay.Wake();
         ConfigPublished?.Invoke(cfg);
     }

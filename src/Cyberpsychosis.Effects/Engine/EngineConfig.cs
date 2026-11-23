@@ -57,6 +57,8 @@ public sealed class EngineConfig
     public double MaxLargeAreaOpacity { get; init; } = 0.3;
     public double MaxFlashesPerSecond { get; init; } = 2;
     public bool AllowScreenWide { get; init; } = true;
+    /// <summary>Gaming Mode rules (applied while the foreground is borderless fullscreen).</summary>
+    public GamingSettings Gaming { get; init; } = new();
     public double SessionLimitSeconds { get; init; }
     public EventSettings Events { get; init; } = new();
     public double Coverage { get; init; } = 0.5;
@@ -87,6 +89,7 @@ public sealed class EngineConfig
             MaxLargeAreaOpacity = Math.Clamp(safety.MaxLargeAreaOpacity, 0.05, 0.5),
             MaxFlashesPerSecond = Math.Clamp(safety.MaxFlashesPerSecond, 0, FlashGuard.HardMaxPerSecond),
             AllowScreenWide = safety.AllowScreenWideEffects,
+            Gaming = (settings.Global.Gaming ?? new()).Clone().Sanitize(),
             SessionLimitSeconds = Math.Max(0, safety.SessionLimitMinutes) * 60,
             Events = (exp.Events ?? new EventSettings()).Clone(),
             Coverage = Math.Clamp(exp.Coverage, 0.1, 1),

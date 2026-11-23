@@ -39,7 +39,7 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
 ## Expansion (branch `feature/expansion`) 🟡
 
 - ✅ Session A + B merged on this branch; Sandevistan, episodes and advanced presets wired into engine and host
-  (Sandevistan hotkey Ctrl+Alt+Shift+F9; no dedicated GUI page yet)
+  (Sandevistan hotkey Ctrl+Alt+Shift+F9; dedicated GUI page since M8)
 - ✅ M1 Rendering fidelity: analytic edge AA, supersampled digital patterns, quality-dependent grain (fixes the
   4 px mosaic on waves/bands/rings), dithering, glyph scan accent per glyph row; off-screen still renderer
 - ✅ M2 Graphics quality: Visual Quality 0–100 (5 tiers), Advanced Graphics overrides, stepped adaptive quality
@@ -66,7 +66,14 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
   no duplicate scheduling; exact-time effect cue lanes in profile timelines (docs/EPISODES.md). Explicitly triggered
   episodes now run even when random episodes are off. Off-screen render + self-test only; mouse editing and live
   preview not yet watched by a person.
-- ⬜ M8 GUI redesign (Sandevistan / episodes / audio pages) · ⬜ M9 QA + optimisation
+- ✅ M8 GUI: 13 pages in three groups (Control / Authoring / System) with Ctrl+1…9 shortcuts; new **Sandevistan**
+  page (engage / end / preview, live phase, level, remaining and cooldown, hotkey enable + capture + apply,
+  toggle-ends-early, the profile's Sandevistan card), **Gaming Mode** page + engine rules (auto-switch on a
+  borderless-fullscreen foreground: intensity and frequency scaling, screen-wide suppression, FPS-cap override,
+  forced quiet audio, exclusive-fullscreen yield toggle; off by default), **Graphics Quality** page split from
+  Performance with resolved-value meters and fine-layer state; fixed segment meters that were always full (timeline
+  effective intensity). Checked in off-screen page renders and the GUI self-test; not yet reviewed at 125–200 % DPI.
+- ⬜ M9 QA + optimisation
 
 ## Session B branch — advanced effects + Sandevistan 🟡
 
@@ -110,7 +117,7 @@ docs/INTEGRATION_SESSION_B.md.
 - ✅ GUI self-test (`--selftest`, 60 checks) and off-screen page rendering (`--render-pages`)
 - ⬜ Per-effect preview on a selectable safe sub-region
 - ⬜ GPU usage indicator (GPU engine performance counters)
-- ⬜ Keyboard shortcuts inside the app, high-contrast theme check
+- 🟡 Keyboard shortcuts inside the app (Ctrl+1…9 pages, Ctrl+P episode preview, timeline editing keys); high-contrast theme check pending
 
 ## Phase 7 — Optional capture-based distortion ⬜
 

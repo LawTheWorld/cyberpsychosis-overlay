@@ -20,18 +20,24 @@
             <Setter Property="FontFamily" Value="{StaticResource F.Mono}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Height" Value="40"/>
+            <Setter Property="MinHeight" Value="34"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Grid Background="Transparent">
-                            <Border x:Name="glow" Background="{StaticResource B.CrimsonGlow}" Opacity="0"/>
-                            <Rectangle x:Name="bar" Width="3" HorizontalAlignment="Left" Fill="{StaticResource B.Crimson}" Opacity="0"/>
-                            <StackPanel Orientation="Horizontal" Margin="22,0,8,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="idx" Text="›" Foreground="{StaticResource B.TextFaint}" Margin="0,0,10,0"/>
-                                <ContentPresenter VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Grid>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Group}" Visibility="{Binding HasGroup, Converter={StaticResource BoolVis}}" FontSize="10"
+                                       Foreground="{StaticResource B.TextFaint}" Margin="22,12,0,4" IsHitTestVisible="False"/>
+                            <Grid Background="Transparent" Height="34">
+                                <Border x:Name="glow" Background="{StaticResource B.CrimsonGlow}" Opacity="0"/>
+                                <Rectangle x:Name="bar" Width="3" HorizontalAlignment="Left" Fill="{StaticResource B.Crimson}" Opacity="0"/>
+                                <StackPanel Orientation="Horizontal" Margin="22,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="idx" Text="›" Foreground="{StaticResource B.TextFaint}" Margin="0,0,10,0"/>
+                                    <ContentPresenter VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Shortcut}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" FontSize="9"
+                                           Foreground="{StaticResource B.TextFaint}" ToolTip="Keyboard shortcut (Ctrl + number)"/>
+                            </Grid>
+                        </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
@@ -49,6 +55,18 @@
             </Setter>
         </Style>
     </Window.Resources>
+
+    <Window.InputBindings>
+        <KeyBinding Key="D1" Modifiers="Control" Command="{Binding NavigateIndexCommand}" CommandParameter="1"/>
+        <KeyBinding Key="D2" Modifiers="Control" Command="{Binding NavigateIndexCommand}" CommandParameter="2"/>
+        <KeyBinding Key="D3" Modifiers="Control" Command="{Binding NavigateIndexCommand}" CommandParameter="3"/>
+        <KeyBinding Key="D4" Modifiers="Control" Command="{Binding NavigateIndexCommand}" CommandParameter="4"/>
+        <KeyBinding Key="D5" Modifiers="Control" Command="{Binding NavigateIndexCommand}" CommandParameter="5"/>
+        <KeyBinding Key="D6" Modifiers="Control" Command="{Binding NavigateIndexCommand}" CommandParameter="6"/>
+        <KeyBinding Key="D7" Modifiers="Control" Command="{Binding NavigateIndexCommand}" CommandParameter="7"/>
+        <KeyBinding Key="D8" Modifiers="Control" Command="{Binding NavigateIndexCommand}" CommandParameter="8"/>
+        <KeyBinding Key="D9" Modifiers="Control" Command="{Binding NavigateIndexCommand}" CommandParameter="9"/>
+    </Window.InputBindings>
 
     <Border x:Name="Frame" Background="{StaticResource B.Bg}" BorderBrush="{StaticResource B.LineBright}" BorderThickness="1">
         <Grid>
@@ -103,7 +121,7 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Text="// INTERFACE" Style="{StaticResource T.Section}" Foreground="{StaticResource B.TextFaint}" Margin="22,18,0,6"/>
+                    <Border Height="2"/>
                     <ListBox Grid.Row="1" ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}" ItemContainerStyle="{StaticResource NavListItem}" DisplayMemberPath="Label"
                              KeyboardNavigation.DirectionalNavigation="Cycle"/>
                     <StackPanel Grid.Row="2" Margin="16,0,16,18">

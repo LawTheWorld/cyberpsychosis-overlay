@@ -192,6 +192,40 @@ public sealed class GlobalSettings
     public GeneralSettings General { get; set; } = new();
     /// <summary>Sandevistan activation hotkey and behaviour (timing/look live in the effect card).</summary>
     public SandevistanSettings Sandevistan { get; set; } = new();
+    /// <summary>Gaming Mode: automatic adjustments while a borderless-fullscreen app (typically a game) has focus.</summary>
+    public GamingSettings Gaming { get; set; } = new();
+}
+
+/// <summary>
+/// Gaming Mode. Detection uses only the foreground window's bounds (window tracking must be on). Nothing about the game
+/// is read, injected or changed: these rules only change what CYBERPSYCHOSIS itself draws and plays.
+/// </summary>
+public sealed class GamingSettings
+{
+    /// <summary>Apply the adjustments below while a borderless-fullscreen app is in the foreground. Off by default.</summary>
+    public bool AutoSwitch { get; set; }
+    /// <summary>Master intensity multiplier while gaming (0.1–1).</summary>
+    public double IntensityScale { get; set; } = 0.7;
+    /// <summary>Spawn frequency multiplier while gaming (0.1–1).</summary>
+    public double FrequencyScale { get; set; } = 0.6;
+    /// <summary>Suppress effects that cover a whole display while gaming (the manual Sandevistan is exempt).</summary>
+    public bool BlockScreenWide { get; set; } = true;
+    /// <summary>Overlay frame-rate cap while gaming (15–144); 0 = keep the normal cap.</summary>
+    public int FpsCap { get; set; }
+    /// <summary>Force the audio engine's quiet mode while gaming.</summary>
+    public bool QuietAudio { get; set; } = true;
+    /// <summary>Stop drawing entirely while an exclusive-fullscreen D3D app or presentation mode is active.</summary>
+    public bool YieldToExclusiveFullscreen { get; set; } = true;
+
+    public GamingSettings Clone() => (GamingSettings)MemberwiseClone();
+
+    public GamingSettings Sanitize()
+    {
+        IntensityScale = double.IsFinite(IntensityScale) ? Math.Clamp(IntensityScale, 0.1, 1) : 0.7;
+        FrequencyScale = double.IsFinite(FrequencyScale) ? Math.Clamp(FrequencyScale, 0.1, 1) : 0.6;
+        FpsCap = FpsCap <= 0 ? 0 : Math.Clamp(FpsCap, 15, 144);
+        return this;
+    }
 }
 
 /// <summary>Legacy (schema 1) quality preset; migrated to <see cref="PerformanceSettings.VisualQuality"/>.</summary>

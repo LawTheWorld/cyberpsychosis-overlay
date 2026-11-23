@@ -44,7 +44,7 @@ public sealed partial class TimelineViewModel : PageViewModel, ITimelineEditorHo
     public double ScrollMaximum => Math.Max(0, Timeline.DurationSeconds - VisibleSeconds + 1);
     partial void OnPixelsPerSecondChanged(double value) { OnPropertyChanged(nameof(VisibleSeconds)); OnPropertyChanged(nameof(ScrollMaximum)); }
 
-    public override string Title => "TIMELINE STUDIO";
+    public override string Title => "INTENSITY TIMELINE";
     public override string Subtitle => "Automate intensity over time: master and per-effect curves, exact-time effect cues, Sandevistan, episodes, audio cues and recovery periods. Saved with the active profile.";
 
     public IntensityTimeline Timeline => Host.Settings.Experience.Timeline;
@@ -95,7 +95,8 @@ public sealed partial class TimelineViewModel : PageViewModel, ITimelineEditorHo
     public bool IsPlaying => S.TimelineState == TimelineState.Playing;
     public string PlayheadText => $"{TimelineCanvas.FormatTime(Playhead)} / {DurationText}";
     public string IntensityText => Host.SessionRequested ? $"{Host.Engine.LiveMaster * 100:0}%" : "—";
-    public double IntensityValue => Host.SessionRequested ? Host.Engine.LiveMaster * 100 : 0;
+    /// <summary>0..1 for the segment meter (it takes a fraction, not a percentage).</summary>
+    public double IntensityValue => Host.SessionRequested ? Host.Engine.LiveMaster : 0;
     public string SourceText => S.MasterSource switch
     {
         MasterSource.Timeline => "SOURCE: TIMELINE MASTER CURVE",
