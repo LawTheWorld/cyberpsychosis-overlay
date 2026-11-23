@@ -73,6 +73,16 @@ own single-instance lock, so QA runs work while the user's copy is open.
 - Not yet verified: multi-monitor, mixed DPI, real device removal, WARP, long sessions, game compatibility and borderless-fullscreen
   detection against real games, window tracking edge cases (UWP, elevated windows).
 
+## Release
+
+- Version lives in `Directory.Build.props` (`0.9.0-beta.1`). Package: `./scripts/publish.ps1` → `artifacts/release`
+  (single-file exe + `audio/` folder, zipped, SHA-256). Verify a package with `--selftest` and, with approval
+  (draws on screen ~1.5 min), `--release-check` — both need `CYBERPSYCHOSIS_HOME` set.
+- UI modes: `GlobalSettings.General.AdvancedMode` only changes visibility (`PageViewModel.IsAdvanced`,
+  `MainViewModel.SimpleKeys`). Never reset or ignore hidden settings.
+- Session duration = `Safety.SessionLimitMinutes` (0 = unlimited) via `ApplicationHost.SessionDurationMinutes`;
+  the engine counts `SessionTimerSeconds` (restartable), separate from `SessionSeconds` (instability).
+
 ## Status
 
 Phases 1–3 done; 4 (window tracker done, rest of library pending), 5 (director done), 6, 9 partial. Next: remaining

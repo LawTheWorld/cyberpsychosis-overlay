@@ -14,7 +14,6 @@ after the sonic direction is approved (see `docs/AUDIO_ASSET_MANIFEST.md`).
 
 Listen to the **level-matched** copies to compare character fairly (the raw outputs differ by ~16 dB in peak level).
 
-ElevenLabs flow (all three nodes, regenerable there): https://elevenlabs.io/app/flows/CuMwzCcnKjyrUuyCJ8g8
 
 ## Generation
 

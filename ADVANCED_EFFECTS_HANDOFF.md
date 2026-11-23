@@ -2,10 +2,10 @@
 
 You are **Session B**. You work **only** in this worktree:
 
-- Worktree: `cyberpsychosis-effects`
+- Worktree: a separate `cyberpsychosis-effects` worktree
 - Branch: `feature/advanced-effects-sandevistan` (cut from `master` @ `4678433`, the initial baseline)
 
-**Session A** (main app) works in `Cyberpsychosis` on `master`.
+**Session A** (main app) works in the main checkout on `master`.
 You may **read** files there for reference. You must **never write, build into, run git commands that
 change state in, or delete anything in** Session A's folder. Never merge, rebase onto, or push to `master`
 or `main`. The user approves all merges.

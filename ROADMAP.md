@@ -82,6 +82,14 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
   (EP-03 perception crush, RC-03 re-register, HD-04 readout glitch), SV-04/05 cooldown cues, RC-02 recovery hold,
   AM-02 instability bed, OD-04 scanline hum and the UI sounds (UI-01..05 generated, not loaded). Stereo files play
   as mono (the mixer pans mono voices).
+- ✅ Pre-release (v0.9.0-beta.1): **Simple Mode / Advanced Settings** (sidebar switch, UI visibility only; schema 3
+  migration — new installs Simple, existing installs keep the full UI); navigation regrouped into CONTROL / STUDIO /
+  AUDIO / SETTINGS; dashboard quick controls (profile, strength, visual quality, sound, volume). The fixed 2-hour
+  auto-stop (`Safety.SessionLimitMinutes`) became a **session duration** picker (15/30/60/120/240 min, custom,
+  unlimited) with remaining time and restart (separate timer, instability progression unaffected). Portable
+  release package (`scripts/publish.ps1`), `--release-check` end-to-end test of the packaged exe (24/24 on the
+  test PC), CI workflow (`.github/workflows/build.yml`, not yet run on GitHub). Fixed: restarting right after an
+  auto-stop cancelled itself.
 - 🟡 M9 QA + optimisation: 482 unit tests, GUI self-test 285/285, off-screen benchmark (`RenderStill --bench`: CYBERPSYCHO
   at quality 100 ≈ 0.05 ms CPU / ≈ 0.3 ms GPU per frame avg on an RTX 2070 SUPER, no frame > 8.3 ms over 60 s), soak
   test (9 simulated minutes, bounded, no accumulation), code review of M6–M8 (8 findings fixed: episode actions

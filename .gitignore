@@ -5,3 +5,10 @@ obj/
 artifacts/
 publish/
 TestResults/
+*.log
+.qa-home/
+stills/
+# Trial review copies (the approved trials live in audio/library as v01)
+audio-review/*.wav
+audio-review/original/
+audio-review/level-matched/

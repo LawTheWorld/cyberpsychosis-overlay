@@ -14,7 +14,7 @@ sound pack (Audio Studio → SOUND PACK). The design brief, IDs and mapping are 
 
 ## Generation
 
-- 2026-11-22, ElevenLabs flow `HHXxeR2W0KUFqSBltykS` (45 nodes, one per manifest ID). 139 takes, **778 credits**
+- 2026-11-22, one ElevenLabs flow with 45 nodes (one per manifest ID). 139 takes, **778 credits**
   (free tier; account 44 → 822 of 10,000). The three approved trials (19 credits, `audio-review/`) are the v01 of
   DC-03, NI-01 and RC-01.
 - Variations: 1–4 per ID (4 is the provider's maximum per run; IDs specified with 6 have 4).
