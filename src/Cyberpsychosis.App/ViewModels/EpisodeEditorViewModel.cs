@@ -511,7 +511,9 @@ public sealed partial class EpisodeEditorViewModel : PageViewModel, ITimelineEdi
 
     private void Published()
     {
-        if (M is not null) { M.Timeline.Sanitize(); M.Timeline.DurationSeconds = Math.Min(M.Timeline.DurationSeconds, CustomEpisode.MaxLength); }
+        // No full Sanitize here: it would replace the lists the canvas is editing mid-drag. The compiler sanitises a
+        // clone for the engine, and the settings store sanitises on load; only the length cap matters live.
+        if (M is not null) M.Timeline.DurationSeconds = Math.Min(M.Timeline.DurationSeconds, CustomEpisode.MaxLength);
         Host.OnEpisodesChanged();
         Selected?.Changed();
         Revision++;

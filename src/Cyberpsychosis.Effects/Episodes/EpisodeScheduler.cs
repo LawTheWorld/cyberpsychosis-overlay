@@ -167,7 +167,8 @@ public sealed class EpisodeScheduler
         if (e.Complexity > settings.MaxComplexity || e.MinInstability > level) return 0;
         var available = 0;
         for (var ci = 0; ci < e.Cues.Count; ci++) if (FirstAvailable(e.Cues[ci], sink)) available++;
-        if (available < Math.Max(1, e.Cues.Count / 2)) return 0; // most of the episode would be missing
+        var needed = e.Cues.Count == 0 && e.Extras is { Actions.Count: > 0 } ? 0 : Math.Max(1, e.Cues.Count / 2);
+        if (available < needed) return 0; // most of the episode would be missing
         return e.Weight * (e.Id == _lastId ? 0.3 : 1);
     }
 
@@ -193,6 +194,9 @@ public sealed class EpisodeScheduler
     private void BuildPlan(EpisodeDefinition def, IEpisodeSink sink)
     {
         _planCount = _next = 0;
+        // Actions (Sandevistan, audio, recovery) are few but structural: reserve their slots so a dense effect
+        // track can never push them out of the fixed plan.
+        var effectCap = MaxPlannedCues - Math.Min(def.Extras?.Actions.Count ?? 0, MaxPlannedCues / 2);
         for (var ci = 0; ci < def.Cues.Count; ci++)
         {
             var cue = def.Cues[ci];
@@ -205,7 +209,7 @@ public sealed class EpisodeScheduler
             var count = cue.Count > 1 ? Math.Max(1, cue.Count + _rng.Next(3) - 1) : 1;
             var at = Math.Max(0, cue.At + (_rng.NextDouble() * 2 - 1) * cue.Jitter);
             var strength = cue.Strength * (0.85 + 0.3 * _rng.NextDouble());
-            for (var k = 0; k < count && _planCount < MaxPlannedCues; k++)
+            for (var k = 0; k < count && _planCount < effectCap; k++)
                 _plan[_planCount++] = new PlannedCue
                 {
                     At = at + k * 0.06, Kind = CueKind.Effect, EffectId = effect, Duration = cue.Duration, Strength = strength,

@@ -158,7 +158,7 @@ public sealed class ApplicationHost : IDisposable
         SessionRequested = true;
         _paused = false;
         Engine.Enqueue(new EngineCommand(EngineCommandKind.StartSession));
-        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
+        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive));
         Overlay.EnsureRunning();
         Audio.SessionStarted();
         Log.Info("Effects started.");
@@ -216,7 +216,7 @@ public sealed class ApplicationHost : IDisposable
         var r = Sandevistan.RequestActivate();
         if (r == SandevistanRequestResult.Activated)
         {
-            Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
+            Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive));
             Overlay.EnsureRunning();
         }
         Log.Info($"Sandevistan activation request: {r}.");
@@ -239,6 +239,13 @@ public sealed class ApplicationHost : IDisposable
         if (_sandevistanHotkey is null) return false;
         if (SandevistanSettings.SameCombination(hk, Settings.Global.EmergencyHotkey) || SandevistanSettings.SameCombination(hk, Settings.Global.PauseHotkey))
             return false;
+        if (!Settings.Global.Sandevistan.HotkeyEnabled)
+        {
+            // Hotkey switched off: remember the combination, register nothing (it is registered when re-enabled).
+            Settings.Global.Sandevistan.Hotkey = hk.Clone();
+            SaveNow();
+            return true;
+        }
         var ok = _sandevistanHotkey.RegisterExact(hk);
         if (ok is null) return false;
         Settings.Global.Sandevistan.Hotkey = ok;
@@ -401,7 +408,7 @@ public sealed class ApplicationHost : IDisposable
     {
         if (IsShuttingDown) return;
         Engine.Enqueue(new EngineCommand(EngineCommandKind.Preview, effectId, PreviewDevice));
-        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global) with { DisabledMonitors = PreviewSafeDisabledMonitors() });
+        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive) with { DisabledMonitors = PreviewSafeDisabledMonitors() });
         Overlay.EnsureRunning();
     }
 
@@ -432,6 +439,7 @@ public sealed class ApplicationHost : IDisposable
     /// Does not mark the profile modified — episodes are shared by every profile.</summary>
     public void OnEpisodesChanged()
     {
+        _episodeLibrary = null;
         PublishConfig();
         ScheduleSave();
     }
@@ -473,9 +481,18 @@ public sealed class ApplicationHost : IDisposable
         return c;
     }
 
+    private IReadOnlyList<Effects.Episodes.EpisodeDefinition>? _episodeLibrary;
+    private AppSettings? _episodeLibraryFor;
+
     private void PublishConfig()
     {
-        var cfg = EngineConfig.Build(Settings, Registry);
+        // The compiled episode library is rebuilt only when episodes change or the settings object is replaced.
+        if (_episodeLibrary is null || !ReferenceEquals(_episodeLibraryFor, Settings))
+        {
+            _episodeLibrary = Effects.Episodes.CustomEpisodeCompiler.Library(Settings.CustomEpisodes);
+            _episodeLibraryFor = Settings;
+        }
+        var cfg = EngineConfig.Build(Settings, Registry, _episodeLibrary);
         Engine.Publish(cfg);
         Audio?.Apply(EffectiveAudio());
         Overlay.Wake();
@@ -634,7 +651,7 @@ public sealed class ApplicationHost : IDisposable
         Settings.Global.EmergencyHotkey = hotkey;           // keep a working emergency stop
         Settings.Global.General.LaunchAtStartup = startup;  // reflects the registry; changed only via its toggle
         Registry.NormalizeExperience(Settings.Experience);
-        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
+        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive));
         PublishConfig();
         SaveNow();
         SettingsReplaced?.Invoke();
@@ -650,7 +667,7 @@ public sealed class ApplicationHost : IDisposable
         Settings = imported;
         var hk = _hotkeys?.Register(Settings.Global.EmergencyHotkey);
         if (hk is not null) Settings.Global.EmergencyHotkey = hk;
-        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));
+        Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive));
         PublishConfig();
         SaveNow();
         SettingsReplaced?.Invoke();

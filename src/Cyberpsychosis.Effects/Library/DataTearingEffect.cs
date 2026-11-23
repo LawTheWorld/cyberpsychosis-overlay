@@ -54,7 +54,12 @@ public sealed class DataTearingEffect : EffectDefinition
             _bandH = Random.RangeF(50, 220) * ctx.Surface.DpiScale;
             _bandY = b.Y + Random.RangeF(0.05, 0.95) * (b.Height - _bandH);
             _strips = (int)Math.Round(ctx.Config.Get("strips", 6) * Math.Clamp(ctx.Quality, 0.5, 1));
+            // The micro-tear field spans the display width: large-area when the band is tall enough.
+            _large = b.Width * _bandH / MathF.Max(1, ctx.Surface.Area) > Core.Safety.SafetyLimits.LargeAreaFraction;
         }
+
+        private readonly bool _large;
+        public override bool IsLargeArea => _large;
 
         protected override double AttackSeconds => 0.03;
         protected override double ReleaseSeconds => 0.12;

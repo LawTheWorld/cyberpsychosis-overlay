@@ -67,7 +67,8 @@ public sealed class EngineConfig
     /// <summary>Built-in + custom episodes (compiled on the UI thread). Swapped into the scheduler when it changes.</summary>
     public IReadOnlyList<Cyberpsychosis.Effects.Episodes.EpisodeDefinition> EpisodeLibrary { get; init; } = Cyberpsychosis.Effects.Episodes.EpisodeLibrary.All;
 
-    public static EngineConfig Build(AppSettings settings, EffectRegistry registry)
+    /// <param name="episodeLibrary">Precompiled built-in + custom episodes (the host caches it); null = compile now.</param>
+    public static EngineConfig Build(AppSettings settings, EffectRegistry registry, IReadOnlyList<Cyberpsychosis.Effects.Episodes.EpisodeDefinition>? episodeLibrary = null)
     {
         var exp = settings.Experience;
         var safety = settings.Global.Safety;
@@ -95,7 +96,7 @@ public sealed class EngineConfig
             Coverage = Math.Clamp(exp.Coverage, 0.1, 1),
             Episodes = (exp.Episodes ?? new()).Clone().Sanitize(),
             Timeline = (exp.Timeline ?? new()).Clone().Sanitize(),
-            EpisodeLibrary = Cyberpsychosis.Effects.Episodes.CustomEpisodeCompiler.Library(settings.CustomEpisodes),
+            EpisodeLibrary = episodeLibrary ?? Cyberpsychosis.Effects.Episodes.CustomEpisodeCompiler.Library(settings.CustomEpisodes),
         };
     }
 }

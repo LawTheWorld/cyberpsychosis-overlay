@@ -131,6 +131,37 @@ public class EpisodeStudioTests
     }
 
     [Fact]
+    public void DenseEffectTrack_NeverPushesOutActions()
+    {
+        var ep = Simple(tl =>
+        {
+            var cue = tl.GetOrAddTrack(TrackKind.EffectCue, "data-tearing");
+            for (var i = 0; i < 40; i++) cue.Events.Add(new TimelineEvent { Time = 0.1 * i, Count = 6 }); // far beyond the plan size
+            tl.GetOrAddTrack(TrackKind.Sandevistan).Events.Add(new TimelineEvent { Time = 2, Duration = 1 });
+            tl.GetOrAddTrack(TrackKind.AudioCue).Events.Add(new TimelineEvent { Time = 3, Target = "breakdown" });
+        });
+        var sch = new EpisodeScheduler(new SeededRandom(1), CustomEpisodeCompiler.Library([ep]));
+        var sink = new Sink();
+        sch.Trigger(ep.Id, 0, TestHelpers.OneDisplay, sink);
+        Run(sch, sink, 0, 6);
+        Assert.Contains(sink.Actions, a => a.What == "sandevistan:1");
+        Assert.Contains(sink.Actions, a => a.What == "audio:breakdown");
+        Assert.InRange(sink.Spawns.Count, 1, EpisodeScheduler.MaxPlannedCues - 2);
+    }
+
+    [Fact]
+    public void CuelessCustomEpisode_CanBeScheduledRandomly()
+    {
+        var ep = Simple(tl => tl.GetOrAddTrack(TrackKind.Sandevistan).Events.Add(new TimelineEvent { Time = 0.5 }), length: 2);
+        var lib = CustomEpisodeCompiler.Library([ep]).Where(d => d.Id == ep.Id).ToList();
+        var sch = new EpisodeScheduler(new SeededRandom(5), lib);
+        var sink = new Sink();
+        var settings = new EpisodeSettings { Enabled = true, Frequency = 3, Intensity = 1, MaxComplexity = 4, MinRecoverySeconds = 2 };
+        for (var i = 0; i < 60 * 120 && sch.EpisodesStarted == 0; i++) sch.Update(i / 60.0, 1 / 60.0, settings, 100, 2, TestHelpers.OneDisplay, sink);
+        Assert.True(sch.EpisodesStarted > 0);
+    }
+
+    [Fact]
     public void LibrarySwap_DuringEpisode_DoesNotDuplicateCues()
     {
         var ep = Simple(tl =>

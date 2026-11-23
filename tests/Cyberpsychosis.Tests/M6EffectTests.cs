@@ -126,6 +126,22 @@ public class M6EffectTests
         Assert.True(high > low, $"{id}: detail 0.4 → {low} quads, 1.0 → {high}");
     }
 
+    [Theory]
+    [InlineData(DataTearingEffect.Id)]
+    [InlineData(SignalCascadeEffect.Id)]
+    public void WideFields_AreFlaggedLargeArea_WhenTheyExceedTheThreshold(string id)
+    {
+        // Any quad above the large-area fraction must come from an instance that took a flash-guard token.
+        for (var seed = 1; seed < 40; seed++)
+        {
+            var e = EngineFor(id, x => { x.Values[ParamKeys.Duration] = 2; if (id == SignalCascadeEffect.Id) { x.Values["width"] = 0.9; x.Values["bands"] = 4; } }, seed);
+            var inst = e.Spawn(_registry.Find(id)!, TestHelpers.Primary);
+            if (inst is null) continue;
+            var big = Frame(e, 40).Any(q => q.Area / TestHelpers.Primary.Area > Core.Safety.SafetyLimits.LargeAreaFraction);
+            if (big) Assert.True(inst.IsLargeArea, $"{id} seed {seed}: large quad from a non-large instance");
+        }
+    }
+
     [Fact]
     public void NewEffects_LowPresetKeepsScreenWideOnesOff()
     {

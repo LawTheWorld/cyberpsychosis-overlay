@@ -99,8 +99,8 @@ public sealed class PerceptionCollapseEffect : EffectDefinition
             var jitter = !rm && p < 0.8f ? Hash.S(Seed, step) * 2 * dpi : 0;
 
             // Four slabs (dark; large quads are capped by the safety limit).
-            var top = new RectF(b.X, b.Y, b.Width, view.Y - b.Y + jitter);
-            var bottom = new RectF(b.X, view.Bottom + jitter, b.Width, b.Bottom - view.Bottom - jitter);
+            var top = new RectF(b.X, b.Y, b.Width, MathF.Max(0, view.Y - b.Y + jitter));
+            var bottom = new RectF(b.X, view.Bottom + jitter, b.Width, MathF.Max(0, b.Bottom - view.Bottom - jitter));
             var left = new RectF(b.X, view.Y, view.X - b.X, view.Height);
             var right = new RectF(view.Right, view.Y, b.Right - view.Right, view.Height);
             ctx.Add(Quads.Solid(top, Shadow, 0.85f));

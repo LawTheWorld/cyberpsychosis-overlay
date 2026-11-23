@@ -6,6 +6,11 @@
 //                    [--seed 7] [--zoom 4] [--quality 0..100] [--combined] [--sheet name.png]
 //   one PNG per effect × time (or one per time with --combined), plus a nearest-neighbour zoomed crop
 //   of the busiest area (<name>_zoom.png) for pixel-level inspection.
+//
+//        RenderStill --bench <frames> [--size WxH] [--quality N] [--preset CYBERPSYCHO]
+//   off-screen benchmark: (1) a real session on the preset (scheduler, director, episodes) and (2) every
+//   effect previewed at once. Reports quads, CPU ms (engine update + render) and GPU ms (draw + copy +
+//   readback, minus the cost of reading back an empty frame). Nothing is drawn on screen.
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
@@ -34,6 +39,77 @@ var sheetTiles = new List<(string Name, byte[] Img)>();
 Directory.CreateDirectory(outDir);
 
 var registry = EffectRegistry.CreateDefault();
+if (Arg("--bench") is { } benchArg)
+{
+    Bench(int.Parse(benchArg, inv), Arg("--preset") ?? "CYBERPSYCHO");
+    return;
+}
+
+void Bench(int frames, string presetName)
+{
+    var preset = BuiltInPresets.Create(registry).First(p => p.Name == presetName);
+    var bs = new AppSettings { Experience = preset.Experience.Clone() };
+    registry.NormalizeExperience(bs.Experience);
+    bs.Experience.Instability.Mode = InstabilityMode.Manual;
+    bs.Experience.Instability.Level = 100;
+    var surf = new DisplaySurface(0, @"\\.\BENCH", new RectF(0, 0, w, h), true, dpi);
+    IReadOnlyList<DisplaySurface> list = [surf];
+    var rq = RenderQuality.FromSlider(quality ?? 100);
+    using var g = GraphicsDevice.Create();
+    using var t = new OffscreenTarget(g, w, h);
+    var px = new byte[w * h * 4];
+    var b = new QuadBatch(8192);
+    Console.WriteLine($"adapter: {g.AdapterName}{(g.IsWarp ? " (WARP)" : "")}, {w}x{h}, quality {rq.Requested:0} ({RenderQuality.TierName(rq.Tier)}), {frames} frames");
+
+    // Readback baseline: an empty frame.
+    var empty = new List<double>();
+    for (var i = 0; i < 60; i++)
+    {
+        var sw0 = System.Diagnostics.Stopwatch.StartNew();
+        t.RenderAndRead(ReadOnlySpan<QuadInstance>.Empty, Vector2.Zero, new Vector2(w, h), 0, px, rq, (uint)i);
+        empty.Add(sw0.Elapsed.TotalMilliseconds);
+    }
+    var baseline = empty.Skip(10).OrderBy(x => x).ElementAt(empty.Count / 2 - 5);
+
+    void Run(string label, EffectEngine e)
+    {
+        e.Detail = rq.Detail;
+        e.TemporalDetail = rq.Temporal;
+        var cpu = new List<double>(); var gpu = new List<double>(); var quads = new List<int>();
+        for (var f = 0; f < frames; f++)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            e.Update(1 / 60.0, list);
+            b.Clear();
+            var n = e.Render(surf, b);
+            cpu.Add(sw.Elapsed.TotalMilliseconds);
+            sw.Restart();
+            t.RenderAndRead(b.AsSpan(), Vector2.Zero, new Vector2(w, h), f / 60f, px, rq, (uint)f);
+            gpu.Add(Math.Max(0, sw.Elapsed.TotalMilliseconds - baseline));
+            quads.Add(n);
+        }
+        static string P(List<double> v)
+        {
+            var o = v.Skip(30).OrderBy(x => x).ToList();
+            var slow = v.Skip(30).Select((x, i) => (x, i: i + 30)).Where(p => p.x > 8.3).Select(p => p.i).ToList();
+            return $"avg {o.Average():0.000} p95 {o[(int)(o.Count * 0.95)]:0.000} max {o[^1]:0.000} (>8.3 ms: {slow.Count} frames{(slow.Count > 0 ? " at " + string.Join(",", slow.Take(6)) : "")})";
+        }
+        Console.WriteLine($"{label}: quads avg {quads.Average():0} max {quads.Max()} | CPU ms {P(cpu)} | GPU ms {P(gpu)}");
+    }
+
+    var session = new EffectEngine(registry, EngineConfig.Build(bs, registry), new SeededRandom(seed));
+    session.Enqueue(new EngineCommand(EngineCommandKind.StartSession));
+    Run($"{presetName} session", session);
+    Console.WriteLine($"  spawns {session.Stats.TotalSpawns}, events {session.Stats.EventsStarted}, episodes {session.Episodes.EpisodesStarted}");
+
+    foreach (var es in bs.Experience.Effects.Values) es.Enabled = true;
+    var stress = new EffectEngine(registry, EngineConfig.Build(bs, registry), new SeededRandom(seed));
+    var t0 = 0;
+    foreach (var d in registry.All) { stress.Enqueue(new EngineCommand(EngineCommandKind.Preview, d.Metadata.Id, surf.DeviceName)); t0++; }
+    Run($"all {t0} effects at once (stress)", stress);
+    Console.WriteLine($"  readback baseline {baseline:0.000} ms subtracted from GPU figures");
+}
+
 var settings = new AppSettings { Experience = BuiltInPresets.DefaultExperience(registry) };
 settings.Experience.MasterIntensity = 1;
 foreach (var (id, es) in settings.Experience.Effects)

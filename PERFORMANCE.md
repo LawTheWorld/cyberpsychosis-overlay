@@ -72,7 +72,30 @@ Weaker GPUs (integrated, 4K) are unverified — adaptive quality exists for them
 Window tracking adds one `EnumWindows` pass about every 250 ms while a session runs (≤ 24 windows kept,
 one small array allocated per capture); it is skipped while paused or idle.
 
-Not yet measured: multi-monitor, high-DPI, WARP fallback, long-session memory profile, GPU utilisation
+### M9 off-screen benchmark (2026-11-22, after M6–M8)
+
+`dotnet run --project tools/Cyberpsychosis.RenderStill -c Release -- --bench 3600 --size 1920x1080 --quality 100`
+— renders through the real shader pipeline into an offscreen texture (nothing on screen, no capture). GPU ms =
+draw + copy + readback minus the readback of an empty frame (~2–3 ms), so it is an approximation that includes a
+CPU/GPU sync; it is not a GPU timestamp query. RTX 2070 SUPER, 1080p, CINEMATIC (8× AA, dither, full detail):
+
+| Scene (3600 frames = 60 s) | Quads avg / max | CPU ms avg / p95 / max | GPU ms avg / p95 / max | Frames > 8.3 ms |
+|---|---|---|---|---|
+| CYBERPSYCHO session, instability 100 (scheduler, director events, episodes) | 277 / 2477 | 0.05 / 0.14 / 7.0 | 0.33 / 1.47 / 4.3 | 0 |
+| All 36 effects previewed at once (stress) | 269 / 3338 | 0.02 / 0.10 / 2.2 | 0.28 / 1.52 / 4.3 | 0 |
+
+A 1200-frame run showed single 8–13 ms spikes in its first seconds (JIT / first use of a shader path); they did not
+recur over 60 s. So 100 % CYBERPSYCHO at maximum visual quality fits easily in a 60 FPS budget on this card. The new
+per-pixel modes (Slices, Shards, Streak) put detail into few quads; Shards costs 9 cell evaluations per covered pixel
+and is the most expensive mode — a weaker GPU at 4K is the case to watch (adaptive quality drops the fine layers).
+
+Long session (unit test `SoakTests`): 9 simulated minutes of CYBERPSYCHO on two displays with a looping timeline,
+custom episode and effect cues — 606 spawns, 13 director events, 28 episodes, at most 11 instances and 2305 quads per
+display, quad buffer never grew past its initial 8192, ~313 KB/min managed allocation (instances created by spawns;
+rendering itself is allocation-free), emergency stop leaves 0 instances.
+
+Not yet measured: on-screen frame pacing with the M6 effects (OverlaySmoke draws on the desktop — needs the
+user's go-ahead), multi-monitor, high-DPI, WARP fallback, real-process memory over hours, GPU utilisation
 (no GPU counter integration yet). See docs/MANUAL-TESTS.md for the procedures.
 
 ## Tuning tips

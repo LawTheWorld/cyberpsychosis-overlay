@@ -57,6 +57,8 @@ public sealed class SignalCascadeEffect : EffectDefinition
             var h = b.Height * Random.RangeF(0.5, 0.85);
             _col = PlaceInside(b, w, h, Random.RangeF(0, 1), Random.RangeF(0, 1));
             _bands = Math.Clamp((int)ctx.Config.Get("bands", 10), 4, MaxBands);
+            // Bands (and the crash strip) are column-wide: large-area when one band exceeds the threshold.
+            _large = _col.Width * 1.2f * MathF.Max(_col.Height / _bands, 40 * ctx.Surface.DpiScale) / MathF.Max(1, ctx.Surface.Area) > Core.Safety.SafetyLimits.LargeAreaFraction;
             // Accelerating fall: band i starts at sum of shrinking delays (normalised so the last starts at 0.55).
             var acc = 0f;
             for (var i = 0; i < _bands; i++) { _start[i] = acc; acc += MathF.Pow(0.82f, i); }
@@ -64,6 +66,8 @@ public sealed class SignalCascadeEffect : EffectDefinition
             for (var i = 0; i < _bands; i++) _start[i] = _start[i] / MathF.Max(1e-3f, last) * 0.55f;
         }
 
+        private readonly bool _large;
+        public override bool IsLargeArea => _large;
         protected override double AttackSeconds => 0.01;
         protected override double ReleaseSeconds => 0.12;
 

@@ -53,3 +53,15 @@ real hardware and eyes. Record date, build, GPU, display layout and results.
 1. Change several effect sliders, colours, master intensity and a safety option. Exit from the tray.
 2. Relaunch: everything is as left. Export settings, reset everything, import: restored.
 3. Save a profile, rename, duplicate, export, delete, import it back.
+
+## 8. M6–M8 additions (not yet run by a person)
+
+1. Overlay smoke of the new effects (draws on screen for a few seconds; emergency stop ready):
+   `dotnet run --project tools/Cyberpsychosis.OverlaySmoke -- --seconds 5 --effects neural-fracture,reality-shatter,optical-overload,signal-cascade,perception-collapse --shot overlay.png`
+   Check: anti-aliased cracks, no blocky pixelation at quality 100, click-through still works, stop clears instantly.
+2. Episode Studio: NEW → drag keyframes/events with the mouse, undo/redo, PREVIEW, LOOP PREVIEW, STABILISE; delete an
+   episode used by a timeline event (event is skipped and reported).
+3. Gaming Mode: enable auto-switch, run a borderless-fullscreen game or video player, confirm RULES ACTIVE, lower
+   intensity, no screen-wide effects, FPS cap override in Performance metrics, quiet audio; alt-tab back → released.
+4. Sandevistan page: ENGAGE / END NOW / cooldown readout; change and apply the hotkey; disabled hotkey stays unregistered.
+5. Graphics Quality at 125 / 150 / 200 % DPI: layout, meters, tier buttons.
