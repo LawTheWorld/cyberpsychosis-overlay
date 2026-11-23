@@ -116,6 +116,8 @@ public sealed class SettingsStore
         g.Performance.FpsCap = Math.Clamp(g.Performance.FpsCap, 15, 144);
         g.Performance.RenderScale = Clamp(g.Performance.RenderScale, 0.5, 1.0, 1.0);
         MigratePerformance(s.SchemaVersion, g.Performance);
+        // Schema 2 → 3: Simple Mode is the default for new installs only; existing installs keep the full interface.
+        if (s.SchemaVersion < 3) g.General.AdvancedMode = true;
         g.Performance.VisualQuality = Clamp(g.Performance.VisualQuality, 0, 100, 70);
         g.Performance.ShaderQuality = Clamp(g.Performance.ShaderQuality, 0, 100, 70);
         g.Performance.ParticleDetail = Clamp(g.Performance.ParticleDetail, 0, 100, 80);
@@ -124,7 +126,7 @@ public sealed class SettingsStore
         s.SchemaVersion = AppSettings.CurrentSchemaVersion;
         g.Safety.MaxLargeAreaOpacity = Clamp(g.Safety.MaxLargeAreaOpacity, 0.05, 0.5, 0.3);
         g.Safety.MaxFlashesPerSecond = Clamp(g.Safety.MaxFlashesPerSecond, 0, 3, 2);
-        g.Safety.SessionLimitMinutes = Clamp(g.Safety.SessionLimitMinutes, 0, 24 * 60, 120);
+        g.Safety.SessionLimitMinutes = Math.Round(Clamp(g.Safety.SessionLimitMinutes, 0, SafetySettings.MaxSessionMinutes, 120));
         if (string.IsNullOrWhiteSpace(g.EmergencyHotkey.Key)) g.EmergencyHotkey = new HotkeySettings();
         if (string.IsNullOrWhiteSpace(g.PauseHotkey.Key)) g.PauseHotkey = new HotkeySettings { Key = "F10" };
         g.Sandevistan = (g.Sandevistan ?? new()).Sanitize(g.EmergencyHotkey, g.PauseHotkey);

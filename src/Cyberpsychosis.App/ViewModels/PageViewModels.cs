@@ -39,9 +39,58 @@ public sealed partial class DashboardViewModel : PageViewModel
         var tier = 1;
         foreach (var p in host.Profiles.GetOfficial()) Presets.Add(new PresetCard(p, tier++));
         UpdatePresetSelection();
+        Duration = new SessionDurationViewModel(host);
     }
 
     public ObservableCollection<PresetCard> Presets { get; } = new();
+
+    /// <summary>Session duration picker (shared logic with Settings).</summary>
+    public SessionDurationViewModel Duration { get; }
+
+    // ---- Simple Mode quick controls (each writes the same settings the detailed pages do)
+
+    /// <summary>Every profile (official, creative, custom) for the quick profile picker.</summary>
+    public IReadOnlyList<string> ProfileNames => Host.Profiles.GetAll().Select(p => p.Name).ToList();
+
+    public string? SelectedProfileName
+    {
+        get => ProfileNames.FirstOrDefault(n => string.Equals(n, Host.Settings.ActiveProfile, StringComparison.OrdinalIgnoreCase));
+        set
+        {
+            if (value is null || string.Equals(value, Host.Settings.ActiveProfile, StringComparison.OrdinalIgnoreCase) && !Host.Settings.ProfileModified) return;
+            if (Host.Profiles.Find(value) is not { } p) return;
+            if (BuiltInPresets.IsHighIntensity(p.Experience) && !Dialogs.Confirm("High-intensity profile",
+                    $"'{p.Name}' is a high-intensity profile: dense, fast, coordinated visual breakdowns. Photosensitivity limits still apply and the emergency stop ({Host.ActiveHotkey?.ToString() ?? "tray menu"}) always works. Apply it?", "APPLY", true))
+            { OnPropertyChanged(); return; }
+            Host.ApplyProfile(p);
+            UpdatePresetSelection();
+            OnPropertyChanged(string.Empty);
+        }
+    }
+
+    public double VisualQuality
+    {
+        get => Host.Settings.Global.Performance.VisualQuality;
+        set { Host.Settings.Global.Performance.VisualQuality = Math.Clamp(Math.Round(value), 0, 100); Host.OnGlobalChanged(); OnPropertyChanged(); OnPropertyChanged(nameof(Quality)); }
+    }
+
+    public bool AudioEnabled
+    {
+        get => E.Audio.Enabled;
+        set { E.Audio.Enabled = value; Host.OnExperienceChanged(); OnPropertyChanged(); }
+    }
+
+    public double AudioVolume
+    {
+        get => E.Audio.MasterVolume * 100;
+        set { E.Audio.MasterVolume = Math.Clamp(Math.Round(value) / 100, 0, 1); Host.OnExperienceChanged(); OnPropertyChanged(); }
+    }
+
+    public override void OnNavigatedTo()
+    {
+        Duration.OnSettingsReplaced();
+        base.OnNavigatedTo();
+    }
 
     private void UpdatePresetSelection()
     {
@@ -64,6 +113,7 @@ public sealed partial class DashboardViewModel : PageViewModel
     {
         base.OnSettingsReplaced();
         UpdatePresetSelection();
+        Duration.OnSettingsReplaced();
     }
 
     public bool IsPaused => Host.IsPaused;
@@ -210,6 +260,7 @@ public sealed partial class DashboardViewModel : PageViewModel
         OnPropertyChanged(nameof(OverlayStatus));
         OnPropertyChanged(nameof(ProfileText));
         OnPropertyChanged(nameof(EnabledEffects));
+        Duration.Refresh();
     }
 }
 
@@ -746,9 +797,13 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         _candidateHotkey = host.Settings.Global.EmergencyHotkey.Clone();
         _candidatePauseHotkey = host.Settings.Global.PauseHotkey.Clone();
+        Duration = new SessionDurationViewModel(host);
     }
     public override string Title => "SETTINGS";
-    public override string Subtitle => "Startup, emergency stop, safety and accessibility, data and diagnostics.";
+    public override string Subtitle => "Emergency stop, session duration, safety and accessibility, startup. Advanced Settings adds hotkeys, data and diagnostics.";
+
+    public SessionDurationViewModel Duration { get; }
+    public override void Refresh() { base.Refresh(); Duration.Refresh(); }
 
     private GlobalSettings G => Host.Settings.Global;
 
@@ -802,8 +857,6 @@ public sealed partial class SettingsViewModel : PageViewModel
     public bool ReducedMotion { get => G.Safety.ReducedMotion; set { G.Safety.ReducedMotion = value; Host.OnGlobalChanged(); OnPropertyChanged(); } }
     public double MaxLargeAreaOpacity { get => G.Safety.MaxLargeAreaOpacity * 100; set { G.Safety.MaxLargeAreaOpacity = Math.Clamp(value / 100, 0.05, 0.5); Host.OnGlobalChanged(); OnPropertyChanged(); } }
     public double MaxFlashesPerSecond { get => G.Safety.MaxFlashesPerSecond; set { G.Safety.MaxFlashesPerSecond = Math.Clamp(Math.Round(value), 0, 3); Host.OnGlobalChanged(); OnPropertyChanged(); } }
-    public double SessionLimitMinutes { get => G.Safety.SessionLimitMinutes; set { G.Safety.SessionLimitMinutes = Math.Clamp(Math.Round(value / 5) * 5, 0, 480); Host.OnGlobalChanged(); OnPropertyChanged(); OnPropertyChanged(nameof(SessionLimitText)); } }
-    public string SessionLimitText => G.Safety.SessionLimitMinutes <= 0 ? "OFF" : $"{G.Safety.SessionLimitMinutes:0} MIN";
     public bool AllowScreenWide { get => G.Safety.AllowScreenWideEffects; set { G.Safety.AllowScreenWideEffects = value; Host.OnGlobalChanged(); OnPropertyChanged(); } }
 
     // Data
@@ -865,6 +918,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     public override void OnNavigatedTo()
     {
         CandidateHotkey = G.EmergencyHotkey.Clone();
+        Duration.OnSettingsReplaced();
         base.OnNavigatedTo();
     }
 }

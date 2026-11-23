@@ -24,26 +24,27 @@ public sealed partial class MainViewModel : ObservableObject
         _host = host;
         Dashboard = new DashboardViewModel(host);
         Effects = new EffectsViewModel(host);
-        var nav = new List<NavEntry>
-        {
+        // Advanced layout: four groups. Simple Mode shows only the pages a new user needs (SimpleKeys).
+        _allNav =
+        [
             new("dashboard", "DASHBOARD", Dashboard) { Group = "// CONTROL" },
-            new("effects", "EFFECTS LIBRARY", Effects),
-            new("sandevistan", "SANDEVISTAN", new SandevistanViewModel(host, Effects)),
+            new("effects", "EFFECTS", Effects),
             new("profiles", "PROFILES", new ProfilesViewModel(host)),
-            new("timeline", "INTENSITY TIMELINE", new TimelineViewModel(host)) { Group = "// AUTHORING" },
+            new("timeline", "INTENSITY TIMELINE", new TimelineViewModel(host)) { Group = "// STUDIO" },
             new("episodes", "EPISODE STUDIO", new EpisodeEditorViewModel(host)),
-            new("audio", "AUDIO STUDIO", new AudioViewModel(host)),
+            new("sandevistan", "SANDEVISTAN", new SandevistanViewModel(host, Effects)),
             new("instability", "INSTABILITY", new InstabilityViewModel(host)),
-            new("gaming", "GAMING MODE", new GamingModeViewModel(host)) { Group = "// SYSTEM" },
+            new("audio", "AUDIO", new AudioViewModel(host)) { Group = "// AUDIO" },
+            new("settings", "SETTINGS", new SettingsViewModel(host)) { Group = "// SETTINGS" },
             new("graphics", "GRAPHICS QUALITY", new GraphicsQualityViewModel(host)),
             new("performance", "PERFORMANCE", new PerformanceViewModel(host)),
-            new("displays", "APPEARANCE", new DisplaysViewModel(host)),
-            new("settings", "SETTINGS", new SettingsViewModel(host)),
-        };
-        Nav = nav.Select((n, i) => i < 9 ? n with { Shortcut = "^" + (i + 1) } : n).ToList();
-        _selectedNav = Nav[0];
+            new("gaming", "GAMING MODE", new GamingModeViewModel(host)),
+            new("displays", "DISPLAYS & LOOK", new DisplaysViewModel(host)),
+        ];
+        _nav = BuildNav();
+        _selectedNav = _nav[0];
         host.SessionStateChanged += OnSessionChanged;
-        host.SettingsReplaced += () => { foreach (var n in Nav) n.Page.OnSettingsReplaced(); OnPropertyChanged(string.Empty); };
+        host.SettingsReplaced += () => { foreach (var n in _allNav) n.Page.OnSettingsReplaced(); OnPropertyChanged(string.Empty); };
         host.OverlayStateChanged += _ => OnPropertyChanged(nameof(OverlayText));
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick(), System.Windows.Application.Current.Dispatcher);
         _timer.Start();
@@ -51,7 +52,43 @@ public sealed partial class MainViewModel : ObservableObject
 
     public DashboardViewModel Dashboard { get; }
     public EffectsViewModel Effects { get; }
-    public IReadOnlyList<NavEntry> Nav { get; }
+    public static readonly IReadOnlySet<string> SimpleKeys = new HashSet<string> { "dashboard", "profiles", "audio", "settings" };
+    private readonly List<NavEntry> _allNav;
+    private IReadOnlyList<NavEntry> _nav;
+
+    /// <summary>Visible pages: all of them in Advanced Settings, the Simple Mode subset otherwise.</summary>
+    public IReadOnlyList<NavEntry> Nav => _nav;
+    public IReadOnlyList<NavEntry> AllNav => _allNav;
+
+    private List<NavEntry> BuildNav()
+    {
+        var visible = AdvancedMode ? _allNav : _allNav.Where(n => SimpleKeys.Contains(n.Key)).Select(n => n with { Group = null }).ToList();
+        return visible.Select((n, i) => n with { Shortcut = i < 9 ? "^" + (i + 1) : "" }).ToList();
+    }
+
+    /// <summary>
+    /// Advanced Settings toggle. Only changes which pages and controls are visible; every setting keeps its value
+    /// and keeps working while hidden. Saved globally.
+    /// </summary>
+    public bool AdvancedMode
+    {
+        get => _host.Settings.Global.General.AdvancedMode;
+        set
+        {
+            if (value == AdvancedMode) return;
+            _host.Settings.Global.General.AdvancedMode = value;
+            _host.OnGlobalChanged();
+            var key = SelectedNav.Key;
+            _nav = BuildNav();
+            OnPropertyChanged(nameof(Nav));
+            SelectedNav = _nav.FirstOrDefault(n => n.Key == key) ?? _nav[0];
+            OnPropertyChanged(nameof(AdvancedMode));
+            OnPropertyChanged(nameof(ModeText));
+            foreach (var n in _allNav) n.Page.OnModeChanged();
+        }
+    }
+
+    public string ModeText => AdvancedMode ? "ALL PAGES AND CONTROLS" : "SIMPLE MODE — ESSENTIALS ONLY";
 
     [ObservableProperty] private NavEntry _selectedNav;
     public PageViewModel CurrentPage => SelectedNav.Page;
@@ -86,6 +123,7 @@ public sealed partial class MainViewModel : ObservableObject
         _host.Poll();
         CurrentPage.Refresh();
         if (CurrentPage != Dashboard && SelectedNav.Key != "effects") Effects.Refresh();
+        if (CurrentPage != Dashboard) Dashboard.Duration.Refresh();
         OnPropertyChanged(nameof(OverlayText));
         OnPropertyChanged(nameof(HotkeyText));
         OnPropertyChanged(nameof(ReducedMotion));
@@ -93,7 +131,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand] private void ToggleSession() => _host.ToggleEffects();
     [RelayCommand] private void Stop() => _host.StopEffects();
-    [RelayCommand] private void Navigate(string key) => SelectedNav = Nav.FirstOrDefault(n => n.Key == key) ?? SelectedNav;
+    /// <summary>Navigates by key; a page hidden in Simple Mode turns Advanced Settings on first.</summary>
+    [RelayCommand]
+    private void Navigate(string key)
+    {
+        if (!_nav.Any(n => n.Key == key) && _allNav.Any(n => n.Key == key)) AdvancedMode = true;
+        SelectedNav = _nav.FirstOrDefault(n => n.Key == key) ?? SelectedNav;
+    }
 
     /// <summary>Ctrl+1…9: jump to the n-th page.</summary>
     [RelayCommand]

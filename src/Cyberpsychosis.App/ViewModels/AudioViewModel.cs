@@ -135,8 +135,8 @@ public sealed partial class AudioViewModel : PageViewModel
     public string SoundPackText => S.SoundPack == AudioCueMap.LibraryPack
         ? (Host.Audio.Ready && !Host.Audio.LibraryAvailable
             ? "LIBRARY NOT FOUND next to the app — falling back to the synthesised pack. " + string.Join(" ", Host.Audio.LibraryProblems.Take(2))
-            : "LIBRARY — original sounds generated from text descriptions with ElevenLabs Sound Effects v3, 48 kHz. Replace individual cues with your own clips below.")
-        : "ORIGINAL — synthesised by CYBERPSYCHOSIS (no samples). Replace individual cues with your own clips below.";
+            : "LIBRARY — original sounds generated from text descriptions with ElevenLabs Sound Effects v3, 48 kHz. Individual cues can be replaced with your own clips (Advanced Settings).")
+        : "ORIGINAL — synthesised by CYBERPSYCHOSIS (no samples). Individual cues can be replaced with your own clips (Advanced Settings).";
     public string CuesText => S.SoundPack == AudioCueMap.LibraryPack
         ? "Library cues: original sounds generated from text descriptions. Cues marked PREVIEW ONLY have no in-app trigger yet. Replace any cue with a clip you have the right to use."
         : "Every cue is an original synthesised sound family. Replace any cue with a clip you have the right to use.";

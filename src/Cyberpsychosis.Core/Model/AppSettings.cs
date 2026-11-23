@@ -7,7 +7,7 @@ namespace Cyberpsychosis.Core.Model;
 /// <summary>Root persisted settings document.</summary>
 public sealed class AppSettings
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     /// <summary>Name of the profile the current experience was loaded from.</summary>
@@ -270,6 +270,8 @@ public sealed class SafetySettings
     public double MaxFlashesPerSecond { get; set; } = 2;
     /// <summary>Automatically stop effects after this many minutes. 0 = no limit.</summary>
     public double SessionLimitMinutes { get; set; } = 120;
+    /// <summary>Longest selectable session (24 h). 0 = unlimited.</summary>
+    public const double MaxSessionMinutes = 24 * 60;
     /// <summary>Allows effects that cover a whole display (scanlines, pulses, peripheral interference).</summary>
     public bool AllowScreenWideEffects { get; set; } = true;
 }
@@ -317,5 +319,10 @@ public sealed class GeneralSettings
     public string StartupProfile { get; set; } = "";
     /// <summary>Write edits straight into the active custom profile (debounced). Built-in profiles are never modified.</summary>
     public bool AutoSaveCustomProfiles { get; set; } = true;
+    /// <summary>
+    /// UI only: show every page and detailed control (true) or the Simple Mode subset (false, default for new
+    /// installs). Never changes the configuration itself — hidden settings keep their values and keep working.
+    /// </summary>
+    public bool AdvancedMode { get; set; }
     [JsonIgnore] public bool FirstRun { get; set; }
 }

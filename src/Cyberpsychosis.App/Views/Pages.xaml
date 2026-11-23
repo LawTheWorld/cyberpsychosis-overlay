@@ -240,6 +240,44 @@
     </Style>
 
     <!-- ===================================================== DASHBOARD -->
+    <!-- ===================================================== SESSION DURATION (Dashboard + Settings) -->
+    <DataTemplate DataType="{x:Type vm:SessionDurationViewModel}">
+        <StackPanel>
+            <ListBox ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}" ItemContainerStyle="{StaticResource ChipItem}"
+                     DisplayMemberPath="Label" Background="Transparent" BorderThickness="0" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Session duration"
+                     ToolTip="How long effects run before they stop automatically. Paused time is not counted.">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+            </ListBox>
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,4" Visibility="{Binding IsCustom, Converter={StaticResource BoolVis}}">
+                <TextBlock Text="CUSTOM" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBox Text="{Binding CustomText, UpdateSourceTrigger=PropertyChanged}" Width="90" VerticalContentAlignment="Center" AutomationProperties.Name="Custom session duration"
+                         ToolTip="Minutes (90) or hours:minutes (1:30). 1 minute to 24 hours.">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Return" Command="{Binding ApplyCustomCommand}"/>
+                    </TextBox.InputBindings>
+                </TextBox>
+                <Button Content="SET" Style="{StaticResource Btn.Cyan}" Command="{Binding ApplyCustomCommand}" Margin="8,0,0,0" Padding="12,3"/>
+                <TextBlock Text="minutes or h:mm" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
+            <TextBlock Text="{Binding CustomError}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Crimson}" Visibility="{Binding CustomError, Converter={StaticResource StrVis}}" Margin="0,0,0,4"/>
+            <Grid Margin="0,6,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding RemainingLabel}" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <TextBlock Grid.Column="1" Text="{Binding RemainingText}" Style="{StaticResource T.Mono}" FontSize="16" Foreground="{StaticResource B.Cyan}" VerticalAlignment="Center"/>
+                <Button Grid.Column="2" Content="RESTART TIMER" Style="{StaticResource Btn.Ghost}" Command="{Binding RestartTimerCommand}" IsEnabled="{Binding CanRestart}"
+                        ToolTip="Give the session its full duration again without stopping effects. Available while a timed session runs."/>
+            </Grid>
+            <TextBlock Text="{Binding Explanation}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.TextMuted}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        </StackPanel>
+    </DataTemplate>
+
     <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
         <StackPanel>
             <Grid Margin="0,0,0,14">
@@ -304,22 +342,56 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
-                <StackPanel>
-                    <TextBlock Text="// MASTER CONTROLS" Style="{StaticResource T.Section}"/>
-                    <c:SliderRow Label="MASTER INTENSITY" Value="{Binding MasterIntensity}" Maximum="100" Unit="%" LabelWidth="170"
-                                 Hint="Scales every effect's strength proportionally. 70% effect × 50% master = 35% effective. Disabled effects stay off."/>
-                    <c:SliderRow Label="MASTER FREQUENCY" Value="{Binding MasterFrequency}" Maximum="200" Unit="%" LabelWidth="170"
-                                 Hint="Scales how often effects occur. 100% = each effect's configured frequency."/>
-                    <c:SliderRow Label="INSTABILITY (MANUAL)" Value="{Binding ManualLevel}" Maximum="100" LabelWidth="170"
-                                 Visibility="{Binding IsManualMode, Converter={StaticResource BoolVis}}"
-                                 Hint="Density and complexity of anomalies (0–100)."/>
-                    <TextBlock Visibility="{Binding IsManualMode, Converter={StaticResource InvBoolVis}}" Style="{StaticResource T.Body}" Margin="0,6,0,0"
-                               Text="Instability is driven automatically by the Progressive/Randomized mode. Change it on the INSTABILITY page."/>
-                </StackPanel>
-            </c:ChamferBorder>
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <c:ChamferBorder Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="// QUICK CONTROLS" Style="{StaticResource T.Section}"/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="PROFILE" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding ProfileNames}" SelectedItem="{Binding SelectedProfileName}" AutomationProperties.Name="Profile"
+                                      ToolTip="Any profile: the four official presets, creative profiles and your own. Edit or create them on the PROFILES page."/>
+                        </Grid>
+                        <c:SliderRow Label="EFFECT STRENGTH" Value="{Binding MasterIntensity}" Maximum="100" Unit="%" LabelWidth="150"
+                                     Hint="How strong every effect looks. 70% effect × 50% strength = 35% on screen. Does not change how often effects happen."/>
+                        <c:SliderRow Label="VISUAL QUALITY" Value="{Binding VisualQuality}" Maximum="100" Unit="%" LabelWidth="150"
+                                     Hint="Rendering detail (fragments, cracks, anti-aliasing, smoothness). Lower it if your PC struggles; it never changes intensity."/>
+                        <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                            <c:SliderRow Label="MASTER FREQUENCY" Value="{Binding MasterFrequency}" Maximum="200" Unit="%" LabelWidth="150"
+                                         Hint="Scales how often effects occur. 100% = each effect's configured frequency."/>
+                            <c:SliderRow Label="INSTABILITY (MANUAL)" Value="{Binding ManualLevel}" Maximum="100" LabelWidth="150"
+                                         Visibility="{Binding IsManualMode, Converter={StaticResource BoolVis}}"
+                                         Hint="Density and complexity of anomalies (0–100)."/>
+                            <TextBlock Visibility="{Binding IsManualMode, Converter={StaticResource InvBoolVis}}" Style="{StaticResource T.Body}" Margin="0,6,0,0"
+                                       Text="Instability is driven automatically by the Progressive/Randomized mode. Change it on the INSTABILITY page."/>
+                        </StackPanel>
+                        <Border Height="1" Background="{StaticResource B.Line}" Margin="0,10,0,10"/>
+                        <CheckBox Content="Sound effects" IsChecked="{Binding AudioEnabled}" Margin="0,0,0,6"
+                                  ToolTip="Original sounds synchronised with the visuals. Never changes your Windows or device volume."/>
+                        <c:SliderRow Label="VOLUME" Value="{Binding AudioVolume}" Maximum="100" Unit="%" LabelWidth="150" IsEnabled="{Binding AudioEnabled}"
+                                     Hint="Volume of CYBERPSYCHOSIS's own sounds (a limiter keeps the output at or below −1 dBFS)."/>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Grid.Column="2" Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="// SESSION DURATION" Style="{StaticResource T.Section}"/>
+                        <ContentControl Content="{Binding Duration}" Focusable="False"/>
+                    </StackPanel>
+                </c:ChamferBorder>
+            </Grid>
 
-            <WrapPanel>
+            <TextBlock Visibility="{Binding IsSimple, Converter={StaticResource BoolVis}}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.TextMuted}"
+                       Text="Want individual effects, timelines, episodes, Sandevistan or performance details? Turn on ADVANCED SETTINGS at the top of the sidebar. Nothing you set here is lost when you switch."/>
+
+            <WrapPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                 <c:ChamferBorder Style="{StaticResource Tile}" Width="164">
                     <StackPanel>
                         <TextBlock Text="ENABLED EFFECTS" Style="{StaticResource T.Section}" Foreground="{StaticResource B.TextMuted}"/>
@@ -358,7 +430,7 @@
                 </c:ChamferBorder>
             </WrapPanel>
 
-            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,4,0,0">
+            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,4,0,0" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="170"/>
@@ -1333,12 +1405,14 @@
                         <CheckBox Content="Quiet mode — −12 dB, at most 4 voices, triple cooldowns" IsChecked="{Binding QuietMode}" Margin="0,6,0,4"/>
                         <CheckBox Content="Atmosphere — quiet background texture while effects run" IsChecked="{Binding Atmosphere}" Margin="0,0,0,6"
                                   ToolTip="Never plays unless a session is running. Off by default."/>
+                        <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                         <c:SliderRow Label="MAX VOICES" Value="{Binding MaxVoices}" Minimum="2" Maximum="24" LabelWidth="150"
                                      Hint="Simultaneous sounds. When full, the oldest low-priority sound is replaced; bursts are dropped, never queued."/>
                         <c:SliderRow Label="CUE COOLDOWN" Value="{Binding CooldownMs}" Minimum="30" Maximum="2000" Step="10" Unit=" ms" LabelWidth="150"
                                      Hint="Minimum time between two sounds of the same cue. Each category is also limited to 6 sounds per second."/>
                         <c:SliderRow Label="RANDOM VARIATION" Value="{Binding Variation}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="150"
                                      Hint="Pitch (±6 %) and level variation; a different pre-rendered variation is chosen every time."/>
+                        </StackPanel>
                         <TextBlock Text="SOUND PACK" Style="{StaticResource T.Label}" Margin="0,10,0,2"/>
                         <ComboBox ItemsSource="{Binding SoundPacks}" SelectedItem="{Binding SelectedSoundPack}" DisplayMemberPath="Label"
                                   HorizontalAlignment="Left" MinWidth="260" Margin="0,0,0,4" AutomationProperties.Name="Sound pack"
@@ -1355,7 +1429,7 @@
                         <c:SegmentMeter Value="{Binding PeakValue}" Height="8" Margin="0,6,0,0" ToolTip="Output peak after the limiter"/>
                     </StackPanel>
                 </c:ChamferBorder>
-                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12">
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                     <StackPanel>
                         <Grid>
                             <TextBlock Text="// CATEGORY VOLUMES" Style="{StaticResource T.Section}"/>
@@ -1378,7 +1452,7 @@
                         </ItemsControl>
                     </StackPanel>
                 </c:ChamferBorder>
-                <c:ChamferBorder Style="{StaticResource Panel}">
+                <c:ChamferBorder Style="{StaticResource Panel}" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                     <StackPanel>
                         <TextBlock Text="// PER-EFFECT VOLUME" Style="{StaticResource T.Section}"/>
                         <TextBlock Text="0 % silences an effect's sound without changing its visuals." Style="{StaticResource T.Body}" Margin="0,0,0,6"/>
@@ -1392,7 +1466,14 @@
                     </StackPanel>
                 </c:ChamferBorder>
             </StackPanel>
-            <StackPanel Grid.Column="2">
+            <c:ChamferBorder Grid.Column="2" Style="{StaticResource Panel}" VerticalAlignment="Top" Visibility="{Binding IsSimple, Converter={StaticResource BoolVis}}">
+                <StackPanel>
+                    <TextBlock Text="// MORE SOUND CONTROL" Style="{StaticResource T.Section}"/>
+                    <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap"
+                               Text="Turn on ADVANCED SETTINGS for category and per-effect volumes, voice limits, cooldowns, previewing every cue and assigning your own clips. Your choices here are kept either way."/>
+                </StackPanel>
+            </c:ChamferBorder>
+            <StackPanel Grid.Column="2" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                 <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12">
                     <StackPanel>
                         <TextBlock Text="// CUES" Style="{StaticResource T.Section}"/>
@@ -1465,6 +1546,13 @@
 
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
+                    <TextBlock Text="// SESSION DURATION" Style="{StaticResource T.Section}"/>
+                    <ContentControl Content="{Binding Duration}" Focusable="False"/>
+                </StackPanel>
+            </c:ChamferBorder>
+
+            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                <StackPanel>
                     <TextBlock Text="// PAUSE / RESUME HOTKEY" Style="{StaticResource T.Section}"/>
                     <TextBlock Style="{StaticResource T.Body}" Text="Hides effects instantly and freezes the session; press again to continue. Registered with RegisterHotKey — it never intercepts other keys." Margin="0,0,0,10"/>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
@@ -1485,12 +1573,12 @@
                     <TextBlock Text="// SAFETY &amp; ACCESSIBILITY" Style="{StaticResource T.Section}"/>
                     <CheckBox Content="Reduced motion (no jitter or scrolling, slower and softer animation)" IsChecked="{Binding ReducedMotion}" Margin="0,2,0,8"/>
                     <CheckBox Content="Allow screen-wide effects (scanlines, neural pulse, peripheral interference)" IsChecked="{Binding AllowScreenWide}" Margin="0,0,0,8"/>
-                    <c:SliderRow Label="LARGE-AREA OPACITY CAP" Value="{Binding MaxLargeAreaOpacity}" Minimum="5" Maximum="50" Unit="%" LabelWidth="210"
-                                 Hint="Any element covering more than 10% of a display is limited to this opacity."/>
-                    <c:SliderRow Label="LARGE ONSETS / SECOND" Value="{Binding MaxFlashesPerSecond}" Minimum="0" Maximum="3" LabelWidth="210"
-                                 Hint="Maximum number of large-area effects allowed to begin within any one second. Hard limit: 3 (WCAG general flash threshold)."/>
-                    <c:SliderRow Label="SESSION TIME LIMIT" Value="{Binding SessionLimitMinutes}" Minimum="0" Maximum="480" Step="5" Unit="min" LabelWidth="210"
-                                 Hint="Effects stop automatically after this long. 0 = no limit."/>
+                    <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                        <c:SliderRow Label="LARGE-AREA OPACITY CAP" Value="{Binding MaxLargeAreaOpacity}" Minimum="5" Maximum="50" Unit="%" LabelWidth="210"
+                                     Hint="Any element covering more than 10% of a display is limited to this opacity."/>
+                        <c:SliderRow Label="LARGE ONSETS / SECOND" Value="{Binding MaxFlashesPerSecond}" Minimum="0" Maximum="3" LabelWidth="210"
+                                     Hint="Maximum number of large-area effects allowed to begin within any one second. Hard limit: 3 (WCAG general flash threshold)."/>
+                    </StackPanel>
                     <TextBlock Style="{StaticResource T.Body}" Margin="0,8,0,0"
                                Text="Always enforced: no full-screen flashes, minimum fade times for large elements, a hard ceiling on per-element opacity, and click-through overlays that never take focus or input."/>
                 </StackPanel>
@@ -1506,7 +1594,7 @@
                 </StackPanel>
             </c:ChamferBorder>
 
-            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
+            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                 <StackPanel>
                     <TextBlock Text="// DATA" Style="{StaticResource T.Section}"/>
                     <WrapPanel>
@@ -1529,7 +1617,7 @@
                 </StackPanel>
             </c:ChamferBorder>
 
-            <c:ChamferBorder Style="{StaticResource Panel}">
+            <c:ChamferBorder Style="{StaticResource Panel}" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                 <StackPanel>
                     <Grid>
                         <TextBlock Text="// DIAGNOSTICS" Style="{StaticResource T.Section}"/>

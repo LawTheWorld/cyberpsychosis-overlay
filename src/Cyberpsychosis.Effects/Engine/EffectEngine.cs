@@ -14,7 +14,9 @@ namespace Cyberpsychosis.Effects.Engine;
 public enum EngineCommandKind { StartSession, StopSession, StopAll, Preview, StopPreview, ClearInstances, Pause, Resume, TriggerEvent, TriggerEpisode,
     TimelinePlay, TimelinePause, TimelineStop, TimelineRestart, TimelineSeek,
     /// <summary>Ends the running episode now (quick fades, 1 s recovery) without stopping the session.</summary>
-    CancelEpisode }
+    CancelEpisode,
+    /// <summary>Restarts the session-duration timer (the full duration is available again). Instability progress is kept.</summary>
+    ResetSessionTimer }
 
 public readonly record struct EngineCommand(EngineCommandKind Kind, string? EffectId = null, string? SurfaceDevice = null, double Value = 0);
 
@@ -48,6 +50,10 @@ public sealed record EngineStats
     public long TotalSpawns { get; init; }
     public IReadOnlyList<string> ActiveEffectIds { get; init; } = Array.Empty<string>();
     public bool SessionLimitReached { get; init; }
+    /// <summary>Running time counted toward the session duration (excludes pauses; restartable).</summary>
+    public double SessionTimerSeconds { get; init; }
+    /// <summary>Configured session duration in seconds; 0 = unlimited.</summary>
+    public double SessionLimitSeconds { get; init; }
     public bool Paused { get; init; }
     /// <summary>Name of the coordinated event currently running, or null.</summary>
     public string? ActiveEvent { get; init; }
@@ -112,6 +118,7 @@ public sealed class EffectEngine
     private EngineConfig? _pendingConfig;
     private double _now;
     private double _sessionSeconds;
+    private double _timerSeconds;
     private double _globalCooldownUntil;
     private long _totalSpawns;
     private bool _sessionLimitReached;
@@ -266,7 +273,10 @@ public sealed class EffectEngine
         {
             _sessionSeconds += dt;
             _instability.Update(dt, _sessionSeconds, _config.Instability);
-            if (_config.SessionLimitSeconds > 0 && _sessionSeconds >= _config.SessionLimitSeconds)
+            _timerSeconds += dt;
+            // Duration = total running time of this session (pauses excluded). Changing it mid-session keeps the
+            // time already run; a duration shorter than that ends the session now, through the normal safe stop.
+            if (_config.SessionLimitSeconds > 0 && _timerSeconds >= _config.SessionLimitSeconds)
             {
                 _sessionLimitReached = true;
                 StopSession();
@@ -331,6 +341,7 @@ public sealed class EffectEngine
                 _director.Reset(_now);
                 _sessionLimitReached = false;
                 _sessionSeconds = 0;
+                _timerSeconds = 0;
                 _cooldownUntil.Clear();
                 _recent.Clear();
                 _flashGuard.Reset();
@@ -339,6 +350,9 @@ public sealed class EffectEngine
                 break;
             case EngineCommandKind.StopSession:
                 StopSession();
+                break;
+            case EngineCommandKind.ResetSessionTimer:
+                _timerSeconds = 0;
                 break;
             case EngineCommandKind.StopAll:
                 SessionActive = false;
@@ -562,6 +576,7 @@ public sealed class EffectEngine
         var old = _stats;
         if (old.SessionActive == SessionActive && old.ActiveInstances == _instances.Count && old.TotalSpawns == _totalSpawns
             && Math.Abs(old.InstabilityLevel - _instability.Current) < 0.05 && Math.Abs(old.SessionSeconds - _sessionSeconds) < 0.25
+            && Math.Abs(old.SessionTimerSeconds - _timerSeconds) < 0.25 && old.SessionLimitSeconds == _config.SessionLimitSeconds
             && old.SessionLimitReached == _sessionLimitReached && old.PreviewActive == HasPreview
             && old.Paused == Paused && ReferenceEquals(old.ActiveEvent, _director.ActiveEvent?.Name) && old.Phase == _director.Phase
             && old.Context == _windows.Context && old.TrackedWindows == _windows.Count && old.GamingActive == GamingActive
@@ -581,6 +596,8 @@ public sealed class EffectEngine
             TotalSpawns = _totalSpawns,
             ActiveEffectIds = ids,
             SessionLimitReached = _sessionLimitReached,
+            SessionTimerSeconds = _timerSeconds,
+            SessionLimitSeconds = _config.SessionLimitSeconds,
             Paused = Paused,
             ActiveEvent = _director.ActiveEvent?.Name,
             Phase = _director.Phase,

@@ -299,6 +299,40 @@ public sealed class ApplicationHost : IDisposable
         Overlay.Wake();
     }
 
+    // ---------------------------------------------------------------- session duration
+
+    /// <summary>Session duration in minutes; 0 = unlimited. Saved globally and applied immediately (also mid-session).</summary>
+    public double SessionDurationMinutes
+    {
+        get => Settings.Global.Safety.SessionLimitMinutes;
+        set
+        {
+            var v = double.IsFinite(value) ? Math.Round(Math.Clamp(value, 0, SafetySettings.MaxSessionMinutes)) : 120;
+            if (v == Settings.Global.Safety.SessionLimitMinutes) return;
+            Settings.Global.Safety.SessionLimitMinutes = v;
+            OnGlobalChanged();
+        }
+    }
+
+    /// <summary>Remaining session time, or null when unlimited or no session is running.</summary>
+    public TimeSpan? SessionRemaining
+    {
+        get
+        {
+            var st = Engine.Stats;
+            if (!SessionRequested || st.SessionLimitSeconds <= 0) return null;
+            return TimeSpan.FromSeconds(Math.Max(0, st.SessionLimitSeconds - st.SessionTimerSeconds));
+        }
+    }
+
+    /// <summary>Restarts the session timer: the full duration is available again (effects keep running).</summary>
+    public void RestartSessionTimer()
+    {
+        if (!SessionRequested) return;
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.ResetSessionTimer));
+        Log.Info("Session timer restarted.");
+    }
+
     public void TogglePause()
     {
         if (IsShuttingDown) return;
@@ -388,7 +422,7 @@ public sealed class ApplicationHost : IDisposable
         {
             SessionRequested = false;
             SessionStateChanged?.Invoke();
-            Notification?.Invoke("Session time limit reached", "Effects stopped automatically. Adjust the limit under Settings → Safety.");
+            Notification?.Invoke("Session duration reached", "Effects stopped automatically. Change the session duration on the Dashboard or under Settings.");
         }
     }
 

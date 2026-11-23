@@ -121,7 +121,16 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <Border Height="2"/>
+                    <!-- Advanced Settings: visibility only, never resets anything -->
+                    <Border Margin="14,12,14,6" Padding="10,8" BorderThickness="1" BorderBrush="{StaticResource B.LineBright}" Background="{StaticResource B.Surface}">
+                        <StackPanel>
+                            <CheckBox IsChecked="{Binding AdvancedMode}" AutomationProperties.Name="Advanced Settings"
+                                      ToolTip="Show every page and detailed control (individual effects, timelines, episodes, Sandevistan, rendering, performance, detailed audio). Turning it off only hides them — nothing is reset.">
+                                <TextBlock Text="ADVANCED SETTINGS" FontFamily="{StaticResource F.Mono}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource B.Text}"/>
+                            </CheckBox>
+                            <TextBlock Text="{Binding ModeText}" Style="{StaticResource T.Mono}" FontSize="9" Foreground="{StaticResource B.TextFaint}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
                     <ListBox Grid.Row="1" ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}" ItemContainerStyle="{StaticResource NavListItem}" DisplayMemberPath="Label"
                              KeyboardNavigation.DirectionalNavigation="Cycle"/>
                     <StackPanel Grid.Row="2" Margin="16,0,16,18">

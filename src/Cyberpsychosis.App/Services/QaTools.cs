@@ -28,7 +28,14 @@ public static class QaTools
         window.Width = 1360;
         window.Height = 900;
         window.Show();
-        foreach (var nav in vm.Nav)
+        // Both modes: Simple Mode pages are saved as "simple-NN-key.png", Advanced as "NN-key.png". The user's
+        // mode preference is restored afterwards.
+        var savedMode = vm.AdvancedMode;
+        foreach (var advanced in new[] { false, true })
+        {
+        vm.AdvancedMode = advanced;
+        var prefix = advanced ? "" : "simple-";
+        foreach (var nav in vm.Nav.ToList())
         {
             vm.SelectedNav = nav;
             if (nav.Page is EffectsViewModel e && expandFirstCard && e.Cards.Count > 0) e.Cards[0].IsExpanded = true;
@@ -37,17 +44,19 @@ public static class QaTools
                 ep.NewCommand.Execute(null);
             await Idle(window, 600);
             var content = (FrameworkElement)window.Content;
-            Save(content, Path.Combine(dir, $"{vm.Nav.ToList().IndexOf(nav):00}-{nav.Key}.png"));
+            Save(content, Path.Combine(dir, $"{prefix}{vm.Nav.ToList().IndexOf(nav):00}-{nav.Key}.png"));
             // Also capture the full scrollable height of the page.
             if (window.FindName("PageScroller") is System.Windows.Controls.ScrollViewer sv && sv.Content is FrameworkElement page)
             {
                 page.Measure(new Size(sv.ViewportWidth, double.PositiveInfinity));
                 page.Arrange(new Rect(page.DesiredSize));
                 var bg = new System.Windows.Controls.Border { Background = (Brush)Application.Current.Resources["B.Bg"], Child = null };
-                SaveWithBackground(page, Path.Combine(dir, $"{vm.Nav.ToList().IndexOf(nav):00}-{nav.Key}-full.png"));
+                SaveWithBackground(page, Path.Combine(dir, $"{prefix}{vm.Nav.ToList().IndexOf(nav):00}-{nav.Key}-full.png"));
                 sv.InvalidateMeasure();
             }
         }
+        }
+        vm.AdvancedMode = savedMode;
     }
 
     public static string RunSelfTest(ApplicationHost host, MainViewModel vm)
@@ -56,6 +65,39 @@ public static class QaTools
         var failures = 0;
         void Check(string name, bool ok) { results.Add($"{(ok ? "PASS" : "FAIL")}  {name}"); if (!ok) failures++; }
         void Pump() => host.Engine.Update(0.001, Array.Empty<Core.Rendering.DisplaySurface>());
+
+        // ---- Simple / Advanced mode (UI visibility only)
+        var savedAdvanced = vm.AdvancedMode;
+        vm.AdvancedMode = false;
+        Check("simple mode: only essential pages", vm.Nav.Select(n => n.Key).OrderBy(k => k).SequenceEqual(MainViewModel.SimpleKeys.OrderBy(k => k)));
+        Check("simple mode: dashboard reports simple", vm.Dashboard.IsSimple && !vm.Dashboard.IsAdvanced);
+        var strengthBefore = host.Settings.Experience.MasterIntensity;
+        vm.AdvancedMode = true;
+        Check("advanced mode: every page visible", vm.Nav.Count == vm.AllNav.Count);
+        vm.AdvancedMode = false;
+        Check("mode toggle keeps settings", host.Settings.Experience.MasterIntensity == strengthBefore && host.Settings.Global.General.AdvancedMode == false);
+        vm.NavigateCommand.Execute("timeline");
+        Check("navigating to an advanced page turns Advanced Settings on", vm.AdvancedMode && vm.SelectedNav.Key == "timeline");
+        vm.AdvancedMode = true; // the rest of the self-test drives every page
+
+        // ---- Session duration
+        var dur = vm.Dashboard.Duration;
+        var savedDuration = host.SessionDurationMinutes;
+        dur.SelectedOption = dur.Options.First(o => o.Key == "30");
+        Pump();
+        Check("duration: 30 min preset reaches the engine", Math.Abs(host.Engine.Config.SessionLimitSeconds - 1800) < 1e-6);
+        dur.SelectedOption = dur.Options.First(o => o.Key == SessionDurationViewModel.UnlimitedKey);
+        Pump();
+        Check("duration: unlimited = no auto-stop", host.Engine.Config.SessionLimitSeconds == 0 && dur.IsUnlimited);
+        dur.SelectedOption = dur.Options.First(o => o.Key == SessionDurationViewModel.CustomKey);
+        dur.CustomText = "1:45";
+        dur.ApplyCustomCommand.Execute(null);
+        Check("duration: custom 1:45 = 105 min", host.SessionDurationMinutes == 105 && dur.IsCustom && dur.CustomError == "");
+        dur.CustomText = "0";
+        dur.ApplyCustomCommand.Execute(null);
+        Check("duration: invalid custom value rejected, previous kept", host.SessionDurationMinutes == 105 && dur.CustomError.Length > 0);
+        host.SessionDurationMinutes = savedDuration;
+        dur.OnSettingsReplaced();
 
         var effects = vm.Effects;
         Check("every registered effect has a card", effects.Cards.Count == host.Registry.All.Count);
@@ -340,7 +382,7 @@ public static class QaTools
         sv.ToggleEndsEarly = !sv.ToggleEndsEarly;
         Check("navigation: 13 pages, Ctrl+1..9 shortcuts", vm.Nav.Count == 13 && vm.Nav.Take(9).All(n => n.Shortcut.Length > 0));
         vm.NavigateIndexCommand.Execute("3");
-        Check("navigation: Ctrl+3 opens Sandevistan", vm.SelectedNav.Key == "sandevistan");
+        Check("navigation: Ctrl+3 opens Profiles", vm.SelectedNav.Key == "profiles");
         vm.NavigateIndexCommand.Execute("1");
 
         // Persistence across launches: save and load the settings file.
@@ -348,6 +390,7 @@ public static class QaTools
         var reloaded = new Core.Settings.SettingsStore(Core.Settings.AppPaths.SettingsFile).Load();
         Check("settings persist to disk", Math.Abs(reloaded.Experience.MasterIntensity - 0.42) < 1e-6 && reloaded.ActiveProfile == "QA Selftest");
 
+        vm.AdvancedMode = savedAdvanced;
         results.Add(failures == 0 ? $"ALL {results.Count} CHECKS PASSED" : $"{failures} OF {results.Count} CHECKS FAILED");
         return string.Join(Environment.NewLine, results);
     }

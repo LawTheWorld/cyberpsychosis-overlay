@@ -24,6 +24,11 @@ public abstract class PageViewModel : ObservableObject
     public virtual void OnNavigatedFrom() { }
     public virtual void Refresh() { }
     public virtual void OnSettingsReplaced() => OnPropertyChanged(string.Empty);
+
+    /// <summary>Advanced Settings toggle (UI visibility only; hidden settings keep their values).</summary>
+    public bool IsAdvanced => Host.Settings.Global.General.AdvancedMode;
+    public bool IsSimple => !IsAdvanced;
+    public virtual void OnModeChanged() { OnPropertyChanged(nameof(IsAdvanced)); OnPropertyChanged(nameof(IsSimple)); }
 }
 
 /// <summary>One adjustable parameter of an effect. Writes go straight to the settings and the live engine.</summary>
