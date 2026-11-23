@@ -54,6 +54,7 @@ public sealed class ApplicationHost : IDisposable
     public HotkeySettings? ActiveHotkey => _hotkeys?.Active;
     public HotkeySettings? ActivePauseHotkey => _pauseHotkey?.Active;
     public bool SessionRequested { get; private set; }
+    private bool _sessionConfirmed;
     /// <summary>The session is running but paused: overlays are blank, configuration and instability are preserved.</summary>
     public bool IsPaused => SessionRequested && _paused;
     private bool _paused;
@@ -157,6 +158,9 @@ public sealed class ApplicationHost : IDisposable
         LastOverlayError = null;
         SessionRequested = true;
         _paused = false;
+        // Engine stats are a snapshot from the last frame; after an auto-stop they still say "limit reached" until
+        // the new session's first frame. Ignore them until the engine reports this session as active.
+        _sessionConfirmed = false;
         Engine.Enqueue(new EngineCommand(EngineCommandKind.StartSession));
         Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive));
         Overlay.EnsureRunning();
@@ -418,7 +422,8 @@ public sealed class ApplicationHost : IDisposable
         }
         if (!SessionRequested) return;
         var st = Engine.Stats;
-        if (st.SessionLimitReached && !st.SessionActive)
+        if (st.SessionActive) _sessionConfirmed = true;
+        if (_sessionConfirmed && st.SessionLimitReached && !st.SessionActive)
         {
             SessionRequested = false;
             SessionStateChanged?.Invoke();

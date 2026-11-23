@@ -84,6 +84,9 @@ public partial class App : Application
         };
         UpdateTray();
 
+        // Compile the overlay shaders into the cache in the background so the first START is instant.
+        Task.Run(Cyberpsychosis.Rendering.GraphicsDevice.WarmShaderCache);
+
         var renderIdx = Array.IndexOf(e.Args, "--render-pages");
         if (renderIdx >= 0 && renderIdx + 1 < e.Args.Length)
         {
@@ -117,6 +120,18 @@ public partial class App : Application
                 try { AudioQa.ExportSounds(dir); }
                 catch (Exception ex) { Log.Error("Sound export failed", ex); }
                 Dispatcher.BeginInvoke(ExitApplication);
+            });
+            return;
+        }
+        var releaseIdx = Array.IndexOf(e.Args, "--release-check");
+        if (releaseIdx >= 0 && releaseIdx + 1 < e.Args.Length)
+        {
+            var file = e.Args[releaseIdx + 1];
+            Dispatcher.BeginInvoke(async () =>
+            {
+                try { System.IO.File.WriteAllText(file, await ReleaseCheck.RunAsync(_host, vm)); }
+                catch (Exception ex) { System.IO.File.WriteAllText(file, "RELEASE CHECK CRASHED: " + ex); }
+                ExitApplication();
             });
             return;
         }

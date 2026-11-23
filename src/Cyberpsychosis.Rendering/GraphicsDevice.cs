@@ -43,6 +43,23 @@ public struct FrameConstants
 /// </summary>
 public sealed class GraphicsDevice : IDisposable
 {
+    private const string ShaderFile = "overlay.hlsl";
+
+    /// <summary>
+    /// Compiles the overlay shaders into the on-disk cache without creating a device (first launch takes a few
+    /// seconds for the pixel shader). Safe to call on a background thread at app start; failures are only logged.
+    /// </summary>
+    public static void WarmShaderCache()
+    {
+        try
+        {
+            var source = ShaderSource.Load(ShaderFile);
+            ShaderCompiler.Compile(source, "VSMain", "vs_5_0", ShaderFile);
+            ShaderCompiler.Compile(source, "PSMain", "ps_5_0", ShaderFile);
+        }
+        catch (Exception ex) { Core.Diagnostics.Log.Warn($"Shader warm-up failed (will compile on first start): {ex.Message}"); }
+    }
+
     private ID3D11Buffer? _instanceBuffer;
     private ID3D11ShaderResourceView? _instanceSrv;
     private int _instanceCapacity;
@@ -60,7 +77,7 @@ public sealed class GraphicsDevice : IDisposable
         }
         Factory = DXGI.CreateDXGIFactory2<IDXGIFactory2>(false);
 
-        var source = ShaderSource.Load("overlay.hlsl");
+        var source = ShaderSource.Load(ShaderFile);
         var vsCode = ShaderCompiler.Compile(source, "VSMain", "vs_5_0", "overlay.hlsl");
         var psCode = ShaderCompiler.Compile(source, "PSMain", "ps_5_0", "overlay.hlsl");
         VertexShader = device.CreateVertexShader(vsCode.Span);

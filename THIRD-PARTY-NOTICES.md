@@ -1,0 +1,26 @@
+# Third-party notices
+
+The Windows release of CYBERPSYCHOSIS is a self-contained .NET application. It bundles the following components,
+each under its own license:
+
+| Component | Version | License | Project |
+|---|---|---|---|
+| .NET runtime and WPF (Microsoft) | 10.0 | MIT | https://github.com/dotnet/runtime, https://github.com/dotnet/wpf |
+| CommunityToolkit.Mvvm | 8.4.2 | MIT | https://github.com/CommunityToolkit/dotnet |
+| NAudio.Core / NAudio.Wasapi | 2.2.1 | MIT | https://github.com/naudio/NAudio |
+| Vortice.Windows (Direct3D11, DXGI, D3DCompiler, DirectComposition) and SharpGen.Runtime | 3.8.3 | MIT | https://github.com/amerkoleci/Vortice.Windows |
+
+The HLSL shader is compiled at run time with `d3dcompiler_47.dll`, which is part of Windows and is not
+redistributed.
+
+## Audio
+
+- **ORIGINAL pack:** synthesised by CYBERPSYCHOSIS's own code at start-up (no samples).
+- **LIBRARY pack** (`audio/library`): original sound effects generated for this project from text descriptions with
+  ElevenLabs Sound Effects v3 (`eleven_text_to_sound_v3`). No third-party recordings, game, film or anime audio.
+  Prompts and generation ids per file are listed in `audio/library/manifest.json` in the source repository.
+
+## Fonts
+
+The interface uses fonts that ship with Windows (Bahnschrift, Cascadia Mono, Consolas, Segoe UI). No fonts are
+bundled.

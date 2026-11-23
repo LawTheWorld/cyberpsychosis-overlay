@@ -27,7 +27,16 @@ public static class ShaderSource
 /// </summary>
 public static class ShaderCompiler
 {
+    // One compile at a time: a background warm-up and the overlay's first start never compile twice or race on
+    // the cache file; the second caller waits and then reads the cached bytecode.
+    private static readonly object CompileGate = new();
+
     public static ReadOnlyMemory<byte> Compile(string source, string entryPoint, string profile, string sourceName)
+    {
+        lock (CompileGate) return CompileLocked(source, entryPoint, profile, sourceName);
+    }
+
+    private static ReadOnlyMemory<byte> CompileLocked(string source, string entryPoint, string profile, string sourceName)
     {
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{profile}|{entryPoint}|v1|{source}")))[..32];
         var cacheFile = Path.Combine(AppPaths.ShaderCacheDir, $"{entryPoint}-{profile}-{key}.cso");

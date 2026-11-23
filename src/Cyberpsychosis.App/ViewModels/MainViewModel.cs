@@ -104,7 +104,9 @@ public sealed partial class MainViewModel : ObservableObject
     public string StatusText => IsActive ? "LINK ACTIVE" : "LINK IDLE";
     public string HotkeyText => _host.ActiveHotkey?.ToString() ?? "NO HOTKEY";
     public string OverlayText => _host.Overlay.State.ToString().ToUpperInvariant();
-    public string VersionText => "v" + (typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0");
+    public string VersionText => "v" + (System.Reflection.CustomAttributeExtensions
+        .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(MainViewModel).Assembly)?.InformationalVersion
+        ?? typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0");
     public bool ReducedMotion => _host.Settings.Global.Safety.ReducedMotion;
 
     public event Action? SessionChanged;
