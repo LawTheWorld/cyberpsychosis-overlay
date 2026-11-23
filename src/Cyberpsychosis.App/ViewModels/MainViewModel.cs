@@ -24,6 +24,7 @@ public sealed partial class MainViewModel : ObservableObject
             new("instability", "INSTABILITY", new InstabilityViewModel(host)),
             new("profiles", "PROFILES", new ProfilesViewModel(host)),
             new("timeline", "TIMELINE STUDIO", new TimelineViewModel(host)),
+            new("episodes", "EPISODE STUDIO", new EpisodeEditorViewModel(host)),
             new("displays", "APPEARANCE", new DisplaysViewModel(host)),
             new("performance", "PERFORMANCE", new PerformanceViewModel(host)),
             new("audio", "AUDIO STUDIO", new AudioViewModel(host)),

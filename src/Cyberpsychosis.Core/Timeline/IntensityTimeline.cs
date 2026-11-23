@@ -32,6 +32,12 @@ public enum TrackKind
     AudioCue,
     /// <summary>Events with a duration: stabilise everything and hold the screen calm.</summary>
     Recovery,
+    /// <summary>
+    /// Events: spawn one visual effect at an exact time (one lane per effect, <see cref="TimelineTrack.EffectId"/>).
+    /// An event's <see cref="TimelineEvent.Target"/> may list alternatives ("id-a|id-b"); strength, count, chance and
+    /// jitter add controlled random variation. Spawns go through the engine's stage path (flash guard, hard cap).
+    /// </summary>
+    EffectCue,
 }
 
 public sealed class Keyframe
@@ -50,8 +56,18 @@ public sealed class TimelineEvent
     public double Time { get; set; }
     /// <summary>Seconds (Recovery hold, Sandevistan engaged time). 0 = default for the kind.</summary>
     public double Duration { get; set; }
-    /// <summary>Episode id or audio cue id (unused for Sandevistan/Recovery).</summary>
+    /// <summary>Episode id or audio cue id (unused for Sandevistan/Recovery). Effect cues: optional alternatives "a|b".</summary>
     public string Target { get; set; } = "";
+    /// <summary>Effect cues: strength multiplier 0.1–1.5.</summary>
+    public double Strength { get; set; } = 1;
+    /// <summary>Effect cues: instances spawned (1–6).</summary>
+    public int Count { get; set; } = 1;
+    /// <summary>Effect cues: probability 0–1 that the cue fires in a given run (randomised variation).</summary>
+    public double Chance { get; set; } = 1;
+    /// <summary>Effect cues (episodes): random timing offset ± seconds (0–2).</summary>
+    public double Jitter { get; set; }
+    /// <summary>Effect cues: spawn on every display instead of one.</summary>
+    public bool AllDisplays { get; set; }
 
     public TimelineEvent Clone() => (TimelineEvent)MemberwiseClone();
 }
@@ -66,6 +82,8 @@ public sealed class TimelineTrack
     public List<TimelineEvent> Events { get; set; } = new();
 
     [JsonIgnore] public bool IsCurve => Kind is TrackKind.MasterIntensity or TrackKind.EffectStrength;
+    /// <summary>Tracks that exist once per effect (keyed by <see cref="EffectId"/>).</summary>
+    [JsonIgnore] public bool IsPerEffect => Kind is TrackKind.EffectStrength or TrackKind.EffectCue;
 
     public TimelineTrack Clone() => new()
     {
@@ -128,7 +146,8 @@ public sealed class IntensityTimeline
 
     public TimelineTrack GetOrAddTrack(TrackKind kind, string effectId = "")
     {
-        var t = Tracks.FirstOrDefault(x => x.Kind == kind && (kind != TrackKind.EffectStrength || x.EffectId == effectId));
+        var perEffect = kind is TrackKind.EffectStrength or TrackKind.EffectCue;
+        var t = Tracks.FirstOrDefault(x => x.Kind == kind && (!perEffect || x.EffectId == effectId));
         if (t is not null) return t;
         if (Tracks.Count >= MaxTracks) throw new InvalidOperationException($"A timeline can have at most {MaxTracks} tracks.");
         t = new TimelineTrack { Kind = kind, EffectId = effectId };
@@ -151,7 +170,7 @@ public sealed class IntensityTimeline
         Tracks = (Tracks ?? new()).Where(t => t is not null && Enum.IsDefined(t.Kind)).Take(MaxTracks).ToList();
         // One master track; effect tracks unique per effect.
         var seen = new HashSet<string>();
-        Tracks = Tracks.Where(t => seen.Add(t.Kind == TrackKind.EffectStrength ? "e:" + t.EffectId : t.Kind.ToString())).ToList();
+        Tracks = Tracks.Where(t => seen.Add(t.IsPerEffect ? t.Kind + ":" + t.EffectId : t.Kind.ToString())).ToList();
         foreach (var t in Tracks)
         {
             t.EffectId ??= "";
@@ -168,6 +187,10 @@ public sealed class IntensityTimeline
                 e.Time = Clamp(e.Time, 0, DurationSeconds, 0);
                 e.Duration = Clamp(e.Duration, 0, 600, 0);
                 e.Target ??= "";
+                e.Strength = Clamp(e.Strength, 0.1, 1.5, 1);
+                e.Count = Math.Clamp(e.Count, 1, 6);
+                e.Chance = Clamp(e.Chance, 0, 1, 1);
+                e.Jitter = Clamp(e.Jitter, 0, 2, 0);
             }
             t.Sort();
         }

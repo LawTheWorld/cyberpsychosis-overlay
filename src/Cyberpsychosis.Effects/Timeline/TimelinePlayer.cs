@@ -11,6 +11,8 @@ public interface ITimelineSink
     void Episode(string id);
     void Recovery(double duration);
     void AudioCue(string id);
+    /// <summary>Spawns the visual effect(s) of an effect-cue event. Optional (older sinks ignore effect lanes).</summary>
+    void Effect(string effectId, TimelineEvent e) { }
 }
 
 /// <summary>
@@ -118,6 +120,7 @@ public sealed class TimelinePlayer
                     case TrackKind.Episode: if (e.Target.Length > 0) sink.Episode(e.Target); break;
                     case TrackKind.Recovery: sink.Recovery(e.Duration); break;
                     case TrackKind.AudioCue: if (e.Target.Length > 0) sink.AudioCue(e.Target); break;
+                    case TrackKind.EffectCue: sink.Effect(track.EffectId, e); break;
                 }
             }
         }

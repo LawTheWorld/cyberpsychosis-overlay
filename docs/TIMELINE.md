@@ -11,8 +11,9 @@ duplicated, exported and imported with it.
 | Effect strength (per effect) | curve 0–100 % | Multiplies one effect's strength; 0 % silences it. |
 | Sandevistan | events | Engages the Sandevistan (same controller as the hotkey; cooldown applies). Optional duration ends it early. Skipped (and reported) if it is cooling down or already engaged. |
 | Episodes | events | Starts a Cyberpsychosis episode. Skipped if an episode or director event is running or a recovery period holds. |
-| Audio cues | events | Fires a cue id for the audio engine. **Silent until Milestone 5.** |
+| Audio cues | events | Fires a cue id for the audio engine (audible when audio is enabled). |
 | Recovery | events + duration | Stabilises everything and holds the screen calm (no scheduling, events or episodes) for the duration (default 4 s). |
+| Effect cues (per effect) | events | Spawns that effect at the exact time (strength, count, chance, every display; duration 0 = the effect's setting). Uses the stage path (flash guard, budget); skipped during recovery. |
 
 ## Transitions (set on the keyframe where the segment starts)
 

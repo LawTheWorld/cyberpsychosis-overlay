@@ -160,6 +160,10 @@ clamped on load; an unreadable file is backed up as `settings.json.corrupt-*` an
   (`AttachSandevistan`) through `SandevistanDriver` at the end of every `Update`.
 - Episodes and director events never overlap (director runs only while episodes are idle; the episode sink is
   not ready during director events/recovery). Pause cancels a running episode; StopAll drops pending cues.
+- Custom episodes (Episode Studio, docs/EPISODES.md): `AppSettings.CustomEpisodes` (Core) are compiled on the UI thread by
+  `CustomEpisodeCompiler` into `EpisodeDefinition`s with `EpisodeExtras` (master keyframes, per-effect automation,
+  Sandevistan/audio/recovery actions) and published in `EngineConfig.EpisodeLibrary`; the engine swaps the scheduler's
+  library on the render thread when the reference changes. A running episode keeps its pre-built plan.
 - Director stabilisation never cancels the manual Sandevistan visual.
 - Host: Sandevistan hotkey (default Ctrl+Alt+Shift+F9, never equal to a safety hotkey), pause/resume/emergency
   forwarding, `TriggerEpisode`.

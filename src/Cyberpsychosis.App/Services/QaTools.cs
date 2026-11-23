@@ -32,6 +32,9 @@ public static class QaTools
         {
             vm.SelectedNav = nav;
             if (nav.Page is EffectsViewModel e && expandFirstCard && e.Cards.Count > 0) e.Cards[0].IsExpanded = true;
+            // Show the episode editor with content — only in an isolated QA home, never in the user's real settings.
+            if (nav.Page is EpisodeEditorViewModel ep && !ep.HasEpisode && Environment.GetEnvironmentVariable("CYBERPSYCHOSIS_HOME") is { Length: > 0 })
+                ep.NewCommand.Execute(null);
             await Idle(window, 600);
             var content = (FrameworkElement)window.Content;
             Save(content, Path.Combine(dir, $"{vm.Nav.ToList().IndexOf(nav):00}-{nav.Key}.png"));
@@ -269,6 +272,30 @@ public static class QaTools
         Check("disabling audio silences the engine", !host.Audio.Engine.Enabled && host.Audio.Engine.Mixer.MasterGain == 0);
         audio.ResetLevelsCommand.Execute(null);
         Check("reset levels", host.Settings.Experience.Audio.CategoryVolumes.Count == 0);
+
+        // Episode Studio: create → engine library → lane → delete. (No episode is run; nothing is drawn.)
+        var studio = vm.Nav.Select(n => n.Page).OfType<EpisodeEditorViewModel>().Single();
+        var before = host.Settings.CustomEpisodes.Count;
+        studio.NewCommand.Execute(null);
+        var created = studio.Selected?.Model;
+        Check("episode studio: NEW adds an episode", created is not null && host.Settings.CustomEpisodes.Count == before + 1);
+        Pump();
+        Check("episode studio: engine library gets the new episode", created is not null && host.Engine.Episodes.Library.Any(d => d.Id == created.Id));
+        studio.NewTrackKind = studio.TrackKinds.First(k => k.Kind == Core.Timeline.TrackKind.EffectCue);
+        studio.NewTrackEffect = studio.EffectOptions.First(o => o.Id == "signal-cascade");
+        studio.AddTrackCommand.Execute(null);
+        Check("episode studio: ADD LANE adds an effect cue lane", created!.Timeline.Tracks.Any(t => t.Kind == Core.Timeline.TrackKind.EffectCue && t.EffectId == "signal-cascade"));
+        studio.EpLength = 14;
+        Check("episode studio: length edits the episode", Math.Abs(created.Length - 14) < 1e-9);
+        studio.EpScheduled = false;
+        Pump();
+        Check("episode studio: unscheduled episode has zero weight in the engine", host.Engine.Episodes.Library.First(d => d.Id == created.Id).Weight == 0);
+        studio.UndoCommand.Execute(null);
+        Check("episode studio: undo restores the previous state", created.Scheduled);
+        host.Settings.CustomEpisodes.Remove(created);
+        host.OnEpisodesChanged();
+        Pump();
+        Check("episode studio: deleting removes it from the engine", host.Engine.Episodes.Library.All(d => d.Id != created.Id));
 
         // Persistence across launches: save and load the settings file.
         host.SaveNow();

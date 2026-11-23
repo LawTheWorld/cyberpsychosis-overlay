@@ -102,6 +102,7 @@ public sealed class SettingsStore
         s.Global ??= new GlobalSettings();
         s.ActiveProfile ??= "MEDIUM";
         SanitizeExperience(s.Experience);
+        s.CustomEpisodes = Episodes.CustomEpisode.SanitizeLibrary(s.CustomEpisodes);
 
         var g = s.Global;
         g.Performance ??= new();

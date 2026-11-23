@@ -59,6 +59,9 @@ public sealed record EpisodeDefinition(
     double Length,
     double RecoverySeconds)
 {
+    /// <summary>Intensity keyframes, per-effect automation and actions of a user-authored episode (null for built-ins).</summary>
+    public EpisodeExtras? Extras { get; init; }
+
     public static float Sample(StrengthCurve curve, double progress)
     {
         var p = (float)Math.Clamp(progress, 0, 1);

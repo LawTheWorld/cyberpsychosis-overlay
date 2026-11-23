@@ -284,6 +284,16 @@ public sealed class TimelineCanvas : FrameworkElement
         }
     }
 
+    private static string CueLabel(TimelineEvent e)
+    {
+        var s = $"{e.Strength * 100:0}%";
+        if (e.Count > 1) s += $" ×{e.Count}";
+        if (e.Chance < 1) s += $" {e.Chance * 100:0}%?";
+        if (e.Target.Contains('|')) s += " ALT";
+        if (e.AllDisplays) s += " ALL";
+        return s;
+    }
+
     private void DrawEvents(DrawingContext dc, TimelineTrack track, double top, double lh)
     {
         var color = track.Kind switch { TrackKind.Sandevistan => Cyan, TrackKind.Recovery => MutedText, TrackKind.AudioCue => Amber, _ => Crimson };
@@ -300,6 +310,7 @@ public sealed class TimelineCanvas : FrameworkElement
                 TrackKind.Episode or TrackKind.AudioCue => e.Target.Length > 0 ? e.Target.ToUpperInvariant() : "(choose target)",
                 TrackKind.Sandevistan => e.Duration > 0 ? $"ENGAGE {e.Duration:0.#}S" : "ENGAGE",
                 TrackKind.Recovery => $"RECOVER {(e.Duration > 0 ? e.Duration : 4):0.#}S",
+                TrackKind.EffectCue => CueLabel(e),
                 _ => "",
             };
             dc.DrawText(Text(label, 10, sel ? TextBrush : MutedText), new Point(x + 6, top + lh / 2 - 7));

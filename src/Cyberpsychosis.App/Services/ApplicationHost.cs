@@ -417,6 +417,34 @@ public sealed class ApplicationHost : IDisposable
         ScheduleSave();
     }
 
+    /// <summary>Custom episode library changed (Episode Studio): republish (the scheduler swaps its library) and save.
+    /// Does not mark the profile modified — episodes are shared by every profile.</summary>
+    public void OnEpisodesChanged()
+    {
+        PublishConfig();
+        ScheduleSave();
+    }
+
+    /// <summary>
+    /// Runs an episode now for preview. Starts the effects session if it is off and resumes a paused one — an explicit
+    /// user action, like timeline PLAY. The engine never stacks episodes: a running one is stabilised first.
+    /// </summary>
+    public void PreviewEpisode(string episodeId)
+    {
+        if (IsShuttingDown) return;
+        if (!SessionRequested) StartEffects();
+        else if (IsPaused) ResumeEffects();
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.TriggerEpisode, episodeId));
+        Overlay.Wake();
+    }
+
+    /// <summary>Ends the running episode immediately (quick fades), keeping the session running.</summary>
+    public void StabilizeNow()
+    {
+        Engine.Enqueue(new EngineCommand(EngineCommandKind.CancelEpisode));
+        Overlay.Wake();
+    }
+
     public void OnGlobalChanged()
     {
         Overlay.UpdateOptions(OverlayOptions.From(Settings.Global));

@@ -12,7 +12,9 @@ using Cyberpsychosis.Core.Timeline;
 namespace Cyberpsychosis.Effects.Engine;
 
 public enum EngineCommandKind { StartSession, StopSession, StopAll, Preview, StopPreview, ClearInstances, Pause, Resume, TriggerEvent, TriggerEpisode,
-    TimelinePlay, TimelinePause, TimelineStop, TimelineRestart, TimelineSeek }
+    TimelinePlay, TimelinePause, TimelineStop, TimelineRestart, TimelineSeek,
+    /// <summary>Ends the running episode now (quick fades, 1 s recovery) without stopping the session.</summary>
+    CancelEpisode }
 
 public readonly record struct EngineCommand(EngineCommandKind Kind, string? EffectId = null, string? SurfaceDevice = null, double Value = 0);
 
@@ -124,7 +126,7 @@ public sealed class EffectEngine
         _director = new AnomalyDirector(_rng);
         _stageSpawn = SpawnStageCallback;
         _stabilize = Stabilize;
-        _episodes = new EpisodeScheduler(_rng);
+        _episodes = new EpisodeScheduler(_rng, initialConfig.EpisodeLibrary);
         _episodeSink = new EngineEpisodeSink(this, registry);
         _timelineSink = new TimelineSink(this);
     }
@@ -226,6 +228,7 @@ public sealed class EffectEngine
         {
             _config = pending;
             _flashGuard.MaxPerSecond = pending.MaxFlashesPerSecond;
+            if (!ReferenceEquals(_episodes.Library, pending.EpisodeLibrary)) _episodes.SetLibrary(pending.EpisodeLibrary);
         }
 
         RetryPendingPreviews(surfaces);
@@ -365,6 +368,9 @@ public sealed class EffectEngine
             case EngineCommandKind.TriggerEpisode:
                 if (cmd.EffectId is not null && SessionActive && !Paused && _director.ActiveEvent is null)
                     _episodes.Trigger(cmd.EffectId, _now, surfaces, _episodeSink);
+                break;
+            case EngineCommandKind.CancelEpisode:
+                if (_episodes.Active is not null) _episodes.Cancel(_now, _episodeSink, 1);
                 break;
             case EngineCommandKind.TimelinePlay: _timeline.Play(); break;
             case EngineCommandKind.TimelinePause: _timeline.Pause(); break;
@@ -669,6 +675,16 @@ public sealed class EffectEngine
 
     private static double Lerp(double a, double b, double t) => a + (b - a) * Math.Clamp(t, 0, 1);
 
+    /// <summary>Sandevistan trigger from an episode (render thread): same rules as the timeline (cooldown, no stacking).</summary>
+    internal void EpisodeSandevistan(double duration) => _timelineSink.Sandevistan(duration);
+
+    /// <summary>Audio cue from an episode (render thread).</summary>
+    internal void EpisodeAudioCue(string id)
+    {
+        Audio?.TimelineCue(id);
+        try { AudioCue?.Invoke(id); } catch { /* never let a listener break the render loop */ }
+    }
+
     /// <summary>Timeline event actions. Conflicts are skipped (and reported), never queued up.</summary>
     private sealed class TimelineSink(EffectEngine e) : ITimelineSink
     {
@@ -702,6 +718,43 @@ public sealed class EffectEngine
             e.Stabilize();
             e._recoveryUntil = Math.Max(e._recoveryUntil, e._now + d);
             e._lastTimelineEvent = $"RECOVERY {d:0.#} S";
+        }
+
+        public void Effect(string effectId, Core.Timeline.TimelineEvent ev)
+        {
+            // Profile timeline effect cue: exact-time spawn through the stage path (flash guard + hard cap).
+            if (e.InRecovery || e._surfacesForTimeline.Count == 0) { e._lastTimelineEvent = $"EFFECT {effectId} SKIPPED (recovery)"; return; }
+            if (ev.Chance < 1 && e._rng.NextDouble() >= ev.Chance) return;
+            var id = effectId;
+            if (ev.Target.Length > 0)
+            {
+                // Alternatives "a|b": pick one at random (allocation-free scan of the separators).
+                var parts = 1;
+                foreach (var ch in ev.Target) if (ch == '|') parts++;
+                var pick = e._rng.Next(parts);
+                var start = 0;
+                for (var i = 0; i <= ev.Target.Length; i++)
+                {
+                    if (i < ev.Target.Length && ev.Target[i] != '|') continue;
+                    if (pick-- == 0) { id = ev.Target[start..i].Trim(); break; }
+                    start = i + 1;
+                }
+            }
+            var spawned = 0;
+            for (var k = 0; k < ev.Count; k++)
+            {
+                if (ev.AllDisplays)
+                {
+                    foreach (var s in e._surfacesForTimeline)
+                        if (e.SpawnStage(id, s, ev.Strength, ev.Duration > 0 ? ev.Duration : null, null, null) is not null) spawned++;
+                }
+                else
+                {
+                    var s = e._surfacesForTimeline[e._rng.Next(e._surfacesForTimeline.Count)];
+                    if (e.SpawnStage(id, s, ev.Strength, ev.Duration > 0 ? ev.Duration : null, null, null) is not null) spawned++;
+                }
+            }
+            e._lastTimelineEvent = spawned > 0 ? "EFFECT " + id.ToUpperInvariant() : $"EFFECT {id} SKIPPED (disabled or budget)";
         }
 
         public void AudioCue(string id)

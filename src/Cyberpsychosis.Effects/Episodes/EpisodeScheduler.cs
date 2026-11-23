@@ -20,6 +20,10 @@ public interface IEpisodeSink
     bool Spawn(string effectId, DisplaySurface surface, double strengthScale, double duration);
     /// <summary>Ends everything the current episode spawned (quick cancel fade, no new onsets).</summary>
     void Stabilize();
+    /// <summary>Engages the Sandevistan for <paramref name="duration"/> seconds (0 = its configured time). Optional.</summary>
+    void Sandevistan(double duration) { }
+    /// <summary>Plays an audio cue. Optional.</summary>
+    void AudioCue(string cueId) { }
 }
 
 public enum EpisodePhase { Idle, Running, Recovering }
@@ -34,7 +38,7 @@ public sealed class EpisodeScheduler
 {
     public const int MaxPlannedCues = 64;
 
-    private readonly IReadOnlyList<EpisodeDefinition> _library;
+    private IReadOnlyList<EpisodeDefinition> _library;
     private readonly IRandomSource _rng;
     private readonly PlannedCue[] _plan = new PlannedCue[MaxPlannedCues];
     private readonly string?[] _choices = new string?[8];
@@ -45,14 +49,20 @@ public sealed class EpisodeScheduler
     private DisplaySurface? _surface;
     private string? _lastId;
 
+    private enum CueKind : byte { Effect, Sandevistan, Audio, Recovery }
+
     private struct PlannedCue
     {
         public double At;
-        public string EffectId;
+        public CueKind Kind;
+        public string EffectId; // effect id, or audio cue id
         public double Duration;
         public double Strength;
         public bool AllDisplays;
     }
+
+    private double _holdUntil = double.NegativeInfinity; // recovery hold inside an episode (episode time)
+    private bool _triggered; // started by Trigger (not by random scheduling)
 
     public EpisodeScheduler(IRandomSource rng, IReadOnlyList<EpisodeDefinition>? library = null)
     {
@@ -61,6 +71,13 @@ public sealed class EpisodeScheduler
     }
 
     public EpisodeDefinition? Active => _active;
+    public IReadOnlyList<EpisodeDefinition> Library => _library;
+
+    /// <summary>
+    /// Replaces the episode library (built-ins + custom). Render thread only. A running episode keeps its own plan,
+    /// so editing an episode while it plays never duplicates or re-fires cues.
+    /// </summary>
+    public void SetLibrary(IReadOnlyList<EpisodeDefinition> library) => _library = library ?? EpisodeLibrary.All;
     public long EpisodesStarted { get; private set; }
     public long CuesFired { get; private set; }
     public double RecoveryUntil => _recoveryUntil;
@@ -77,7 +94,9 @@ public sealed class EpisodeScheduler
     {
         if (_active is not null)
         {
-            if (!settings.Enabled) { Cancel(now, sink); return; }
+            // Turning random episodes off cancels a randomly scheduled one; explicitly triggered episodes (previews,
+            // timeline events, manual buttons) run to the end — emergency stop / pause cancel them separately.
+            if (!settings.Enabled && !_triggered) { Cancel(now, sink); return; }
             RunCues(now, settings, surfaces, sink);
             if (now - _start >= _active.Length && _next >= _planCount) Finish(now, settings, sink);
             return;
@@ -98,6 +117,7 @@ public sealed class EpisodeScheduler
         if (def is null || surfaces.Count == 0) return false;
         if (_active is not null) sink.Stabilize();
         Begin(def, now, surfaces, sink);
+        _triggered = true;
         return true;
     }
 
@@ -161,6 +181,8 @@ public sealed class EpisodeScheduler
     {
         _active = def;
         _start = now;
+        _holdUntil = double.NegativeInfinity;
+        _triggered = false;
         _lastId = def.Id;
         _surface = surfaces[_rng.Next(surfaces.Count)];
         EpisodesStarted++;
@@ -186,9 +208,21 @@ public sealed class EpisodeScheduler
             for (var k = 0; k < count && _planCount < MaxPlannedCues; k++)
                 _plan[_planCount++] = new PlannedCue
                 {
-                    At = at + k * 0.06, EffectId = effect, Duration = cue.Duration, Strength = strength,
+                    At = at + k * 0.06, Kind = CueKind.Effect, EffectId = effect, Duration = cue.Duration, Strength = strength,
                     AllDisplays = cue.Target == CueTarget.AllDisplays,
                 };
+        }
+        if (def.Extras is { } extras)
+        {
+            for (var ai = 0; ai < extras.Actions.Count && _planCount < MaxPlannedCues; ai++)
+            {
+                var a = extras.Actions[ai];
+                _plan[_planCount++] = new PlannedCue
+                {
+                    At = a.At, Duration = a.Duration, EffectId = a.Target, Strength = 1,
+                    Kind = a.Kind switch { EpisodeActionKind.Sandevistan => CueKind.Sandevistan, EpisodeActionKind.AudioCue => CueKind.Audio, _ => CueKind.Recovery },
+                };
+            }
         }
         // Insertion sort by time (small n, no allocation).
         for (var i = 1; i < _planCount; i++)
@@ -208,7 +242,20 @@ public sealed class EpisodeScheduler
         while (_next < _planCount && _plan[_next].At <= t)
         {
             ref var c = ref _plan[_next++];
-            var scale = c.Strength * EpisodeDefinition.Sample(def.Curve, c.At / Math.Max(0.1, def.Length)) * intensity;
+            switch (c.Kind)
+            {
+                case CueKind.Sandevistan: sink.Sandevistan(c.Duration); CuesFired++; continue;
+                case CueKind.Audio: if (c.EffectId.Length > 0) { sink.AudioCue(c.EffectId); CuesFired++; } continue;
+                case CueKind.Recovery:
+                    // Recovery inside the episode: stabilise now and skip effect cues during the hold.
+                    sink.Stabilize();
+                    _holdUntil = Math.Max(_holdUntil, c.At + Math.Max(0.1, c.Duration));
+                    CuesFired++;
+                    continue;
+            }
+            if (c.At < _holdUntil) continue;
+            var scale = c.Strength * StrengthAt(def, c.EffectId, c.At) * intensity;
+            if (scale <= 0.001) continue;
             if (c.AllDisplays)
             {
                 for (var i = 0; i < surfaces.Count; i++) Fire(sink, c.EffectId, surfaces[i], scale, c.Duration);
@@ -219,6 +266,23 @@ public sealed class EpisodeScheduler
                 Fire(sink, c.EffectId, surface, scale, c.Duration);
             }
         }
+    }
+
+    /// <summary>
+    /// Episode-level strength at episode time <paramref name="at"/>: the custom master keyframes (0–100 %) if the
+    /// episode has them, else the built-in curve; times the effect's own automation curve if present.
+    /// </summary>
+    private static double StrengthAt(EpisodeDefinition def, string effectId, double at)
+    {
+        double s;
+        if (def.Extras is { } x && x.Intensity.Count > 0 && Core.Timeline.TimelineMath.Evaluate(x.Intensity, at) is { } m)
+            s = m / 100.0;
+        else
+            s = EpisodeDefinition.Sample(def.Curve, at / Math.Max(0.1, def.Length));
+        if (def.Extras is { } y && y.Automation.TryGetValue(effectId, out var keys) && keys.Count > 0
+            && Core.Timeline.TimelineMath.Evaluate(keys, at) is { } a)
+            s *= a / 100.0;
+        return s;
     }
 
     private void Fire(IEpisodeSink sink, string id, DisplaySurface surface, double scale, double duration)

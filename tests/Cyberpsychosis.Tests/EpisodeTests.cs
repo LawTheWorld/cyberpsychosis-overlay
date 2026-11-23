@@ -172,9 +172,18 @@ public class EpisodeTests
         Assert.Empty(sink.Log);
         Assert.Equal(0, sch.EpisodesStarted);
 
+        // An explicitly triggered episode (preview, timeline, manual button) runs even with random episodes off.
         sink.Ready = true;
         sch.Trigger(EpisodeLibrary.NeuralCollapse, 240, TestHelpers.OneDisplay, sink);
         Run(sch, sink, On(s => s.Enabled = false), 240, 0.1);
+        Assert.NotNull(sch.Active);
+        sch.Cancel(240.2, sink, 0.1);
+
+        // A randomly scheduled one is cancelled as soon as random episodes are switched off.
+        var t = 241.0;
+        while (sch.Active is null && t < 2000) { Run(sch, sink, On(), t, 1); t += 1; }
+        Assert.NotNull(sch.Active);
+        Run(sch, sink, On(s => s.Enabled = false), t, 0.1);
         Assert.Null(sch.Active);
     }
 

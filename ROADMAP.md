@@ -60,7 +60,12 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
   Collapse); 7 existing effects improved (C1, A4, X1, X2, X4, X5, X6); 3 new shader modes (Slices, Shards, Streak);
   quality scaling for 4 more effects; preset values for all four tiers, audio cue mapping, tests. Checked in
   off-screen stills only (RenderStill, synthetic backdrop) — not yet watched live on a desktop.
-- ⬜ M7 Episode editor
+- ✅ M7 Episode Studio: custom audiovisual episodes (effect cue lanes with strength/count/chance/jitter/alternatives,
+  master intensity keyframes, per-effect automation, Sandevistan triggers, audio cues, recovery holds), library
+  CRUD + import/export + copy built-in, preview / loop preview / stabilise, random scheduling and timeline triggering,
+  no duplicate scheduling; exact-time effect cue lanes in profile timelines (docs/EPISODES.md). Explicitly triggered
+  episodes now run even when random episodes are off. Off-screen render + self-test only; mouse editing and live
+  preview not yet watched by a person.
 - ⬜ M8 GUI redesign (Sandevistan / episodes / audio pages) · ⬜ M9 QA + optimisation
 
 ## Session B branch — advanced effects + Sandevistan 🟡

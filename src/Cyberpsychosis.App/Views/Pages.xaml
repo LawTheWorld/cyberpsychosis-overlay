@@ -766,6 +766,12 @@
                         <StackPanel Visibility="{Binding HasDuration, Converter={StaticResource BoolVis}}">
                             <c:SliderRow Label="DURATION" Value="{Binding SelDuration}" Minimum="0" Maximum="60" Step="0.5" Format="0.#" Unit=" s" LabelWidth="120" Hint="{Binding DurationHint}"/>
                         </StackPanel>
+                        <StackPanel Visibility="{Binding IsCue, Converter={StaticResource BoolVis}}">
+                            <c:SliderRow Label="STRENGTH" Value="{Binding SelStrength}" Minimum="10" Maximum="150" Step="5" Format="0" Unit=" %" LabelWidth="120"/>
+                            <c:SliderRow Label="COUNT" Value="{Binding SelCount}" Minimum="1" Maximum="6" Step="1" Format="0" LabelWidth="120"/>
+                            <c:SliderRow Label="CHANCE" Value="{Binding SelChance}" Minimum="0" Maximum="100" Step="5" Format="0" Unit=" %" LabelWidth="120" Hint="Probability the cue fires on each pass."/>
+                            <CheckBox Content="Spawn on every display" IsChecked="{Binding SelAllDisplays}" Margin="0,4,0,0"/>
+                        </StackPanel>
                         <Grid Margin="0,6" Visibility="{Binding HasTarget, Converter={StaticResource BoolVis}}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="120"/>
@@ -798,12 +804,206 @@
                         <c:SliderRow Label="EPISODE SEVERITY" Value="{Binding MapEpisodeSeverity}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
                         <c:SliderRow Label="EPISODE PROBABILITY" Value="{Binding MapEpisodeProbability}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
                         <TextBlock Text="{Binding PrecedenceText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Amber}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Text="Audio cue events fire on schedule but are silent until the audio engine (Milestone 5) is implemented."/>
+                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Audio cue events play through the audio engine when audio is enabled (Audio Studio). Effect cues use the stage path: flash guard and instance budget still apply."/>
                     </StackPanel>
                 </c:ChamferBorder>
             </Grid>
         </StackPanel>
+    </DataTemplate>
+
+    <!-- ===================================================== EPISODE STUDIO -->
+    <DataTemplate DataType="{x:Type vm:EpisodeEditorViewModel}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Library -->
+            <c:ChamferBorder Style="{StaticResource Panel}" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="// EPISODE LIBRARY" Style="{StaticResource T.Section}"/>
+                    <ListBox ItemsSource="{Binding Episodes}" SelectedItem="{Binding Selected}" MinHeight="160" MaxHeight="360" Margin="0,0,0,8"
+                             AutomationProperties.Name="Custom episodes">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2,3">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.Text}"/>
+                                    <TextBlock Text="{Binding Summary}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="No episodes yet. NEW creates one from a starter template." Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap"
+                               Visibility="{Binding HasEpisode, Converter={StaticResource InvBoolVis}}" Margin="0,0,0,8"/>
+                    <UniformGrid Columns="2">
+                        <Button Content="+ NEW" Style="{StaticResource Btn.Cyan}" Command="{Binding NewCommand}" Margin="0,0,4,4" ToolTip="New episode from the starter template (100 → 70 → 100 → 40 → 100 %)"/>
+                        <Button Content="BLANK" Command="{Binding NewBlankCommand}" Margin="0,0,0,4" ToolTip="New empty episode"/>
+                        <Button Content="DUPLICATE" Command="{Binding DuplicateCommand}" Margin="0,0,4,4"/>
+                        <Button Content="DELETE" Command="{Binding DeleteCommand}" Margin="0,0,0,4"/>
+                        <Button Content="IMPORT" Command="{Binding ImportCommand}" Margin="0,0,4,4" ToolTip="Import an episode JSON file"/>
+                        <Button Content="EXPORT" Command="{Binding ExportCommand}" Margin="0,0,0,4" ToolTip="Export the selected episode as JSON"/>
+                    </UniformGrid>
+                    <TextBlock Text="COPY A BUILT-IN" Style="{StaticResource T.Label}" Margin="0,10,0,4"/>
+                    <ComboBox ItemsSource="{Binding BuiltIns}" SelectedItem="{Binding TemplateBuiltIn}" DisplayMemberPath="Label" Margin="0,0,0,4" AutomationProperties.Name="Built-in episode to copy"/>
+                    <Button Content="COPY AS EDITABLE" Command="{Binding FromBuiltInCommand}" ToolTip="Built-in episodes stay unchanged; this creates an editable copy"/>
+                </StackPanel>
+            </c:ChamferBorder>
+
+            <!-- Editor -->
+            <StackPanel Grid.Column="2" Visibility="{Binding HasEpisode, Converter={StaticResource BoolVis}}">
+                <StackPanel.InputBindings>
+                    <KeyBinding Key="P" Modifiers="Control" Command="{Binding PreviewCommand}"/>
+                </StackPanel.InputBindings>
+                <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="▶ PREVIEW" Style="{StaticResource Btn.Primary}" Command="{Binding PreviewCommand}" MinWidth="110" Margin="0,0,6,0"
+                                    ToolTip="Run this episode on screen now (Ctrl+P). Starts effects if they are off." AutomationProperties.Name="Preview episode"/>
+                            <Button Content="■ STABILISE" Command="{Binding StopPreviewCommand}" MinWidth="110" Margin="0,0,10,0" ToolTip="End the running episode now; effects keep running"/>
+                            <CheckBox Content="LOOP PREVIEW" IsChecked="{Binding LoopPreview}" VerticalAlignment="Center"
+                                      ToolTip="Re-run the episode after each run and its recovery period (stops when you leave this page)"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PreviewStateText}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.Cyan}"/>
+                            <TextBlock Text="Shared by every profile · scheduled by profiles with episodes enabled · usable from Timeline Studio episode events"
+                                       Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Grid>
+                </c:ChamferBorder>
+
+                <!-- Properties -->
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="// EPISODE" Style="{StaticResource T.Section}"/>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="NAME" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                                <TextBox Grid.Column="1" Text="{Binding EpName, UpdateSourceTrigger=LostFocus}" MaxLength="40" Margin="8,0,0,0" AutomationProperties.Name="Episode name"/>
+                            </Grid>
+                            <c:SliderRow Label="LENGTH" Value="{Binding EpLength}" Minimum="1" Maximum="120" Step="0.5" Format="0.0" Unit=" s" LabelWidth="120"
+                                         Hint="Shortening moves later items onto the new end; nothing is deleted."/>
+                            <c:SliderRow Label="RECOVERY" Value="{Binding EpRecovery}" Minimum="2" Maximum="60" Step="0.5" Format="0.0" Unit=" s" LabelWidth="120"
+                                         Hint="Calm period after the episode (±20 % per run)."/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="// SCHEDULING" Style="{StaticResource T.Section}"/>
+                            <CheckBox Content="Include in random episode scheduling" IsChecked="{Binding EpScheduled}" Margin="0,0,0,6"
+                                      ToolTip="Off: runs only from PREVIEW, Timeline Studio events or manual triggers."/>
+                            <c:SliderRow Label="COMPLEXITY" Value="{Binding EpComplexity}" Minimum="1" Maximum="4" Step="1" Format="0" LabelWidth="130"
+                                         Hint="Profiles only schedule episodes up to their maximum complexity."/>
+                            <c:SliderRow Label="MIN INSTABILITY" Value="{Binding EpMinInstability}" Minimum="0" Maximum="100" Format="0" LabelWidth="130"/>
+                            <c:SliderRow Label="WEIGHT" Value="{Binding EpWeight}" Minimum="10" Maximum="300" Step="5" Format="0" Unit=" %" LabelWidth="130"
+                                         Hint="How often this episode is picked compared with others."/>
+                        </StackPanel>
+                    </Grid>
+                </c:ChamferBorder>
+
+                <!-- Toolbar -->
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12" Padding="12,8">
+                    <WrapPanel>
+                        <ComboBox ItemsSource="{Binding TrackKinds}" SelectedItem="{Binding NewTrackKind}" DisplayMemberPath="Label" Width="230" Margin="0,0,6,6" AutomationProperties.Name="New lane type"/>
+                        <ComboBox ItemsSource="{Binding EffectOptions}" SelectedItem="{Binding NewTrackEffect}" DisplayMemberPath="Label" Width="220" Margin="0,0,6,6"
+                                  Visibility="{Binding NeedsEffect, Converter={StaticResource BoolVis}}" AutomationProperties.Name="Effect for the lane"/>
+                        <Button Content="+ ADD LANE" Style="{StaticResource Btn.Cyan}" Command="{Binding AddTrackCommand}" Margin="0,0,6,6"/>
+                        <Button Content="REMOVE LANE" Command="{Binding RemoveTrackCommand}" Margin="0,0,16,6"/>
+                        <Button Content="UNDO" Command="{Binding UndoCommand}" Margin="0,0,6,6" ToolTip="Ctrl+Z"/>
+                        <Button Content="REDO" Command="{Binding RedoCommand}" Margin="0,0,16,6" ToolTip="Ctrl+Y"/>
+                        <Button Content="COPY" Command="{Binding CopyCommand}" Margin="0,0,6,6"/>
+                        <Button Content="PASTE" Command="{Binding PasteCommand}" Margin="0,0,6,6"/>
+                        <Button Content="DUPLICATE" Command="{Binding DuplicateSectionCommand}" Margin="0,0,6,6" ToolTip="Ctrl+D — repeat the selected keyframes right after them"/>
+                        <Button Content="DELETE" Command="{Binding DeleteSelectionCommand}" Margin="0,0,16,6"/>
+                        <Button Content="−" Command="{Binding ZoomOutCommand}" MinWidth="34" Margin="0,0,4,6" AutomationProperties.Name="Zoom out"/>
+                        <Button Content="+" Command="{Binding ZoomInCommand}" MinWidth="34" Margin="0,0,4,6" AutomationProperties.Name="Zoom in"/>
+                        <Button Content="FIT" Command="{Binding FitCommand}" Margin="0,0,10,6"/>
+                        <TextBlock Text="SNAP" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                        <ComboBox ItemsSource="{Binding SnapOptions}" SelectedItem="{Binding SnapSeconds}" Width="70" Margin="0,0,4,6" ItemStringFormat="0.## s" AutomationProperties.Name="Snap grid seconds"/>
+                    </WrapPanel>
+                </c:ChamferBorder>
+
+                <c:ChamferBorder Style="{StaticResource Panel}" Padding="6" Margin="0,0,0,4">
+                    <c:TimelineCanvas Timeline="{Binding Timeline}" Editor="{Binding}" Revision="{Binding Revision}"
+                                      PixelsPerSecond="{Binding PixelsPerSecond}" ScrollSeconds="{Binding ScrollSeconds}" SnapSeconds="{Binding SnapSeconds}" MinHeight="120"/>
+                </c:ChamferBorder>
+                <ScrollBar Orientation="Horizontal" Minimum="0" Maximum="{Binding ScrollMaximum}" Value="{Binding ScrollSeconds}" ViewportSize="{Binding VisibleSeconds}" SmallChange="0.5" LargeChange="2"
+                           Margin="174,0,6,12" AutomationProperties.Name="Scroll episode timeline"/>
+                <TextBlock Text="{Binding Status}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="2,0,0,10" TextWrapping="Wrap"
+                           Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
+
+                <!-- Inspector -->
+                <c:ChamferBorder Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="// INSPECTOR" Style="{StaticResource T.Section}"/>
+                        <TextBlock Text="{Binding SelectionText}" Style="{StaticResource T.Readout}" FontSize="16" Margin="0,0,0,8"/>
+                        <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolVis}}">
+                            <c:SliderRow Label="TIME" Value="{Binding SelTime}" Minimum="0" Maximum="{Binding EpLength}" Step="0.05" Format="0.00" Unit=" s" LabelWidth="130"/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding HasKey, Converter={StaticResource BoolVis}}">
+                            <c:SliderRow Label="VALUE" Value="{Binding SelValue}" Minimum="0" Maximum="100" Step="0.5" Format="0.#" Unit=" %" LabelWidth="130"
+                                         Hint="Master: scales every cue's strength when it fires. Automation: scales this effect's cues."/>
+                            <Grid Margin="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="TRANSITION" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding InterpolationModes}" SelectedItem="{Binding SelInterpolation}" Width="180" HorizontalAlignment="Left" Margin="8,0,0,0"
+                                          AutomationProperties.Name="Transition to the next keyframe"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding HasDuration, Converter={StaticResource BoolVis}}">
+                            <c:SliderRow Label="DURATION" Value="{Binding SelDuration}" Minimum="0" Maximum="20" Step="0.1" Format="0.0" Unit=" s" LabelWidth="130" Hint="{Binding DurationHint}"/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsCue, Converter={StaticResource BoolVis}}">
+                            <c:SliderRow Label="STRENGTH" Value="{Binding SelStrength}" Minimum="10" Maximum="150" Step="5" Format="0" Unit=" %" LabelWidth="130"
+                                         Hint="Multiplied by the master keyframes, this effect's automation and the profile's episode intensity."/>
+                            <c:SliderRow Label="COUNT" Value="{Binding SelCount}" Minimum="1" Maximum="6" Step="1" Format="0" LabelWidth="130" Hint="Instances spawned (±1 per run when above 1)."/>
+                            <c:SliderRow Label="CHANCE" Value="{Binding SelChance}" Minimum="0" Maximum="100" Step="5" Format="0" Unit=" %" LabelWidth="130" Hint="Probability the cue fires in a run."/>
+                            <c:SliderRow Label="JITTER" Value="{Binding SelJitter}" Minimum="0" Maximum="2" Step="0.05" Format="0.00" Unit=" s" LabelWidth="130" Hint="Random timing offset per run."/>
+                            <CheckBox Content="Spawn on every display" IsChecked="{Binding SelAllDisplays}" Margin="0,4,0,6"/>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="ALTERNATIVE" Style="{StaticResource T.Label}" VerticalAlignment="Center"
+                                           ToolTip="Each run picks this lane's effect or the alternative at random."/>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding EffectOptions}" SelectedItem="{Binding SelAlternative}" DisplayMemberPath="Label" Margin="8,0,6,0"
+                                          AutomationProperties.Name="Alternative effect"/>
+                                <Button Grid.Column="2" Content="NONE" Command="{Binding ClearAlternativeCommand}"/>
+                            </Grid>
+                        </StackPanel>
+                        <Grid Margin="0,6" Visibility="{Binding HasAudioTarget, Converter={StaticResource BoolVis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="AUDIO CUE" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding AudioCues}" SelectedItem="{Binding SelAudio}" DisplayMemberPath="Label" Width="280" HorizontalAlignment="Left" Margin="8,0,0,0"
+                                      AutomationProperties.Name="Audio cue"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource T.Body}" FontSize="11" Foreground="{StaticResource B.TextMuted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="Click inside a lane to add · drag to move · Ctrl/Shift-click multi-select · arrows nudge (Shift = ×10) · Delete removes · Ctrl+Z / Ctrl+Y · Ctrl+P previews. Episodes always obey the flash guard, the large-area cap and the instance budget."/>
+                    </StackPanel>
+                </c:ChamferBorder>
+            </StackPanel>
+        </Grid>
     </DataTemplate>
 
     <!-- ===================================================== DISPLAYS / APPEARANCE -->

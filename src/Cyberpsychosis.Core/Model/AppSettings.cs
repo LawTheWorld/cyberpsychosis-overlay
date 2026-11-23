@@ -21,6 +21,12 @@ public sealed class AppSettings
 
     /// <summary>Machine/user-level settings that presets do not override.</summary>
     public GlobalSettings Global { get; set; } = new();
+
+    /// <summary>
+    /// User-authored episodes (Episode Studio). Shared by every profile: a profile's timeline or its episode
+    /// scheduling can use any of them by id. Missing in old JSON → empty.
+    /// </summary>
+    public List<CustomEpisode> CustomEpisodes { get; set; } = new();
 }
 
 /// <summary>The part of the configuration stored in presets.</summary>

@@ -45,7 +45,7 @@ public sealed partial class TimelineViewModel : PageViewModel, ITimelineEditorHo
     partial void OnPixelsPerSecondChanged(double value) { OnPropertyChanged(nameof(VisibleSeconds)); OnPropertyChanged(nameof(ScrollMaximum)); }
 
     public override string Title => "TIMELINE STUDIO";
-    public override string Subtitle => "Automate intensity over time: master and per-effect curves, Sandevistan, episodes, audio cues and recovery periods. Saved with the active profile.";
+    public override string Subtitle => "Automate intensity over time: master and per-effect curves, exact-time effect cues, Sandevistan, episodes, audio cues and recovery periods. Saved with the active profile.";
 
     public IntensityTimeline Timeline => Host.Settings.Experience.Timeline;
     [ObservableProperty] private int _revision;
@@ -115,19 +115,21 @@ public sealed partial class TimelineViewModel : PageViewModel, ITimelineEditorHo
         new(TrackKind.Episode, "EPISODES (events)"),
         new(TrackKind.AudioCue, "AUDIO CUES (events)"),
         new(TrackKind.Recovery, "RECOVERY (events)"),
+        new(TrackKind.EffectCue, "EFFECT CUES (events, one lane per effect)"),
     ];
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(NeedsEffect))] private TrackKindOption? _newTrackKind;
     [ObservableProperty] private TargetOption? _newTrackEffect;
-    public bool NeedsEffect => NewTrackKind?.Kind == TrackKind.EffectStrength;
+    public bool NeedsEffect => NewTrackKind?.Kind is TrackKind.EffectStrength or TrackKind.EffectCue;
     public IReadOnlyList<TargetOption> EffectOptions { get; }
 
     [RelayCommand]
     private void AddTrack()
     {
         var kind = NewTrackKind?.Kind ?? TrackKind.MasterIntensity;
-        var effect = kind == TrackKind.EffectStrength ? NewTrackEffect?.Id ?? "" : "";
-        if (kind == TrackKind.EffectStrength && effect.Length == 0) { Status = "Choose the effect for the strength track."; return; }
-        if (Timeline.Tracks.Any(t => t.Kind == kind && (kind != TrackKind.EffectStrength || t.EffectId == effect)))
+        var perEffect = kind is TrackKind.EffectStrength or TrackKind.EffectCue;
+        var effect = perEffect ? NewTrackEffect?.Id ?? "" : "";
+        if (perEffect && effect.Length == 0) { Status = "Choose the effect for this track."; return; }
+        if (Timeline.Tracks.Any(t => t.Kind == kind && (!perEffect || t.EffectId == effect)))
         {
             Status = "That track already exists.";
             return;
@@ -194,9 +196,22 @@ public sealed partial class TimelineViewModel : PageViewModel, ITimelineEditorHo
     }
 
     public bool HasTarget => _selEvent is not null && _selTrack?.Kind is TrackKind.Episode or TrackKind.AudioCue;
-    public bool HasDuration => _selEvent is not null && _selTrack?.Kind is TrackKind.Sandevistan or TrackKind.Recovery;
-    public string DurationHint => _selTrack?.Kind == TrackKind.Sandevistan ? "Engaged time in seconds (0 = the Sandevistan card's duration)." : "Calm hold in seconds (0 = 4 s).";
-    public IReadOnlyList<TargetOption> TargetOptions => _selTrack?.Kind == TrackKind.AudioCue ? AudioCues : Episodes;
+    public bool HasDuration => _selEvent is not null && _selTrack?.Kind is TrackKind.Sandevistan or TrackKind.Recovery or TrackKind.EffectCue;
+    public bool IsCue => _selEvent is not null && _selTrack?.Kind == TrackKind.EffectCue;
+    public string DurationHint => _selTrack?.Kind switch
+    {
+        TrackKind.Sandevistan => "Engaged time in seconds (0 = the Sandevistan card's duration).",
+        TrackKind.EffectCue => "Effect duration (0 = the effect's own setting; clamped to its range).",
+        _ => "Calm hold in seconds (0 = 4 s).",
+    };
+    public IReadOnlyList<TargetOption> TargetOptions => _selTrack?.Kind == TrackKind.AudioCue ? AudioCues : EpisodeTargets;
+    /// <summary>Built-in episodes followed by the user's Episode Studio episodes.</summary>
+    public IReadOnlyList<TargetOption> EpisodeTargets
+        => Episodes.Concat(Host.Settings.CustomEpisodes.Select(e => new TargetOption(e.Id, e.Name + " (CUSTOM)"))).ToList();
+    public double SelStrength { get => (_selEvent?.Strength ?? 1) * 100; set { if (_selEvent is not null) Edit(() => _selEvent.Strength = Math.Clamp(Math.Round(value) / 100, 0.1, 1.5)); } }
+    public double SelCount { get => _selEvent?.Count ?? 1; set { if (_selEvent is not null) Edit(() => _selEvent.Count = (int)Math.Clamp(Math.Round(value), 1, 6)); } }
+    public double SelChance { get => (_selEvent?.Chance ?? 1) * 100; set { if (_selEvent is not null) Edit(() => _selEvent.Chance = Math.Clamp(Math.Round(value) / 100, 0, 1)); } }
+    public bool SelAllDisplays { get => _selEvent?.AllDisplays ?? false; set { if (_selEvent is not null) Edit(() => _selEvent.AllDisplays = value); } }
     public TargetOption? SelTarget
     {
         get => TargetOptions.FirstOrDefault(o => o.Id == _selEvent?.Target);
@@ -318,6 +333,7 @@ public sealed partial class TimelineViewModel : PageViewModel, ITimelineEditorHo
         TrackKind.Episode => "EPISODES",
         TrackKind.AudioCue => "AUDIO CUES",
         TrackKind.Recovery => "RECOVERY",
+        TrackKind.EffectCue => "▸ " + (Host.Registry.Find(t.EffectId)?.Metadata.Name.ToUpperInvariant() ?? $"MISSING EFFECT '{t.EffectId}'"),
         _ => t.Kind.ToString(),
     };
 
@@ -378,7 +394,8 @@ public sealed partial class TimelineViewModel : PageViewModel, ITimelineEditorHo
     private void RefreshInspector()
     {
         foreach (var p in new[] { nameof(HasKey), nameof(HasEvent), nameof(HasSelection), nameof(SelectionText), nameof(SelTime), nameof(SelValue), nameof(SelInterpolation),
-                                  nameof(SelDuration), nameof(HasTarget), nameof(HasDuration), nameof(DurationHint), nameof(TargetOptions), nameof(SelTarget) })
+                                  nameof(SelDuration), nameof(HasTarget), nameof(HasDuration), nameof(DurationHint), nameof(TargetOptions), nameof(SelTarget),
+                                  nameof(IsCue), nameof(SelStrength), nameof(SelCount), nameof(SelChance), nameof(SelAllDisplays) })
             OnPropertyChanged(p);
     }
 

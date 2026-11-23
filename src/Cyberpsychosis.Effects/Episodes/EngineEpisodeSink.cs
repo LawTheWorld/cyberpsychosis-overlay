@@ -42,12 +42,16 @@ public sealed class EngineEpisodeSink : IEpisodeSink
         var list = _engine.Instances;
         for (var i = 0; i < list.Count; i++) if (!list[i].IsPreview && !list[i].Cancelled) running++;
         if (running >= InstanceCap) return false;
-        var inst = _engine.SpawnStage(effectId, surface, strengthScale, duration, null, null);
+        var inst = _engine.SpawnStage(effectId, surface, strengthScale, duration > 0 ? duration : null, null, null);
         if (inst is null) return false;
         Prune();
         if (_spawned.Count < _spawned.Capacity) _spawned.Add(inst);
         return true;
     }
+
+    public void Sandevistan(double duration) => _engine.EpisodeSandevistan(duration);
+
+    public void AudioCue(string cueId) => _engine.EpisodeAudioCue(cueId);
 
     public void Stabilize()
     {
