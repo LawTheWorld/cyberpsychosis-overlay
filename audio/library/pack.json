@@ -1,0 +1,541 @@
+{
+ "name": "CYBERPSYCHOSIS library v1",
+ "model": "eleven_text_to_sound_v3",
+ "families": [
+  {
+   "id": "sfx_sandevistan_engage",
+   "manifestId": "SV-01",
+   "name": "Sandevistan engage",
+   "category": "Sandevistan",
+   "loop": false,
+   "prompt": "Electronic capacitor whine rising fast, sharp servo lock click, controlled deep sub thump, short pressure release, non-musical",
+   "files": [
+    "sfx_sandevistan_engage_v01.wav",
+    "sfx_sandevistan_engage_v02.wav",
+    "sfx_sandevistan_engage_v03.wav",
+    "sfx_sandevistan_engage_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_sandevistan_active_loop",
+   "manifestId": "SV-02",
+   "name": "Sandevistan active loop",
+   "category": "Sandevistan",
+   "loop": true,
+   "prompt": "Low slowed-down electronic hum with slow granular shimmer and faint muffled heartbeat pressure, dark, little high end, non-musical",
+   "files": [
+    "sfx_sandevistan_active_v01_loop.wav",
+    "sfx_sandevistan_active_v02_loop.wav",
+    "sfx_sandevistan_active_v03_loop.wav"
+   ]
+  },
+  {
+   "id": "sfx_sandevistan_collapse",
+   "manifestId": "SV-03",
+   "name": "Sandevistan collapse",
+   "category": "Sandevistan",
+   "loop": false,
+   "prompt": "Reverse electronic swell into a hard downward mechanical relay clunk, short air pressure release, non-musical",
+   "files": [
+    "sfx_sandevistan_collapse_v01.wav",
+    "sfx_sandevistan_collapse_v02.wav",
+    "sfx_sandevistan_collapse_v03.wav",
+    "sfx_sandevistan_collapse_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_sandevistan_denied",
+   "manifestId": "SV-04",
+   "name": "Sandevistan denied",
+   "category": "Sandevistan",
+   "loop": false,
+   "prompt": "Short dry mechanical double click, low locked servo grunt, no beep, close-mic",
+   "files": [
+    "sfx_sandevistan_denied_v01.wav",
+    "sfx_sandevistan_denied_v02.wav"
+   ]
+  },
+  {
+   "id": "sfx_sandevistan_recharged",
+   "manifestId": "SV-05",
+   "name": "Sandevistan recharged",
+   "category": "Sandevistan",
+   "loop": false,
+   "prompt": "Soft small capacitor charged tick, tiny electrical snap, close-mic, quiet",
+   "files": [
+    "sfx_sandevistan_recharged_v01.wav"
+   ]
+  },
+  {
+   "id": "sfx_corrupt_tear",
+   "manifestId": "DC-01",
+   "name": "Corrupt tear",
+   "category": "Glitch",
+   "loop": false,
+   "prompt": "Fast ripping digital data chatter, bright sharp transient, two quick electronic micro-stutters, non-musical",
+   "files": [
+    "sfx_corrupt_tear_v01.wav",
+    "sfx_corrupt_tear_v02.wav",
+    "sfx_corrupt_tear_v03.wav",
+    "sfx_corrupt_tear_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_corrupt_blocks",
+   "manifestId": "DC-02",
+   "name": "Corrupt blocks",
+   "category": "Glitch",
+   "loop": false,
+   "prompt": "Crunchy quantised digital grain burst, blocky electronic clack, bit-crushed texture, non-musical",
+   "files": [
+    "sfx_corrupt_blocks_v01.wav",
+    "sfx_corrupt_blocks_v02.wav",
+    "sfx_corrupt_blocks_v03.wav",
+    "sfx_corrupt_blocks_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_corrupt_frame_collapse",
+   "manifestId": "DC-03",
+   "name": "Corrupt frame collapse",
+   "category": "Glitch",
+   "loop": false,
+   "prompt": "Sharp digital fracture crack, rapid cascade of small metallic electronic fragments clattering, one heavy controlled low thud, abrupt dead stop, short clean decay, non-musical",
+   "files": [
+    "sfx_corrupt_frame_collapse_v01.wav",
+    "sfx_corrupt_frame_collapse_v02.wav",
+    "sfx_corrupt_frame_collapse_v03.wav",
+    "sfx_corrupt_frame_collapse_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_corrupt_shatter",
+   "manifestId": "DC-04",
+   "name": "Corrupt shatter",
+   "category": "Breakdown",
+   "loop": false,
+   "prompt": "Glassy electronic crack, fragments scattering outward with metallic tinkles, then a deep implosion thunk snapping back into place, non-musical",
+   "files": [
+    "sfx_corrupt_shatter_v01.wav",
+    "sfx_corrupt_shatter_v02.wav",
+    "sfx_corrupt_shatter_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_corrupt_bleed",
+   "manifestId": "DC-05",
+   "name": "Corrupt bleed",
+   "category": "Glitch",
+   "loop": false,
+   "prompt": "Viscous low-passed electronic smear, slow dripping data ticks, soft gooey digital texture, non-musical",
+   "files": [
+    "sfx_corrupt_bleed_v01.wav",
+    "sfx_corrupt_bleed_v02.wav",
+    "sfx_corrupt_bleed_v03.wav",
+    "sfx_corrupt_bleed_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_corrupt_rot",
+   "manifestId": "DC-06",
+   "name": "Corrupt rot",
+   "category": "Signal",
+   "loop": false,
+   "prompt": "Slow creeping electrical crackle thickening then receding, decaying static, non-musical",
+   "files": [
+    "sfx_corrupt_rot_v01.wav",
+    "sfx_corrupt_rot_v02.wav",
+    "sfx_corrupt_rot_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_corrupt_cascade",
+   "manifestId": "DC-07",
+   "name": "Corrupt cascade",
+   "category": "Signal",
+   "loop": false,
+   "prompt": "Descending staccato of accelerating digital data hits ending in a crunchy electronic crash, non-musical",
+   "files": [
+    "sfx_corrupt_cascade_v01.wav",
+    "sfx_corrupt_cascade_v02.wav",
+    "sfx_corrupt_cascade_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_corrupt_dislocate",
+   "manifestId": "DC-08",
+   "name": "Corrupt dislocate",
+   "category": "Glitch",
+   "loop": false,
+   "prompt": "Heavy metal relay clacks jolting, short vertical metallic slide scrape, tight mechanical snap back into place, non-musical",
+   "files": [
+    "sfx_corrupt_dislocate_v01.wav",
+    "sfx_corrupt_dislocate_v02.wav",
+    "sfx_corrupt_dislocate_v03.wav",
+    "sfx_corrupt_dislocate_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_corrupt_stutter",
+   "manifestId": "DC-09",
+   "name": "Corrupt stutter",
+   "category": "Temporal",
+   "loop": false,
+   "prompt": "Stuck digital frame repeating as four rapid identical electronic ticks, then a skipping jump glitch, non-musical",
+   "files": [
+    "sfx_corrupt_stutter_v01.wav",
+    "sfx_corrupt_stutter_v02.wav",
+    "sfx_corrupt_stutter_v03.wav",
+    "sfx_corrupt_stutter_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_neural_overload",
+   "manifestId": "NI-01",
+   "name": "Neural overload",
+   "category": "Neural",
+   "loop": false,
+   "prompt": "Rising electronic tension whine with unstable metallic resonance, irregular tightly gated electrical crackle, powerful distorted collapse, brief decaying feedback ring, non-musical",
+   "files": [
+    "sfx_neural_overload_v01.wav",
+    "sfx_neural_overload_v02.wav",
+    "sfx_neural_overload_v03.wav",
+    "sfx_neural_overload_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_neural_fracture",
+   "manifestId": "NI-02",
+   "name": "Neural fracture",
+   "category": "Neural",
+   "loop": false,
+   "prompt": "Sharp electric crack impact followed by fine electrical crackling spreading outward and fading, non-musical",
+   "files": [
+    "sfx_neural_fracture_v01.wav",
+    "sfx_neural_fracture_v02.wav",
+    "sfx_neural_fracture_v03.wav",
+    "sfx_neural_fracture_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_neural_intrusion",
+   "manifestId": "NI-03",
+   "name": "Neural intrusion",
+   "category": "Neural",
+   "loop": false,
+   "prompt": "Crawling low electronic hum with branching tiny electrical ticks, ending in a quick retracting whoosh, non-musical",
+   "files": [
+    "sfx_neural_intrusion_v01.wav",
+    "sfx_neural_intrusion_v02.wav",
+    "sfx_neural_intrusion_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_neural_pulse",
+   "manifestId": "NI-04",
+   "name": "Neural pulse",
+   "category": "Pulse",
+   "loop": false,
+   "prompt": "Deep soft sub-bass pressure pulse, muffled throb, felt more than heard, non-musical",
+   "files": [
+    "sfx_neural_pulse_v01.wav",
+    "sfx_neural_pulse_v02.wav",
+    "sfx_neural_pulse_v03.wav",
+    "sfx_neural_pulse_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_neural_peripheral",
+   "manifestId": "NI-05",
+   "name": "Neural peripheral",
+   "category": "Neural",
+   "loop": false,
+   "prompt": "Faint distant static whispers, quiet electronic hiss fluttering at the edge of hearing, wide stereo, non-musical",
+   "files": [
+    "sfx_neural_peripheral_v01.wav",
+    "sfx_neural_peripheral_v02.wav",
+    "sfx_neural_peripheral_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_neural_static_storm",
+   "manifestId": "NI-06",
+   "name": "Neural static storm",
+   "category": "Neural",
+   "loop": false,
+   "prompt": "Wide sweeping gust of electrical static with sharp crackling discharge zaps, wide stereo, non-musical",
+   "files": [
+    "sfx_neural_static_storm_v01.wav",
+    "sfx_neural_static_storm_v02.wav",
+    "sfx_neural_static_storm_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_neural_afterburn",
+   "manifestId": "NI-07",
+   "name": "Neural afterburn",
+   "category": "Temporal",
+   "loop": false,
+   "prompt": "Short bright electrical sizzle decaying into a low metallic ring, non-musical",
+   "files": [
+    "sfx_neural_afterburn_v01.wav",
+    "sfx_neural_afterburn_v02.wav",
+    "sfx_neural_afterburn_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_optical_shockwave",
+   "manifestId": "OD-01",
+   "name": "Optical shockwave",
+   "category": "Pulse",
+   "loop": false,
+   "prompt": "Deep air pressure whomp with a bright shimmering electronic sweep moving outward, non-musical",
+   "files": [
+    "sfx_optical_shockwave_v01.wav",
+    "sfx_optical_shockwave_v02.wav",
+    "sfx_optical_shockwave_v03.wav",
+    "sfx_optical_shockwave_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_optical_overload",
+   "manifestId": "OD-02",
+   "name": "Optical overload",
+   "category": "Pulse",
+   "loop": false,
+   "prompt": "Small lens servo motor straining and rising into a saturated electronic hiss, then a sharp mechanical iris snap shut, non-musical",
+   "files": [
+    "sfx_optical_overload_v01.wav",
+    "sfx_optical_overload_v02.wav",
+    "sfx_optical_overload_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_optical_desync",
+   "manifestId": "OD-03",
+   "name": "Optical desync",
+   "category": "Temporal",
+   "loop": false,
+   "prompt": "Doubled electronic clicks drifting out of sync, short slap-back echo, non-musical",
+   "files": [
+    "sfx_optical_desync_v01.wav",
+    "sfx_optical_desync_v02.wav",
+    "sfx_optical_desync_v03.wav",
+    "sfx_optical_desync_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_optical_scanline",
+   "manifestId": "OD-04",
+   "name": "Optical scanline",
+   "category": "Signal",
+   "loop": false,
+   "prompt": "Very faint low electrical roll hum, soft steady buzz, quiet, non-musical",
+   "files": [
+    "sfx_optical_scanline_v01.wav",
+    "sfx_optical_scanline_v02.wav"
+   ]
+  },
+  {
+   "id": "sfx_optical_signal_decay",
+   "manifestId": "OD-05",
+   "name": "Optical signal decay",
+   "category": "Signal",
+   "loop": false,
+   "prompt": "Filtered electronic signal drowning in stepped dropouts and static, then snapping back clean, non-musical",
+   "files": [
+    "sfx_optical_signal_decay_v01.wav",
+    "sfx_optical_signal_decay_v02.wav",
+    "sfx_optical_signal_decay_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_episode_onset",
+   "manifestId": "EP-01",
+   "name": "Episode onset",
+   "category": "Neural",
+   "loop": false,
+   "prompt": "Unsettled low electronic carrier tone swelling in with wavering metallic resonance, non-musical",
+   "files": [
+    "sfx_episode_onset_v01.wav",
+    "sfx_episode_onset_v02.wav",
+    "sfx_episode_onset_v03.wav",
+    "sfx_episode_onset_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_episode_breakdown",
+   "manifestId": "EP-02",
+   "name": "Episode breakdown",
+   "category": "Breakdown",
+   "loop": false,
+   "prompt": "Descending metallic resonance with electrical crackling, ending in one heavy controlled low impact, non-musical",
+   "files": [
+    "sfx_episode_breakdown_v01.wav",
+    "sfx_episode_breakdown_v02.wav",
+    "sfx_episode_breakdown_v03.wav",
+    "sfx_episode_breakdown_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_episode_perception_crush",
+   "manifestId": "EP-03",
+   "name": "Episode perception crush",
+   "category": "Breakdown",
+   "loop": false,
+   "prompt": "Single short hydraulic press crush, muffled heavy metal clunk, close-mic, non-musical",
+   "files": [
+    "sfx_episode_perception_crush_v01.wav",
+    "sfx_episode_perception_crush_v02.wav",
+    "sfx_episode_perception_crush_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_episode_feedback",
+   "manifestId": "EP-04",
+   "name": "Episode feedback",
+   "category": "Warning",
+   "loop": false,
+   "prompt": "Controlled electronic feedback howl rising, brief clipped distortion, then hard cut to silence, limited high end, non-musical",
+   "files": [
+    "sfx_episode_feedback_v01.wav",
+    "sfx_episode_feedback_v02.wav",
+    "sfx_episode_feedback_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_event_director_onset",
+   "manifestId": "EP-05",
+   "name": "Event director onset",
+   "category": "Warning",
+   "loop": false,
+   "prompt": "Cluster of rapid mechanical relay clicks over a low electronic warning drone, no beeps, non-musical",
+   "files": [
+    "sfx_event_director_onset_v01.wav",
+    "sfx_event_director_onset_v02.wav",
+    "sfx_event_director_onset_v03.wav",
+    "sfx_event_director_onset_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_recovery_optical_sync",
+   "manifestId": "RC-01",
+   "name": "Recovery optical sync",
+   "category": "Recovery",
+   "loop": false,
+   "prompt": "Short electronic interference burst, precise mechanical lens calibration clicks, one clean crisp sync click, brief soft decay, non-musical",
+   "files": [
+    "sfx_recovery_optical_sync_v01.wav",
+    "sfx_recovery_optical_sync_v02.wav",
+    "sfx_recovery_optical_sync_v03.wav",
+    "sfx_recovery_optical_sync_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_recovery_hold",
+   "manifestId": "RC-02",
+   "name": "Recovery hold",
+   "category": "Recovery",
+   "loop": false,
+   "prompt": "Small servo motor whirr settling down, soft pneumatic air release, then silence, non-musical",
+   "files": [
+    "sfx_recovery_hold_v01.wav",
+    "sfx_recovery_hold_v02.wav",
+    "sfx_recovery_hold_v03.wav"
+   ]
+  },
+  {
+   "id": "sfx_recovery_reregister",
+   "manifestId": "RC-03",
+   "name": "Recovery reregister",
+   "category": "Recovery",
+   "loop": false,
+   "prompt": "Tight mechanical double lock click, crisp and dry, close-mic",
+   "files": [
+    "sfx_recovery_reregister_v01.wav",
+    "sfx_recovery_reregister_v02.wav",
+    "sfx_recovery_reregister_v03.wav",
+    "sfx_recovery_reregister_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_hud_panel_boot",
+   "manifestId": "HD-01",
+   "name": "Hud panel boot",
+   "category": "Warning",
+   "loop": false,
+   "prompt": "Small electronic panel powering on, shutter click followed by a fast stream of tiny data ticks, non-musical",
+   "files": [
+    "sfx_hud_panel_boot_v01.wav",
+    "sfx_hud_panel_boot_v02.wav",
+    "sfx_hud_panel_boot_v03.wav",
+    "sfx_hud_panel_boot_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_hud_warning_tag",
+   "manifestId": "HD-02",
+   "name": "Hud warning tag",
+   "category": "Warning",
+   "loop": false,
+   "prompt": "Single tiny dry mechanical tick, very short, close-mic, no beep",
+   "files": [
+    "sfx_hud_warning_tag_v01.wav",
+    "sfx_hud_warning_tag_v02.wav",
+    "sfx_hud_warning_tag_v03.wav",
+    "sfx_hud_warning_tag_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_hud_border",
+   "manifestId": "HD-03",
+   "name": "Hud border",
+   "category": "Pulse",
+   "loop": false,
+   "prompt": "Short electrical frame buzz with quick jittering crackle, non-musical",
+   "files": [
+    "sfx_hud_border_v01.wav",
+    "sfx_hud_border_v02.wav",
+    "sfx_hud_border_v03.wav",
+    "sfx_hud_border_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_hud_readout_glitch",
+   "manifestId": "HD-04",
+   "name": "Hud readout glitch",
+   "category": "Glitch",
+   "loop": false,
+   "prompt": "Very short garbled digital data chirp, scrambled electronic blip, non-musical",
+   "files": [
+    "sfx_hud_readout_glitch_v01.wav",
+    "sfx_hud_readout_glitch_v02.wav",
+    "sfx_hud_readout_glitch_v03.wav",
+    "sfx_hud_readout_glitch_v04.wav"
+   ]
+  },
+  {
+   "id": "sfx_ambient_cyberware_loop",
+   "manifestId": "AM-01",
+   "name": "Ambient cyberware loop",
+   "category": "Atmosphere",
+   "loop": true,
+   "prompt": "Barely audible low electronic implant hum with slow subtle movement, steady, no rhythm, non-musical",
+   "files": [
+    "sfx_ambient_cyberware_v01_loop.wav",
+    "sfx_ambient_cyberware_v02_loop.wav"
+   ]
+  },
+  {
+   "id": "sfx_ambient_instability_loop",
+   "manifestId": "AM-02",
+   "name": "Ambient instability loop",
+   "category": "Atmosphere",
+   "loop": true,
+   "prompt": "Low electronic implant hum with unstable wavering interference and faint crackles, steady, no rhythm, non-musical",
+   "files": [
+    "sfx_ambient_instability_v01_loop.wav"
+   ]
+  }
+ ]
+}
