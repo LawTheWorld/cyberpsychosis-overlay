@@ -1,9 +1,10 @@
 # CYBERPSYCHOSIS — Audio Asset Manifest
 
-Status: **planning document, 2026-11-22.** Only the three trial sounds marked **TRIAL** have been generated (see
-`audio-review/` and the end of this file). Nothing here replaces application audio yet; the current synthesised pack
-(`src/Cyberpsychosis.Audio/SoundBank.cs`, 12 families / 60 variations) stays active until the new library is approved,
-generated, reviewed and integrated.
+Status: **library v1 generated and integrated, 2026-11-22.** The three trials were approved; every ID below was then
+generated (139 takes + 3 trials = 142 files) and ships in `audio/library/` as the **LIBRARY** sound pack (see
+`audio/library/README.md` for processing, credits and what is not wired yet). The synthesised ORIGINAL pack
+(`src/Cyberpsychosis.Audio/SoundBank.cs`) remains selectable in the Audio Studio. Variation counts were capped at 4 per
+ID (provider limit per run); IDs marked 6 variations below have 4.
 
 ## Sonic direction
 
@@ -137,17 +138,17 @@ X12 → NI-03 · X13 → NI-02 (+ NI-01 at heavy strength) · X14 → OD-02 · X
 X18 → DC-07 · X19 → NI-06 · X20 → DC-08 · X21 → NI-07 · X22 → EP-02/EP-03. Episodes, director events, recovery holds,
 Sandevistan phases and timeline/episode audio-cue lanes are covered by SV, EP and RC entries.
 
-**Totals:** 49 sound IDs (P1: 21, P2: 17, P3: 11), ≈ 170 files with variations. Integration work required beyond
+**Totals:** 45 sound IDs (an earlier count of 49 was wrong), 142 generated files. Integration work required beyond
 importing files: a cue map from effect → new IDs (replacing the 12-family map), per-step hooks for EP-03/RC-03/HD-04,
 loop crossfades for SV-02/AM-01, and per-category loudness review in context.
 
-## Generation budget (estimate, to confirm with `estimate_only` before production)
+## Generation cost (actual)
 
-The account is on the ElevenLabs free tier (10,000 credits / month at the time of writing). Credit cost per SFX
-generation scales with duration; the three trials below record their actual cost. Full production of ~170 files is
-likely to need several months of free-tier credits or a paid plan — to be decided with the user after the trials.
+Free tier, 10,000 credits / month. `estimate_only` over-estimated about 6×; actual charges were 2–5 credits per short
+one-shot, 6–17 for 2–5 s sounds and 33 per 10 s loop. Trials 19 credits + library 778 credits = 797 (account 25 → 822).
+The free plan starts about 12 generations per minute, so production ran in 13 batches.
 
-## Trial sounds (generated for review — not integrated)
+## Trial sounds (approved; each is v01 of its ID in the library)
 
 See `audio-review/README.md` for files, prompts, model, credits and conversion notes.
 

@@ -62,3 +62,8 @@ All three have leading silence that would be trimmed before integration so the s
 
 **Not verified:** how they actually sound (timbre, fit with the visuals, loudness balance) — that needs your
 listening review. I have not listened to them.
+
+## Outcome
+
+Approved by the user on 2026-11-22. The full library was then generated; these three files are the v01 variation
+of DC-03, NI-01 and RC-01 in `audio/library/` (see `audio/library/README.md`).

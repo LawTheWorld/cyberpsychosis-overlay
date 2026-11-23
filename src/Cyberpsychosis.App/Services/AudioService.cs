@@ -41,7 +41,12 @@ public sealed class AudioService : IAudioEventSink, IDisposable
             try
             {
                 var bank = SoundBank.RenderAll();
-                var engine = new AudioEngine(bank);
+                var library = SampleLibrary.Load(SampleLibrary.DefaultDirectory, out var problems);
+                LibraryProblems = problems;
+                LibraryAvailable = library.Count > 0;
+                foreach (var p in problems) Log.Warn($"Sound library: {p}");
+                if (library.Count > 0) Log.Info($"Sound library loaded: {library.Count} families, {library.Sum(f => f.Variations.Count)} files.");
+                var engine = new AudioEngine(bank.Concat(library).ToList());
                 lock (_gate)
                 {
                     engine.ApplySettings(_settings, _library.Resolve);
@@ -60,6 +65,11 @@ public sealed class AudioService : IAudioEventSink, IDisposable
     public int ActiveVoices => _engine?.Mixer.ActiveVoices ?? 0;
     public float Peak => _out is null ? 0 : _engine?.Mixer.Peak ?? 0;
     public bool Ready => _engine is not null;
+    /// <summary>True once the bundled ElevenLabs library loaded at least one family.</summary>
+    public bool LibraryAvailable { get; private set; }
+    public IReadOnlyList<string> LibraryProblems { get; private set; } = Array.Empty<string>();
+    /// <summary>Cue set of the active pack (falls back to the original pack if the library is missing).</summary>
+    public CueSet Cues => _settings.SoundPack == AudioCueMap.LibraryPack && (LibraryAvailable || _engine is null) ? AudioCueMap.Library : AudioCueMap.Original;
 
     public void Apply(AudioSettings settings)
     {
@@ -105,17 +115,22 @@ public sealed class AudioService : IAudioEventSink, IDisposable
 
     public void EffectStarted(string effectId, float pan, bool preview)
     {
-        if (AudioCueMap.ForEffect(effectId) is not { } cue) return;
+        if (Cues.ForEffect(effectId) is not { } cue) return;
         Play(cue, effectId, pan, preview ? 4 : 1, preview);
     }
 
     public void EpisodeStarted(string episodeId, int complexity)
-        => Play(complexity >= 3 ? AudioCueMap.EpisodeHeavyStart : AudioCueMap.EpisodeStart, null, 0, 2, false);
+    {
+        var c = Cues;
+        Play(episodeId.StartsWith("neural-collapse", StringComparison.Ordinal) ? c.NeuralCollapseStart
+            : complexity >= 3 ? c.EpisodeHeavyStart : c.EpisodeStart, null, 0, 2, false);
+    }
 
-    public void EpisodeEnded() => Play(AudioCueMap.Recovery, null, 0, 2, false);
-    public void DirectorEventStarted(string name) => Play(AudioCueMap.EventStart, null, 0, 2, false);
-    public void Stabilized() => Play(AudioCueMap.Recovery, null, 0, 2, false);
-    public void TimelineCue(string cueId) => Play(cueId, null, 0, 3, false);
+    public void EpisodeEnded() => Play(Cues.Recovery, null, 0, 2, false);
+    public void DirectorEventStarted(string name) => Play(Cues.EventStart, null, 0, 2, false);
+    public void Stabilized() => Play(Cues.Recovery, null, 0, 2, false);
+    // Timeline/episode audio lanes store original-pack ids; the active pack translates them.
+    public void TimelineCue(string cueId) => Play(Cues.Resolve(cueId), null, 0, 3, false);
 
     public void SandevistanPhaseChanged(SandevistanPhase phase)
     {
@@ -124,14 +139,14 @@ public sealed class AudioService : IAudioEventSink, IDisposable
         switch (phase)
         {
             case SandevistanPhase.Activating:
-                Play(AudioCueMap.SandevistanActivate, "sandevistan", 0, 4, false);
+                Play(Cues.SandevistanActivate, "sandevistan", 0, 4, false);
                 StopSandevistanLoop();
                 if (_settings.Enabled && (!_settings.EffectVolumes.TryGetValue("sandevistan", out var v) || v > 0))
-                    _sandevistanLoop = e.StartLoop(AudioCueMap.SandevistanLoop, 0.55f * (float)(_settings.EffectVolumes.GetValueOrDefault("sandevistan", 1)));
+                    _sandevistanLoop = e.StartLoop(Cues.SandevistanLoop, 0.55f * (float)(_settings.EffectVolumes.GetValueOrDefault("sandevistan", 1)));
                 break;
             case SandevistanPhase.Deactivating:
                 StopSandevistanLoop();
-                Play(AudioCueMap.SandevistanDeactivate, "sandevistan", 0, 4, false);
+                Play(Cues.SandevistanDeactivate, "sandevistan", 0, 4, false);
                 break;
             case SandevistanPhase.Idle or SandevistanPhase.Cooldown:
                 StopSandevistanLoop(60);

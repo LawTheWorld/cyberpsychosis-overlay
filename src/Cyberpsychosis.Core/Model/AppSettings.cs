@@ -148,8 +148,9 @@ public sealed class AudioSettings
     public double Variation { get; set; } = 0.5;
     /// <summary>Optional quiet background texture (off by default; never forced in games).</summary>
     public bool Atmosphere { get; set; }
-    /// <summary>Sound pack id ("original" = the built-in synthesised pack).</summary>
-    public string SoundPack { get; set; } = "original";
+    /// <summary>Sound pack id: "library" (bundled ElevenLabs-generated library, default for new profiles) or "original"
+    /// (synthesised pack). Saved profiles keep their stored value; the app falls back to "original" if the library is missing.</summary>
+    public string SoundPack { get; set; } = "library";
     /// <summary>Category name → volume 0..1.5 (missing = 1).</summary>
     public Dictionary<string, double> CategoryVolumes { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Effect id → volume 0..1.5 (missing = 1; 0 silences that effect's sound).</summary>

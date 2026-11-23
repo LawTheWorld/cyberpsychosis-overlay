@@ -55,8 +55,10 @@ own single-instance lock, so QA runs work while the user's copy is open.
 - No per-frame allocations in effects or the render loop.
 - Use `engine.EffectiveStrengthOf(cfg)` (timeline/per-effect aware), not `cfg.EffectiveStrength`, in engine code.
   Timeline edits go through `Settings.Experience.Timeline` + `OnExperienceChanged()`; the engine gets a clone.
-- Audio: off by default; never change Windows/device volume; never exclusive mode; all built-in sounds are
-  synthesised in `Cyberpsychosis.Audio` (no samples/ripped audio). Emergency stop must call `Audio.EmergencyStop()`.
+- Audio: off by default; never change Windows/device volume; never exclusive mode. Two packs: ORIGINAL (synthesised in
+  `Cyberpsychosis.Audio`) and LIBRARY (`audio/library/*.wav` + `pack.json`, ElevenLabs-generated from text, copied
+  next to the exe). Cue ids per pack live in `AudioCueMap` (`CueSet`); library processing/provenance: `audio/library/README.md`.
+  Never add ripped or third-party audio. Emergency stop must call `Audio.EmergencyStop()`.
 - Graphics quality is not intensity: effects scale element counts with `ctx.Quality` (render detail) and
   afterimage/echo samples with `ctx.Temporal`, never strength/frequency. Engine `Quality` is only the adaptive
   scheduling-density factor. Settings JSON is camelCase (write test JSON that way).

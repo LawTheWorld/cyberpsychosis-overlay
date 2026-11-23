@@ -58,8 +58,10 @@ public sealed class AudioEngine
     {
         lock (_gate)
         {
+            var packChanged = _settings.SoundPack != settings.SoundPack;
             _settings = settings.Clone().Sanitize();
             if (imported is not null) _imported = imported;
+            if (packChanged && _atmosphereHandle != 0) { Mixer.Stop(_atmosphereHandle, 300); _atmosphereHandle = 0; } // re-armed below with the new pack's bed
             var quiet = _settings.QuietMode ? 0.25f : 1f;
             Mixer.MasterGain = _settings.Enabled ? (float)_settings.MasterVolume * quiet : 0f;
             Mixer.MaxVoices = _settings.QuietMode ? Math.Min(4, _settings.MaxVoices) : _settings.MaxVoices;
@@ -139,7 +141,8 @@ public sealed class AudioEngine
     private void UpdateAtmosphere()
     {
         var want = _settings.Enabled && _settings.Atmosphere && !_paused && _session;
-        if (want && _atmosphereHandle == 0 && _families.TryGetValue("atmosphere", out var fam))
+        if (want && _atmosphereHandle == 0
+            && (_families.TryGetValue(AudioCueMap.For(_settings.SoundPack).Atmosphere, out var fam) || _families.TryGetValue("atmosphere", out fam)))
         {
             _atmosphereHandle = _nextHandle++;
             Mixer.Play(fam.Variations[0], 1, 0.6f, 0, true, _atmosphereHandle, AudioCategory.Atmosphere, 0);

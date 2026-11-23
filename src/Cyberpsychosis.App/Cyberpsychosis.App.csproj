@@ -28,6 +28,11 @@
     <Resource Include="..\..\assets\cyberpsychosis.ico" Link="Assets\cyberpsychosis.ico" />
   </ItemGroup>
 
+  <!-- Bundled sound library (ElevenLabs-generated, processed to 48 kHz WAV). Provider originals and provenance stay in the repo. -->
+  <ItemGroup>
+    <Content Include="..\..\audio\library\*.wav;..\..\audio\library\pack.json" Link="audio\library\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Cyberpsychosis.Core\Cyberpsychosis.Core.csproj" />
     <ProjectReference Include="..\Cyberpsychosis.Effects\Cyberpsychosis.Effects.csproj" />

@@ -10,7 +10,8 @@ Windows or device volume and never opens a device in exclusive mode.
 | DSP + sound pack | `src/Cyberpsychosis.Audio/Dsp.cs`, `SoundBank.cs` | Oscillators, seeded noise, state-variable filters, FM, bit-crushing, saturation, delay, small reverb. 12 cue families × 2–8 variations rendered at start-up on a background thread (~0.5 s, ~10 MB). Mono 48 kHz float, DC-removed, faded, normalised (cues −3 dBFS peak, loops −6, atmosphere −20). |
 | Mixer | `Mixer.cs` | Pulled by the device callback; lock-free command queue; up to 24 voices (cap configurable), priority-based stealing, per-category gain, 30 ms master ramp, 80 ms pause fade, soft-knee compressor + tanh ceiling (output never above −1 dBFS), allocation-free. |
 | Front end | `AudioEngine.cs` | Settings, quiet mode, category/effect volume, per-cue cooldown, 6 sounds/s per category (bursts dropped, never queued), variation choice (never the same asset twice in a row), ±6 % pitch / level variation, imported-clip resolution, Sandevistan loop handles, atmosphere (session only). |
-| Cue map | `AudioCueMap.cs` | Effect id → cue. Scanlines are deliberately silent. |
+| Library pack | `SampleLibrary.cs`, `WavReader.cs`, `audio/library/` | The **LIBRARY** pack: 40 families / 135 WAVs (48 kHz, 16/24/32-bit PCM or float, mono or stereo averaged to mono) listed in `pack.json`, loaded at start-up next to the synthesised pack. Missing/broken files are logged and skipped; with no library the app falls back to ORIGINAL. Processing and provenance: `audio/library/README.md`. |
+| Cue map | `AudioCueMap.cs` | Per pack (`CueSet`): effect id → cue, Sandevistan/episode/event/recovery/atmosphere cues, and an alias table that maps original-pack ids stored in timeline/episode audio lanes to library cues. Scanlines are deliberately silent. |
 | Engine sync | `IAudioEventSink` in `EffectEngine.cs` | Called on the render thread at the exact moment of: effect spawn/preview (with a small stereo spread), episode start/end, director event start, stabilisation/recovery, Sandevistan phase change, timeline audio cue. |
 | Device | `App/Services/AudioService.cs` (NAudio.Wasapi 2.2.1, MIT) | Shared-mode WASAPI, 40 ms latency, default render device. Opened only while audio is enabled and a session or preview can sound; released after 10 s idle. Default-device changes and device errors reopen the stream; repeated failures disable output with a status message. |
 | Imported clips | `App/Services/AudioLibrary.cs` | User clips (WAV/MP3/FLAC/AIFF/M4A, ≤ 30 s, ≤ 50 MB) copied to `%APPDATA%\Cyberpsychosis\audio` with `index.json` provenance (original path, date, duration, rights confirmation). Decoded once to mono 48 kHz, loud clips turned down to −3 dBFS. Missing/undecodable → the generated sound. Never uploaded. |
@@ -20,6 +21,10 @@ Resume → continues; Stop → 40 ms fade; **Emergency stop → the next audio b
 the overlay teardown); profile change → settings re-applied immediately.
 
 ## Cue map
+
+Pack selection: Audio Studio → SOUND PACK (per profile; new profiles default to LIBRARY, saved profiles keep their
+value). The library mapping follows the coverage check in `docs/AUDIO_ASSET_MANIFEST.md`; the table below is the
+ORIGINAL pack.
 
 | Cue (family) | Variations | Played for |
 |---|---|---|
@@ -38,8 +43,9 @@ Every family's recipe is shown in the Audio Studio and in `SoundBank.Recipes`.
 
 ## Licensing / provenance
 
-All built-in sounds are synthesised from code in this repository: no samples, no third-party recordings, nothing
-downloaded or extracted. Imported clips are the user's responsibility; the app requires an explicit confirmation
+The ORIGINAL pack is synthesised from code in this repository. The LIBRARY pack was generated for this project from
+original text descriptions with ElevenLabs Sound Effects v3 (no references to existing works, no third-party
+recordings); prompts, generation ids and credits per file are in `audio/library/manifest.json`. Imported clips are the user's responsibility; the app requires an explicit confirmation
 that the user has the right to use the recording and stores that with the clip.
 
 ## Testing

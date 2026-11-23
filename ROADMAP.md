@@ -73,9 +73,15 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
   forced quiet audio, exclusive-fullscreen yield toggle; off by default), **Graphics Quality** page split from
   Performance with resolved-value meters and fine-layer state; fixed segment meters that were always full (timeline
   effective intensity). Checked in off-screen page renders and the GUI self-test; not yet reviewed at 125–200 % DPI.
-- 🟡 Audio production: full manifest written (docs/AUDIO_ASSET_MANIFEST.md — 49 sound IDs in 9 categories, every effect
-  covered); ElevenLabs Sound Effects v3 verified; three trial sounds generated for review in `audio-review/` (not
-  integrated, 19 credits). **Waiting for the user's listening review** before any further generation.
+- ✅ Audio library v1: after the trials were approved, all 45 manifest sound IDs were generated with ElevenLabs Sound
+  Effects v3 (139 takes + the 3 trials = 142 files, 778 + 19 credits), processed to 48 kHz/24-bit WAV (trim, fades, DC
+  high-pass, peak targets, loop crossfades) in `audio/library/` with provenance (`manifest.json`) and the provider MP3s.
+  Integrated as the **LIBRARY** sound pack (Audio Studio selector, default for new profiles; saved profiles keep their
+  pack; falls back to ORIGINAL if the files are missing). Every effect, Sandevistan phase, episode, director event,
+  recovery and the atmosphere bed has a library cue. 🟡 Not yet: listening review in context, per-step hooks
+  (EP-03 perception crush, RC-03 re-register, HD-04 readout glitch), SV-04/05 cooldown cues, RC-02 recovery hold,
+  AM-02 instability bed, OD-04 scanline hum and the UI sounds (UI-01..05 generated, not loaded). Stereo files play
+  as mono (the mixer pans mono voices).
 - 🟡 M9 QA + optimisation: 482 unit tests, GUI self-test 285/285, off-screen benchmark (`RenderStill --bench`: CYBERPSYCHO
   at quality 100 ≈ 0.05 ms CPU / ≈ 0.3 ms GPU per frame avg on an RTX 2070 SUPER, no frame > 8.3 ms over 60 s), soak
   test (9 simulated minutes, bounded, no accumulation), code review of M6–M8 (8 findings fixed: episode actions

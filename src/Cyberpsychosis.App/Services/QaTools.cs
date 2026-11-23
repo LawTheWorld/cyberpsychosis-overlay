@@ -256,10 +256,21 @@ public static class QaTools
         // Audio Studio (no preview, no session: nothing is played).
         var audio = (AudioViewModel)vm.Nav.First(n => n.Key == "audio").Page;
         for (var i = 0; i < 60 && !host.Audio.Ready; i++) { Pump(); Thread.Sleep(50); }
-        Check("sound pack generated", host.Audio.Ready && host.Audio.Engine!.Families.Count == Audio.SoundBank.Recipes.Count);
+        var synthCount = host.Audio.Engine?.Families.Count(f => !Audio.AudioCueMap.IsLibraryCue(f.Id)) ?? 0;
+        var libCount = host.Audio.Engine?.Families.Count(f => Audio.AudioCueMap.IsLibraryCue(f.Id)) ?? 0;
+        Check("sound pack generated", host.Audio.Ready && synthCount == Audio.SoundBank.Recipes.Count);
+        Check("bundled sound library loaded", host.Audio.LibraryAvailable && libCount >= 35 && host.Audio.LibraryProblems.Count == 0);
         Check("audio is off by default in presets", !host.Profiles.Find("MEDIUM")!.Experience.Audio.Enabled);
         audio.OnNavigatedTo();
-        Check("cue list populated", audio.Cues.Count == Audio.SoundBank.Recipes.Count);
+        var savedPack = audio.S.SoundPack;
+        audio.SelectedSoundPack = audio.SoundPacks.First(p => p.Id == Audio.AudioCueMap.OriginalPack);
+        Check("cue list populated (original pack)", audio.Cues.Count == Audio.SoundBank.Recipes.Count);
+        Check("original pack maps effects to synthesised cues", host.Audio.Cues.ForEffect("frame-collapse") == "glitch-burst");
+        audio.SelectedSoundPack = audio.SoundPacks.First(p => p.Id == Audio.AudioCueMap.LibraryPack);
+        Check("cue list populated (library pack)", audio.Cues.Count == libCount && audio.Cues.All(c => c.Id.StartsWith("sfx_")));
+        Check("library pack maps effects to library cues", host.Audio.Cues.ForEffect("frame-collapse") == "sfx_corrupt_frame_collapse"
+            && audio.EffectVolumes.Any(e => e.Cue.StartsWith("sfx_")));
+        audio.SelectedSoundPack = audio.SoundPacks.First(p => p.Id == savedPack);
         audio.Enabled = true;
         audio.MasterVolume = 30;
         Check("enabling audio reaches the engine", host.Audio.Engine!.Enabled && Math.Abs(host.Audio.Engine.Mixer.MasterGain - 0.3f) < 1e-4);

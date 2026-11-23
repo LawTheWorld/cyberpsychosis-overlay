@@ -10,6 +10,7 @@ using Microsoft.Win32;
 namespace Cyberpsychosis.App.ViewModels;
 
 public sealed record ClipOption(string Id, string Label);
+public sealed record SoundPackOption(string Id, string Label);
 
 /// <summary>Volume row for a mixer category, with a preview of its representative cue.</summary>
 public sealed partial class CategoryRow(AudioViewModel owner, AudioCategory category, string label, string previewCue, string description) : ObservableObject
@@ -22,7 +23,7 @@ public sealed partial class CategoryRow(AudioViewModel owner, AudioCategory cate
         get => owner.S.CategoryVolumes.TryGetValue(Category.ToString(), out var v) ? v * 100 : 100;
         set { owner.S.CategoryVolumes[Category.ToString()] = Math.Clamp(Math.Round(value) / 100, 0, 1.5); owner.Changed(); OnPropertyChanged(); }
     }
-    [RelayCommand] private void Preview() => owner.PreviewCue(previewCue);
+    [RelayCommand] private void Preview() => owner.PreviewCue(owner.Host.Audio.Cues.Resolve(previewCue));
     public void RefreshVolume() => OnPropertyChanged(nameof(Volume));
 }
 
@@ -32,7 +33,8 @@ public sealed partial class CueRow(AudioViewModel owner, SoundFamily family) : O
     public string Id => family.Id;
     public string Name => family.Name.ToUpperInvariant();
     public string Recipe => family.Recipe;
-    public string Info => $"{family.Category.ToString().ToUpperInvariant()} · {family.Variations.Count} VARIATIONS{(family.Loop ? " · LOOP" : "")}";
+    public string Info => $"{family.Category.ToString().ToUpperInvariant()} · {family.Variations.Count} VARIATIONS{(family.Loop ? " · LOOP" : "")}"
+        + (AudioCueMap.IsLibraryCue(family.Id) && !AudioCueMap.LibraryTriggered.Contains(family.Id) ? " · PREVIEW ONLY — NO TRIGGER YET" : "");
     public IReadOnlyList<ClipOption> Sources => owner.Sources;
     public ClipOption? Source
     {
@@ -50,10 +52,11 @@ public sealed partial class CueRow(AudioViewModel owner, SoundFamily family) : O
 }
 
 /// <summary>Per-effect volume (0 silences that effect's sound).</summary>
-public sealed partial class EffectVolumeRow(AudioViewModel owner, string effectId, string name, string cue) : ObservableObject
+public sealed partial class EffectVolumeRow(AudioViewModel owner, string effectId, string name) : ObservableObject
 {
     public string Name { get; } = name.ToUpperInvariant();
-    public string Cue { get; } = cue;
+    public string Cue => effectId == "sandevistan" ? owner.Host.Audio.Cues.SandevistanActivate.Replace("activate", "*").Replace("engage", "*") : owner.Host.Audio.Cues.ForEffect(effectId) ?? "—";
+    public void RefreshCue() => OnPropertyChanged(nameof(Cue));
     public double Volume
     {
         get => owner.S.EffectVolumes.TryGetValue(effectId, out var v) ? v * 100 : 100;
@@ -87,14 +90,15 @@ public sealed partial class AudioViewModel : PageViewModel
         ];
         EffectVolumes = new(host.Registry.All
             .Where(d => AudioCueMap.ForEffect(d.Metadata.Id) is not null || d.Metadata.Id == "sandevistan")
-            .Select(d => new EffectVolumeRow(this, d.Metadata.Id, d.Metadata.Name, d.Metadata.Id == "sandevistan" ? "sandevistan-*" : AudioCueMap.ForEffect(d.Metadata.Id)!))
+            .Select(d => new EffectVolumeRow(this, d.Metadata.Id, d.Metadata.Name))
             .OrderBy(r => r.Name));
         RebuildSources();
     }
 
     public override string Title => "AUDIO STUDIO";
-    public override string Subtitle => "Original synthesised sound design synchronised with the visuals. Off by default; saved per profile; never changes Windows volume.";
+    public override string Subtitle => "Original sound design synchronised with the visuals. Off by default; saved per profile; never changes Windows volume.";
 
+    internal new ApplicationHost Host => base.Host;
     internal AudioSettings S => Host.Settings.Experience.Audio;
     internal void Changed() { Host.OnExperienceChanged(); OnPropertyChanged(nameof(StatusText)); }
 
@@ -105,14 +109,44 @@ public sealed partial class AudioViewModel : PageViewModel
     public double MaxVoices { get => S.MaxVoices; set { S.MaxVoices = (int)Math.Clamp(Math.Round(value), 2, 24); Changed(); OnPropertyChanged(); } }
     public double CooldownMs { get => S.CooldownMs; set { S.CooldownMs = Math.Clamp(Math.Round(value / 10) * 10, 30, 2000); Changed(); OnPropertyChanged(); } }
     public double Variation { get => S.Variation * 100; set { S.Variation = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }
-    public string SoundPackText => "ORIGINAL — synthesised by CYBERPSYCHOSIS (no samples). Replace individual cues with your own clips below.";
+    public IReadOnlyList<SoundPackOption> SoundPacks { get; } =
+    [
+        new(AudioCueMap.LibraryPack, "LIBRARY — generated sound library"),
+        new(AudioCueMap.OriginalPack, "ORIGINAL — synthesised pack"),
+    ];
+
+    public SoundPackOption SelectedSoundPack
+    {
+        get => SoundPacks.FirstOrDefault(p => p.Id == S.SoundPack) ?? SoundPacks[1];
+        set
+        {
+            if (value is null || value.Id == S.SoundPack) return;
+            S.SoundPack = value.Id;
+            Changed();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SoundPackText));
+            OnPropertyChanged(nameof(CuesText));
+            RebuildCues();
+            foreach (var e in EffectVolumes) e.RefreshCue();
+            Status = $"Sound pack: {value.Label}.";
+        }
+    }
+
+    public string SoundPackText => S.SoundPack == AudioCueMap.LibraryPack
+        ? (Host.Audio.Ready && !Host.Audio.LibraryAvailable
+            ? "LIBRARY NOT FOUND next to the app — falling back to the synthesised pack. " + string.Join(" ", Host.Audio.LibraryProblems.Take(2))
+            : "LIBRARY — original sounds generated from text descriptions with ElevenLabs Sound Effects v3, 48 kHz. Replace individual cues with your own clips below.")
+        : "ORIGINAL — synthesised by CYBERPSYCHOSIS (no samples). Replace individual cues with your own clips below.";
+    public string CuesText => S.SoundPack == AudioCueMap.LibraryPack
+        ? "Library cues: original sounds generated from text descriptions. Cues marked PREVIEW ONLY have no in-app trigger yet. Replace any cue with a clip you have the right to use."
+        : "Every cue is an original synthesised sound family. Replace any cue with a clip you have the right to use.";
     public string PreviewHint => S.Enabled ? "" : "Turn audio on to preview sounds.";
 
     public ObservableCollection<CategoryRow> Categories { get; }
     public ObservableCollection<CueRow> Cues { get; } = new();
     public ObservableCollection<EffectVolumeRow> EffectVolumes { get; }
     public ObservableCollection<ImportedClip> Clips { get; } = new();
-    public IReadOnlyList<ClipOption> Sources { get; private set; } = [new("", "GENERATED (original)")];
+    public IReadOnlyList<ClipOption> Sources { get; private set; } = [new("", "PACK SOUND (default)")];
     [ObservableProperty] private ImportedClip? _selectedClip;
     [ObservableProperty] private string _status = "";
 
@@ -182,7 +216,7 @@ public sealed partial class AudioViewModel : PageViewModel
     {
         Clips.Clear();
         foreach (var c in Host.Audio.Library.Clips) Clips.Add(c);
-        Sources = new[] { new ClipOption("", "GENERATED (original)") }
+        Sources = new[] { new ClipOption("", "PACK SOUND (default)") }
             .Concat(Host.Audio.Library.Clips.Select(c => new ClipOption(c.Id, "IMPORTED: " + c.Name))).ToList();
         OnPropertyChanged(nameof(Sources));
         foreach (var r in Cues) r.RefreshSources();
@@ -191,12 +225,30 @@ public sealed partial class AudioViewModel : PageViewModel
 
     private void EnsureCues()
     {
-        if (Cues.Count > 0 || Host.Audio.Engine is not { } e) return;
-        foreach (var f in e.Families.OrderBy(f => f.Category).ThenBy(f => f.Name)) Cues.Add(new CueRow(this, f));
+        if (Cues.Count > 0 || Host.Audio.Engine is null) return;
+        RebuildCues();
     }
 
-    public override void OnNavigatedTo() { EnsureCues(); base.OnNavigatedTo(); }
-    public override void OnSettingsReplaced() { base.OnSettingsReplaced(); foreach (var r in Cues) r.RefreshSources(); }
+    /// <summary>Lists the families of the active pack only.</summary>
+    private void RebuildCues()
+    {
+        Cues.Clear();
+        if (Host.Audio.Engine is not { } e) return;
+        var library = Host.Audio.Cues.Pack == AudioCueMap.LibraryPack;
+        foreach (var f in e.Families.Where(f => AudioCueMap.IsLibraryCue(f.Id) == library).OrderBy(f => f.Category).ThenBy(f => f.Name))
+            Cues.Add(new CueRow(this, f));
+    }
+
+    public override void OnNavigatedTo() { EnsureCues(); OnPropertyChanged(nameof(SoundPackText)); base.OnNavigatedTo(); }
+    public override void OnSettingsReplaced()
+    {
+        base.OnSettingsReplaced();
+        OnPropertyChanged(nameof(SelectedSoundPack));
+        OnPropertyChanged(nameof(SoundPackText));
+        OnPropertyChanged(nameof(CuesText));
+        RebuildCues();
+        foreach (var e in EffectVolumes) e.RefreshCue();
+    }
 
     public override void Refresh()
     {
