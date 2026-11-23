@@ -52,6 +52,23 @@ public static class Quads
     public static QuadInstance CodecBlocks(in RectF r, Vector4 c1, Vector4 c2, float alpha, float cellPx, float density, float flickerHz, float smear, float seed, float time, float additive = 0.15f)
         => Make(ShaderMode.CodecBlocks, r, c1 with { W = alpha }, c2 with { W = 1 }, new Vector4(MathF.Max(2, cellPx), density, flickerHz, Math.Clamp(smear, 0, 1)), seed, time, additive);
 
+    /// <summary>
+    /// Field of thin horizontal data slices, each shifted sideways by up to <paramref name="shiftPx"/> and split into
+    /// channel A (+) and channel B (−) copies with a bright overlap core. Detail is per device pixel.
+    /// </summary>
+    public static QuadInstance Slices(in RectF r, Vector4 a, Vector4 b, float alpha, float rowPx, float density, float shiftPx, float flickerHz, float seed, float time, float additive = 0.85f)
+        => Make(ShaderMode.Slices, r, a with { W = alpha }, b with { W = 1 }, new Vector4(MathF.Max(1, rowPx), Math.Clamp(density, 0, 1), shiftPx, flickerHz), seed, time, additive);
+
+    /// <summary>Voronoi crack network revealed outward from the rect centre (<paramref name="reveal"/>: 1 = inscribed ellipse, 1.5 = whole rect) with optional shard fills.</summary>
+    public static QuadInstance Shards(in RectF r, Vector4 crack, Vector4 fill, float alpha, float cellPx, float crackPx, float reveal, float fillAmount, float seed, float additive = 0.7f)
+        => Make(ShaderMode.Shards, r, crack with { W = alpha }, fill with { W = 1 }, new Vector4(MathF.Max(4, cellPx), MathF.Max(0.5f, crackPx), reveal, Math.Clamp(fillAmount, 0, 1)), seed, 0, additive);
+
+    public enum StreakDir { Right = 0, Left = 1, Down = 2, Up = 3 }
+
+    /// <summary>Motion streak: faint tail building to a bright head at <paramref name="head"/> (0..1 along the direction), channel A leading.</summary>
+    public static QuadInstance Streak(in RectF r, Vector4 a, Vector4 b, float alpha, StreakDir dir, float head, float chromaPx, float breakup, float seed, float time, float additive = 0.9f)
+        => Make(ShaderMode.Streak, r, a with { W = alpha }, b with { W = 1 }, new Vector4((int)dir, Math.Clamp(head, 0.02f, 1f), chromaPx, Math.Clamp(breakup, 0, 1)), seed, time, additive);
+
     /// <summary>One 5×7 bitmap glyph filling <paramref name="r"/>. Bits come from <see cref="PixelFont"/>.</summary>
     public static QuadInstance Glyph(in RectF r, Vector4 color, float alpha, int bitsA, int bitsB, float scanDim = 0.25f, float additive = 0.35f)
         => Make(ShaderMode.Glyph, r, color with { W = alpha }, default, new Vector4(bitsA, bitsB, scanDim, 0), 0, 0, additive);

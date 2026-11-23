@@ -265,13 +265,98 @@ float4 Shade(Instance it, int mode, float2 lp, float2 size)
         a = (float)bit * scan;
         break;
     }
+    case 10: // Slices: P = (row px, density 0..1, max shift px, flicker Hz). Colour = channel A, Color2 = channel B.
+    {
+        // A field of thin horizontal data slices, each displaced sideways by its own amount, split into a
+        // channel-A copy (+c) and a channel-B copy (-c) with a bright core where they overlap, and a fine
+        // per-column data texture. Everything is evaluated per device pixel, so it stays sharp at any size.
+        float rowH = max(it.P.x, 1.0);
+        float frame = floor(t * it.P.w);
+        float row = floor(lp.y / rowH);
+        float lit = step(1.0 - it.P.y, Hash2(float2(row, 0.0), seed + frame * 7.0));
+        float sh = (Hash2(float2(row, 1.0), seed + frame * 3.0) * 2.0 - 1.0) * it.P.z;
+        float x0 = Hash2(float2(row, 2.0), seed + frame) * size.x * 0.55;
+        float len = size.x * (0.2 + 0.8 * Hash2(float2(row, 3.0), seed + frame * 5.0));
+        float xs = lp.x - sh;
+        float c = max(1.0, abs(sh) * 0.18 + 1.0);
+        float sa = step(x0, xs - c) * step(xs - c, x0 + len);
+        float sb = step(x0, xs + c) * step(xs + c, x0 + len);
+        float colCell = floor(xs / max(2.0, rowH * 0.8));
+        float tex = 0.35 + 0.65 * Hash2(float2(colCell, row), seed + frame * 11.0);
+        float fy = frac(lp.y / rowH);
+        float body = smoothstep(0.0, 0.18, fy) * smoothstep(1.0, 0.82, fy); // soft top/bottom inside the row
+        float both = sa * sb;
+        col = both > 0.5 ? lerp(float3(0.92, 0.97, 1.0), lerp(it.Color.rgb, it.Color2.rgb, 0.5), 0.35)
+                         : (sa > 0.5 ? it.Color.rgb : it.Color2.rgb);
+        a = lit * max(sa, sb) * tex * lerp(0.6, 1.0, body) * (both > 0.5 ? 1.0 : 0.8);
+        break;
+    }
+    case 11: // Shards (Voronoi fracture): P = (cell px, crack px, reveal 0..1.2, fill 0..1). Colour = crack, Color2 = fill.
+    {
+        float2 g = lp / max(it.P.x, 4.0);
+        float2 gi = floor(g);
+        float2 gf = frac(g);
+        float f1 = 8.0, f2 = 8.0;
+        float2 best = 0;
+        [unroll] for (int yy = -1; yy <= 1; yy++)
+        [unroll] for (int xx = -1; xx <= 1; xx++)
+        {
+            float2 o = float2(xx, yy);
+            float2 pnt = float2(Hash2(gi + o, seed), Hash2(gi + o + 31.0, seed));
+            float d = length(o + pnt - gf);
+            if (d < f1) { f2 = f1; f1 = d; best = gi + o; }
+            else if (d < f2) { f2 = d; }
+        }
+        // Distance to the cell border in logical px (F2 - F1 approximation), anti-aliased at one device pixel.
+        float edgePx = (f2 - f1) * 0.5 * it.P.x;
+        float aaPx = 1.0 / max(PixelScale, 0.25);
+        float halfW = max(it.P.y * 0.5, aaPx * 0.5);
+        float crack = 1.0 - smoothstep(halfW, halfW + aaPx, edgePx);
+        float coreLine = 1.0 - smoothstep(halfW * 0.35, halfW * 0.35 + aaPx, edgePx);
+        // Reveal grows from the rect centre, cell by cell (jagged front).
+        float cellH = Hash2(best, seed + 5.0);
+        // Elliptical distance (1 at the edge midpoints, ~1.41 in the corners): reveals <= 1 stay organic,
+        // larger values fill the whole rect. The front is soft over ~0.1 so it never ends in a hard line.
+        float rd = length((lp - size * 0.5) / max(size * 0.5, 1.0)) + (cellH - 0.5) * 0.18;
+        float vis = smoothstep(it.P.z, it.P.z - 0.1, rd);
+        float fillA = it.P.w * step(0.35, cellH) * (0.25 + 0.75 * Hash2(best, seed + 9.0));
+        col = lerp(it.Color2.rgb * (0.55 + 0.45 * cellH), it.Color.rgb, crack);
+        col = lerp(col, float3(0.95, 0.98, 1.0), coreLine * 0.6);
+        a = vis * max(crack, fillA);
+        break;
+    }
+    case 12: // Streak: P = (direction 0 +x / 1 -x / 2 +y / 3 -y, head 0..1, chroma px, breakup 0..1)
+    {
+        // Motion streak along an axis: a long faint tail building up to a bright head, then a short
+        // falloff. Channel A leads, channel B trails, soft profile across the axis.
+        int dir = (int)(it.P.x + 0.5);
+        bool alongX = dir < 2;
+        float alongSize = alongX ? size.x : size.y;
+        float u = alongX ? uv.x : uv.y;
+        if (dir == 1 || dir == 3) u = 1.0 - u;
+        float v = alongX ? uv.y : uv.x;
+        float head = clamp(it.P.y, 0.02, 1.0);
+        float cu = it.P.z / max(alongSize, 1.0);
+        float ua = u - cu, ub = u + cu;
+        float ta = ua <= head ? pow(saturate(ua / head), 2.2) : exp(-(ua - head) * 60.0);
+        float tb = ub <= head ? pow(saturate(ub / head), 2.2) : exp(-(ub - head) * 60.0);
+        float tw = u <= head ? pow(saturate(u / head), 3.0) : exp(-(u - head) * 90.0);
+        float across = (v - 0.5) * 2.0;
+        float prof = exp(-across * across * 2.2);
+        float2 bp = alongX ? float2(lp.x / 3.0, lp.y / 1.5) : float2(lp.y / 3.0, lp.x / 1.5);
+        float breakup = 1.0 - it.P.w * Hash2(floor(bp), seed + floor(t * 24.0));
+        float3 c3 = it.Color.rgb * ta + it.Color2.rgb * tb + float3(0.95, 0.98, 1.0) * tw * 0.7;
+        a = saturate(max(max(ta, tb), tw)) * prof * breakup;
+        col = c3 / max(max(c3.r, max(c3.g, c3.b)), 1e-3);
+        break;
+    }
     }
     return float4(col, a);
 }
 
 bool Supersampled(int mode)
 {
-    return mode == 1 || mode == 5 || mode == 7 || mode == 8 || mode == 9;
+    return mode == 1 || mode == 5 || mode == 7 || mode == 8 || mode == 9 || mode == 10;
 }
 
 static const float2 Rgss4[4] = { float2(0.125, 0.375), float2(0.375, -0.125), float2(-0.125, -0.375), float2(-0.375, 0.125) };

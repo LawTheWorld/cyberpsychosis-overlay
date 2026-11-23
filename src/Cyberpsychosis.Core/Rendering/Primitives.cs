@@ -48,6 +48,12 @@ public enum ShaderMode
     Frame = 7,
     CodecBlocks = 8,
     Glyph = 9,
+    /// <summary>Field of displaced, channel-split horizontal data slices (per-pixel detail).</summary>
+    Slices = 10,
+    /// <summary>Voronoi fracture: anti-aliased cracks with a growing radial reveal and tinted shard fills.</summary>
+    Shards = 11,
+    /// <summary>Directional chromatic motion streak with a bright head and a soft cross profile.</summary>
+    Streak = 12,
 }
 
 /// <summary>

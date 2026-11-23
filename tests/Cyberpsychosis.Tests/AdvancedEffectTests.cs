@@ -211,7 +211,9 @@ public class AdvancedEffectTests
         var engine = EngineFor(TemporalEchoEffect.Id, e => { e.Values["elements"] = 2; e.Values["echoes"] = 4; e.Values["lag"] = 0.1; e.Values[ParamKeys.Duration] = 4; }, seed: 31);
         engine.Spawn(_registry.Find(TemporalEchoEffect.Id)!, TestHelpers.Primary);
         var batch = new QuadBatch(4096);
-        Assert.Equal(2 * 5 * 2, RenderFrames(engine, 90, batch)); // 2 shards × (head + 4 echoes) × (frame + fill)
+        RenderFrames(engine, 90, batch);
+        // 2 shards × (head + 4 echoes) × (frame + fill); motion smears (Streak) come on top while a shard dashes.
+        Assert.Equal(2 * 5 * 2, batch.AsSpan().ToArray().Count(q => q.Mode is ShaderMode.Frame or ShaderMode.Solid));
         var frames = batch.AsSpan().ToArray().Where(q => q.Mode == ShaderMode.Frame).ToArray();
         // All copies of one shard share its size; over 0.4 s of history at least two copies are apart.
         var first = frames.Take(5).ToArray();

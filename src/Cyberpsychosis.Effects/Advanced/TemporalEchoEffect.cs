@@ -101,6 +101,19 @@ public sealed class TemporalEchoEffect : EffectDefinition
 
             for (var i = 0; i < _count; i++)
             {
+                // Motion smear from the oldest echo to the head while a shard dashes horizontally.
+                if (!rm)
+                {
+                    var head = Position(i, MathF.Floor(t * hz) / hz);
+                    var tail = Position(i, MathF.Floor((t - echoes * lag) * hz) / hz);
+                    var dx = head.X - tail.X;
+                    if (MathF.Abs(dx) > _size[i].X * 0.25f)
+                    {
+                        var sx = MathF.Min(head.X, tail.X);
+                        var sr = new RectF(sx, head.Y + _size[i].Y * 0.2f, MathF.Abs(dx) + _size[i].X, _size[i].Y * 0.6f);
+                        ctx.Add(Quads.Streak(sr, ctx.Primary, ctx.Secondary, 0.3f * (0.6f + 0.4f * s), dx > 0 ? Quads.StreakDir.Right : Quads.StreakDir.Left, 0.9f, 3 * dpi, 0.3f, Seed + 90 + i, t));
+                    }
+                }
                 var size = _size[i];
                 var fillW = size.X * MathUtil.Clamp01(_fill[i] + (rm ? 0 : Hash.S(Seed + 3, i, (int)(t * 6)) * 0.08f));
                 for (var k = echoes; k >= 0; k--)

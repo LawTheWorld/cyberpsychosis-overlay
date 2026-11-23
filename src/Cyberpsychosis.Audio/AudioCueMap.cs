@@ -36,6 +36,12 @@ public static class AudioCueMap
         ["reality-shatter"] = "breakdown",
         ["signal-cascade"] = "signal-corruption",
         ["digital-afterburn"] = "temporal-desync",
+        ["optical-overload"] = "electronic-pulse",
+        ["temporal-stutter"] = "temporal-desync",
+        ["cyberware-feedback"] = "cyberware-warning",
+        ["neural-static-storm"] = "neural-interference",
+        ["frame-dislocation"] = "glitch-burst",
+        ["perception-collapse"] = "breakdown",
         // "scanlines" stays silent on purpose (long, low-key background effect); "sandevistan" has its own cues.
     };
 

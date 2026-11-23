@@ -100,6 +100,19 @@ public sealed class ChromaticShockwaveEffect : EffectDefinition
                 ctx.Add(Quads.Ring(rect, red, red, a, r + split, thick, noise, Seed + e * 3, t));
                 ctx.Add(Quads.Ring(rect, cyan, cyan, a, MathF.Max(0, r - split), thick, noise, Seed + e * 3 + 1, t));
                 ctx.Add(Quads.Ring(rect, White, cyan, a * 0.8f, r, MathF.Max(1, thick * 0.18f), 0.05f, Seed + e * 3 + 2, t, 0.8f));
+                if (e == 0)
+                {
+                    // Rarefaction behind the front: a dim dark ring gives the wave depth (darkens, never brightens),
+                    // then a train of thin ripples that lag and decay, so it reads as a pressure wave, not one circle.
+                    ctx.Add(Quads.Ring(rect, Shadow, Shadow, 0.35f * fade, MathF.Max(0, r - thick * 1.4f - split), thick * 1.2f, 0.2f, Seed + 40, t, 0f));
+                    var ripples = ctx.Quality > 0.7 ? 3 : 2;
+                    for (var k = 1; k <= ripples; k++)
+                    {
+                        var rr = r - k * (thick * 1.1f + 14 * dpi);
+                        if (rr <= 4 * dpi) break;
+                        ctx.Add(Quads.Ring(rect, (k & 1) == 1 ? cyan : red, White, a * 0.55f / k, rr, MathF.Max(1, 2.2f * dpi), noise, Seed + 41 + k, t, 0.9f));
+                    }
+                }
             }
 
             // Origin flare: a small contracting ring that sells the "impact".

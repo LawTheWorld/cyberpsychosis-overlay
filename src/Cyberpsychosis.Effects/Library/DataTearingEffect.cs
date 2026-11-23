@@ -15,6 +15,7 @@ public sealed class DataTearingEffect : EffectDefinition
 {
     public const string Id = "data-tearing";
     private static readonly Vector4 Shadow = new(0.02f, 0.02f, 0.035f, 1);
+    private static readonly Vector4 White = new(0.92f, 0.97f, 1f, 1);
 
     public override EffectMetadata Metadata { get; } = new()
     {
@@ -75,6 +76,21 @@ public sealed class DataTearingEffect : EffectDefinition
             var shear = !rm && Hash.F(Seed + 10, step / 4) < 0.35f * frag ? Hash.S(Seed + 11, step / 4) : 0f;
             var hard = !rm && Hash.F(Seed + 12, step) < 0.06f + 0.1f * frag * s;
             var hardOff = Hash.S(Seed + 13, step) * disp * 1.6f;
+
+            // Dense micro-tear field across the band: dozens of sub-strips per frame drawn by the Slices shader at
+            // native resolution (fine data texture, per-row offsets, channel split). It re-rolls at the step rate,
+            // so the band reads as fast, high-detail tearing rather than a few big bars. Detail follows quality.
+            var fieldH = _bandH * (0.55f + 0.45f * s);
+            var field = new RectF(b.X, _bandY + (_bandH - fieldH) * 0.5f + (hard ? hardOff * 0.05f : 0), b.Width, fieldH);
+            var rowPx = MathF.Max(1, (3.5f - 1.5f * (float)ctx.Quality) * ctx.Dpi);
+            ctx.Add(Quads.Slices(field, ctx.Primary, ctx.Secondary, 0.55f + 0.3f * s, rowPx, 0.18f + 0.32f * s * (0.5f + 0.5f * frag),
+                                 disp * (hard ? 1.6f : 1f), rm ? 0 : 15 + 12 * s, Seed + 20, step));
+            if (hard)
+            {
+                // Hard tear frame: bright seam lines at the band's edges for that one step.
+                ctx.Add(Quads.Solid(new RectF(b.X, field.Y, b.Width, MathF.Max(1, ctx.Dpi)), White, 0.35f, 0, 1f));
+                ctx.Add(Quads.Solid(new RectF(b.X, field.Bottom - ctx.Dpi, b.Width, MathF.Max(1, ctx.Dpi)), White, 0.35f, 0, 1f));
+            }
 
             for (var i = 0; i < _strips; i++)
             {

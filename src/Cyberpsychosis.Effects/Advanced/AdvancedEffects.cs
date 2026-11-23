@@ -24,5 +24,16 @@ public static class AdvancedEffects
         r.Register(new OpticalRecalibrationEffect());
         r.Register(new FalseWindowEchoEffect());
         r.Register(new NeuralIntrusionEffect());
+        // M6 additions (X13–X22).
+        r.Register(new NeuralFractureEffect());
+        r.Register(new RealityShatterEffect());
+        r.Register(new DigitalAfterburnEffect());
+        r.Register(new OpticalOverloadEffect());
+        r.Register(new TemporalStutterEffect());
+        r.Register(new CyberwareFeedbackEffect());
+        r.Register(new SignalCascadeEffect());
+        r.Register(new NeuralStaticStormEffect());
+        r.Register(new FrameDislocationEffect());
+        r.Register(new PerceptionCollapseEffect());
     }
 }

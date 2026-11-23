@@ -131,6 +131,12 @@ public sealed class PixelBleedingEffect : EffectDefinition
                             : new RectF(blk.X + _sPos[idx] * (blk.Width - w), blk.Bottom + g * seg, w, seg + 1);
                         ctx.Add(Quads.Solid(r, col, a, w * 0.4f, 0.6f));
                     }
+                    // Continuous gradient tail over the segments (Streak shader): smooth falloff into the droplet head.
+                    var tail = _sideways
+                        ? new RectF(_sideSign > 0 ? blk.Right : blk.X - len, blk.Y + _sPos[idx] * (blk.Height - w) - w * 0.5f, len, w * 2)
+                        : new RectF(blk.X + _sPos[idx] * (blk.Width - w) - w * 0.5f, blk.Bottom, w * 2, len);
+                    var dir = _sideways ? (_sideSign > 0 ? Quads.StreakDir.Right : Quads.StreakDir.Left) : Quads.StreakDir.Down;
+                    ctx.Add(Quads.Streak(tail, col, other, 0.45f * (0.6f + 0.4f * s), dir, 0.97f, 1.5f * dpi, 0.25f, Seed + 60 + idx, t));
                     var hs = w * 1.4f;
                     var head = _sideways
                         ? new RectF(_sideSign > 0 ? blk.Right + len - hs : blk.X - len, blk.Y + _sPos[idx] * (blk.Height - w) - (hs - w) / 2, hs, hs)

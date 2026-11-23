@@ -46,12 +46,16 @@ public sealed class RgbDesyncEffect : EffectDefinition
     {
         private readonly RegionTarget _target;
         private readonly float _dirY;
+        private readonly bool _large;
 
         public Instance(SpawnContext ctx) : base(ctx)
         {
             _target = RegionTarget.Pick(ctx, Random, 0.25f, 0.75f);
             _dirY = Random.Chance(0.3) ? Random.RangeF(-0.35, 0.35) : 0;
+            _large = _target.Initial.Area / MathF.Max(1, ctx.Surface.Area) > Core.Safety.SafetyLimits.LargeAreaFraction;
         }
+
+        public override bool IsLargeArea => _large;
 
         protected override double AttackSeconds => 0.02;
         protected override double ReleaseSeconds => 0.08;
@@ -75,6 +79,11 @@ public sealed class RgbDesyncEffect : EffectDefinition
             Shapes.Outline(ctx, r.Offset(-d, -dy), thick, cyan, 0.75f, 1f);
             // Inner echo for depth at high strength.
             if (s > 0.5f) Shapes.Outline(ctx, r.Offset(d * 1.8f, dy * 1.8f), thick * 0.6f, red, 0.3f, 1f);
+
+            // Dense channel-split micro-slices across the whole region (Slices shader, per-pixel detail), re-rolled on
+            // every snap: the window looks like its scanlines are out of register, not just its outline.
+            ctx.Add(Quads.Slices(r, red, cyan, 0.5f + 0.25f * s, MathF.Max(1, (3f - (float)ctx.Quality) * dpi),
+                                 0.12f + 0.25f * s, d * 1.2f, 0, Seed + 30, step));
 
             // Chromatic fringe slices across the region.
             var slices = (int)MathF.Round(ctx.Get("slices", 9) * (0.4f + 0.6f * s) * (float)Math.Clamp(ctx.Quality, 0.4, 1));

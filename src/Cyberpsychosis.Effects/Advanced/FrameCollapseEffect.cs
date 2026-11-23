@@ -144,6 +144,10 @@ public sealed class FrameCollapseEffect : EffectDefinition
 
                 // Faint fill, white frame, and red/cyan fringes that peak mid-motion.
                 ctx.Add(Quads.Solid(tile, fb, 0.07f * (1 - 0.5f * c), 0, 0.5f));
+                // Decoded image chunk on the moving tile (render detail permitting): tiles read as torn picture
+                // pieces rather than empty outlines.
+                if (c is > 0.08f and < 0.97f && ctx.Quality > 0.5 && tile.Width > 6 && tile.Height > 6)
+                    ctx.Add(Quads.CodecBlocks(tile, fa, fb, 0.3f * c * (1 - c) * 4, MathF.Max(3, 5 * dpi), 0.45f, rm ? 0 : 12, 0.35f, Seed + 50 + i, t, 0.35f));
                 var split = c * (1 - c) * 4 * (3 + 7 * s) * dpi;
                 if (split > 0.5f)
                 {

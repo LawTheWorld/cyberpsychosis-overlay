@@ -64,7 +64,7 @@ public sealed class WindowFragmentationEffect : EffectDefinition
             var s = ctx.Strength;
             var dpi = ctx.Dpi;
             var step = ctx.ReducedMotion ? 0 : (int)(ctx.Time * ctx.Get("rate", 12));
-            var bands = (int)ctx.Get("bands", 9);
+            var bands = Math.Max(3, (int)MathF.Round(ctx.Get("bands", 9) * (float)Math.Clamp(ctx.Quality, 0.5, 1))); // slice detail follows render detail
             var maxShift = ctx.Get("shift", 48) * dpi * (0.3f + 0.7f * s);
             var edge = MathF.Max(1, 1.5f * dpi);
 

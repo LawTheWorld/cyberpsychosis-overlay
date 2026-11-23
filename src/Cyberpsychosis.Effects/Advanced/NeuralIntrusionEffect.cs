@@ -59,7 +59,7 @@ public sealed class NeuralIntrusionEffect : EffectDefinition
             var b = ctx.Surface.Bounds;
             var dpi = ctx.Surface.DpiScale;
             var reach = (float)ctx.Config.Get("reach", 0.28) * MathF.Min(b.Width, b.Height);
-            var roots = Math.Clamp((int)ctx.Config.Get("tendrils", 5), 2, MaxRoots);
+            var roots = Math.Clamp((int)Math.Round(ctx.Config.Get("tendrils", 5) * Math.Clamp(ctx.Quality, 0.5, 1)), 2, MaxRoots);
 
             // Iterative growth with a small fixed stack for branches (constructor only).
             var stackX = new float[32]; var stackY = new float[32]; var stackD = new float[32]; var stackDir = new int[32];

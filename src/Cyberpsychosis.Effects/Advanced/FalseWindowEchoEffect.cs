@@ -78,7 +78,7 @@ public sealed class FalseWindowEchoEffect : EffectDefinition
             var dpi = ctx.Dpi;
             var rm = ctx.ReducedMotion;
             var t = ctx.Time;
-            var echoes = Math.Clamp((int)ctx.Get("echoes", 4), 1, MaxEchoes);
+            var echoes = Math.Clamp((int)MathF.Round(ctx.Get("echoes", 4) * (float)ctx.Temporal), 1, MaxEchoes); // echo samples follow temporal detail
             var spread = ctx.Get("spread", 22) * dpi * (0.4f + 0.6f * s);
             var thick = MathF.Max(1, (1 + s) * dpi);
 

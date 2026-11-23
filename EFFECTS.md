@@ -63,6 +63,35 @@ rendered by the `Glyph` shader mode; all strings are invented for this app.
 | X11 | **False Window Echo** — invented window-sized outlines with a header line shed stuttering red/cyan ghost copies that slide out and snap back; the frames are made up by the effect, no real window is read or touched | Window Glitches | no | 10 | frames, echoes, spread |
 | X12 | **Neural Intrusion** — circuit-like veins creep in from the display edges, turning at right angles and branching, with pads at bends, bright growing tips and signal pulses, then retract to the edges | Neural Hallucinations | no | 20 | tendrils, reach |
 
+### M6 effects (`Effects/Advanced/`)
+
+| Code | Effect | Category | Screen-wide | Min. instability | Specific settings |
+|---|---|---|---|---|---|
+| X13 | **Neural Fracture** — an impact splits a region with a Voronoi crack network that propagates outward cell by cell (coarse fractures, then a fine web ~120 ms behind), jittering red/cyan fringes while the front moves, synapse nodes that burst and pulse when the front reaches them | Neural Hallucinations | no (large-area if big) | 20 | region size, fracture density, synapse nodes |
+| X14 | **Optical Overload** — a synthetic optic saturates: anamorphic red/cyan streaks with a soft glow, lens-ghost rings strung along the axis through the display centre, aperture brackets closing in quantised steps, a hot-pixel sensor core, an exposure gauge that climbs into the red, then the iris snaps shut | Screen Distortion | no (large-area) | 20 | streaks, lens ghosts, streak reach |
+| X15 | **Temporal Stutter** — a window drops frames: frozen holds alternate with skip bursts where stroboscopic copies snap through a stuck position loop, a held slice slab freezes then jumps, dropped-frame ticks light up and a fictional timecode skips | Screen Distortion | no | 10 | strobe copies, skip distance, skip rate |
+| X16 | **Reality Shatter** — a large region cracks like glass from an impact, then fragments (decoded-texture faces, chromatic edges, motion streaks) fly outward nearest-first leaving dark vacancies, hang jittering and implode back with an overshoot while the cracks heal | Screen Distortion | no (large-area) | 35 | region size, fragments, throw distance |
+| X17 | **Cyberware Feedback** — a video-feedback tunnel: nested frames spiral inward and flow continuously, a howl waveform swells and a fictional gain readout climbs until the loop clips (slice bursts) and cuts out | HUD Corruption | no (large-area if big) | 15 | tunnel depth, size, spiral twist |
+| X18 | **Signal Cascade** — corruption falls down a column band by band with accelerating delays (bright leading edge, torn slices, macroblocks), crashes at the bottom in noise and opposing streaks, then clears bottom-up | Digital Interference | no | 15 | bands, column width |
+| X19 | **Neural Static Storm** — a gust front sweeps the display; static patches pop up densest near it, flicker and die; brief stair-stepped discharge arcs jump between nearby patches | Digital Interference | yes (large-area) | 30 | static patches, discharge arcs |
+| X20 | **Frame Dislocation** — a window's frame comes apart: edges and corner pieces slide out of joint in jolts, the title band slips, the interior splits into vertically displaced columns (vertical tearing), then everything re-registers | Window Glitches | no (large-area if big) | 10 | columns, dislocation, jolt rate |
+| X21 | **Digital Afterburn** — small shapes (frames, brackets, bars, fictional tags) flash for 60 ms and leave burned-in afterimages in the opposite channel that linger, drift, smear into streaks and decay | Neural Hallucinations | no | 10 | burn spots, smear length |
+| X22 | **Perception Collapse** — tunnel vision: dim slabs crush in from the display edges in quantised jolts, their inner faces tearing, until a small window of perception survives around a reticle and a draining readout; then they release with an overshoot | Cyberpsychosis Episodes | yes (large-area) | 40 | surviving view, crush steps |
+
+**Improved in M6** (same ids, settings unchanged): C1 RGB Desynchronization (per-pixel channel-split micro-slices
+across the whole region, re-rolled on every snap), A4 Data Tearing (dense micro-tear field under the strips;
+seam lines on hard tear frames), X1 Reality Desync (torn slice content moves with each band), X2 Chromatic
+Shockwave (dark rarefaction ring behind the front and a decaying ripple train), X4 Frame Collapse (decoded image
+chunks on moving tiles), X5 Pixel Bleeding (continuous gradient tails into the droplet heads), X6 Temporal Echo
+(motion smear while shards dash).
+
+**Graphics quality.** Element counts follow render detail (`ctx.Quality`) and afterimage/echo samples follow
+temporal detail (`ctx.Temporal`) in every effect where a count is meaningful — new in M6 also for Ghost Frames,
+Window Fragmentation, False Window Echo and Neural Intrusion. Fine secondary layers (fracture webs, slice fields
+in Reality Desync, tile textures in Frame Collapse) are only drawn above medium detail. Shader-level fidelity
+(supersampling, grain, dither, render scale) applies to every effect. Quality never changes strength, frequency,
+coverage or how many effects run at once.
+
 Card mapping (S1): strength = intensity, duration = engaged time, cooldown = recharge. State machine, driver and
 settings: `Effects/Sandevistan/`, `Core/Sandevistan/`. Emergency stop ends it instantly.
 
@@ -128,5 +157,10 @@ no further code.
 Scanlines (spacing, thickness, scroll), SoftBand (centre, half-width, axis, noise), Ring (radius, thickness,
 noise), Grid (cell, line, dropout, flicker), EdgeNoise (edge depth, cell, density, flicker), Frame
 (thickness, dash, dropout, flicker), CodecBlocks (cell, density, flicker, smear), Glyph (5×7 bitmap bits in
-two floats, scanline dim). Factories in `Effects/Drawing/Quads.cs`; composite helpers in `Shapes.cs`
+two floats, scanline dim), **Slices** (row px, density, max shift, flicker: a field of displaced channel-split
+data slices with per-column texture, supersampled), **Shards** (cell px, crack px, reveal, fill: Voronoi cracks
+with analytic one-device-pixel anti-aliasing, a jagged elliptical reveal front and tinted shard fills), **Streak**
+(direction, head, chroma px, breakup: a tail building to a bright head with channel A leading, soft cross
+profile). Slices/Shards/Streak put per-pixel detail into one quad, so dense, high-resolution glitches cost a few
+quads instead of hundreds. Factories in `Effects/Drawing/Quads.cs`; composite helpers in `Shapes.cs`
 (outlines drawn as thin strips so they are not dimmed by the large-area cap), text in `HudText.cs`.

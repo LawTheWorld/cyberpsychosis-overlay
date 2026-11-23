@@ -3,7 +3,7 @@
 // screen and nothing is captured from the desktop. Deterministic (fixed seed, fixed time steps).
 //
 // Usage: RenderStill --out <dir> [--effects id1,id2] [--times 0.5,1.2] [--size 1920x1080] [--dpi 1]
-//                    [--seed 7] [--zoom 4] [--quality 0..100] [--combined]
+//                    [--seed 7] [--zoom 4] [--quality 0..100] [--combined] [--sheet name.png]
 //   one PNG per effect × time (or one per time with --combined), plus a nearest-neighbour zoomed crop
 //   of the busiest area (<name>_zoom.png) for pixel-level inspection.
 using System.Drawing;
@@ -29,6 +29,8 @@ var zoom = int.Parse(Arg("--zoom") ?? "4", inv);
 var times = (Arg("--times") ?? "0.6,1.4").Split(',').Select(s => double.Parse(s, inv)).ToArray();
 var quality = Arg("--quality") is { } q ? double.Parse(q, inv) : (double?)null;
 var combined = args.Contains("--combined");
+var sheetPath = Arg("--sheet");
+var sheetTiles = new List<(string Name, byte[] Img)>();
 Directory.CreateDirectory(outDir);
 
 var registry = EffectRegistry.CreateDefault();
@@ -56,6 +58,10 @@ var groups = combined ? [ids] : ids.Select(i => new[] { i }).ToArray();
 foreach (var group in groups)
 {
     var engine = new EffectEngine(registry, EngineConfig.Build(settings, registry), new SeededRandom(seed));
+    // Detail must be set before spawning: instances size their element counts at spawn time.
+    var rq = RenderQuality.FromSlider(quality ?? 70);
+    engine.Detail = rq.Detail;
+    engine.TemporalDetail = rq.Temporal;
     foreach (var id in group) engine.Enqueue(new EngineCommand(EngineCommandKind.Preview, id, surface.DeviceName));
     var t = 0.0;
     const double step = 1 / 60.0;
@@ -64,17 +70,66 @@ foreach (var group in groups)
         while (t < at) { engine.Update(step, surfaces); t += step; }
         batch.Clear();
         var quads = engine.Render(surface, batch);
-        var rq = RenderQuality.FromSlider(quality ?? 70);
-        engine.Detail = rq.Detail;
-        engine.TemporalDetail = rq.Temporal;
         // Stills always render at native resolution (render scale is not simulated here).
         target.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(w, h), (float)t, pixels, rq, (uint)(t * 60));
         var name = $"{(combined ? "combined" : group[0])}_t{at.ToString("0.00", inv)}";
         var img = Composite(backdrop, pixels, w, h);
         Save(img, w, h, Path.Combine(outDir, name + ".png"));
+        if (sheetPath is not null) sheetTiles.Add((name, Half(img, w, h)));
         SaveZoom(img, pixels, w, h, zoom, Path.Combine(outDir, name + "_zoom.png"));
         Console.WriteLine($"{name}: {quads} quads");
     }
+}
+
+if (sheetPath is not null && sheetTiles.Count > 0)
+{
+    // Contact sheet: every still at half size, one row per effect (columns = times), labelled.
+    var cols = combined ? Math.Min(sheetTiles.Count, 4) : times.Length;
+    var rows = (sheetTiles.Count + cols - 1) / cols;
+    int tw = w / 2, th = h / 2;
+    using var sheet = new Bitmap(cols * tw, rows * th, PixelFormat.Format32bppArgb);
+    using (var g = Graphics.FromImage(sheet))
+    using (var font = new Font("Consolas", 12f))
+    {
+        g.Clear(Color.Black);
+        for (var i = 0; i < sheetTiles.Count; i++)
+        {
+            using var tile = ToBitmap(sheetTiles[i].Img, tw, th);
+            int x = i % cols * tw, y = i / cols * th;
+            g.DrawImageUnscaled(tile, x, y);
+            g.FillRectangle(Brushes.Black, x, y, TextRenderer(sheetTiles[i].Name), 18);
+            g.DrawString(sheetTiles[i].Name, font, Brushes.Yellow, x + 2, y + 1);
+            g.DrawRectangle(Pens.DimGray, x, y, tw - 1, th - 1);
+        }
+    }
+    sheet.Save(Path.Combine(outDir, sheetPath), ImageFormat.Png);
+    Console.WriteLine($"sheet: {Path.Combine(outDir, sheetPath)}");
+}
+
+static int TextRenderer(string s) => 8 * s.Length + 6;
+
+static byte[] Half(byte[] img, int w, int h)
+{
+    int hw = w / 2, hh = h / 2;
+    var o = new byte[hw * hh * 4];
+    for (var y = 0; y < hh; y++)
+    for (var x = 0; x < hw; x++)
+    for (var c = 0; c < 4; c++)
+    {
+        var i0 = ((2 * y) * w + 2 * x) * 4 + c;
+        var i1 = ((2 * y + 1) * w + 2 * x) * 4 + c;
+        o[(y * hw + x) * 4 + c] = (byte)((img[i0] + img[i0 + 4] + img[i1] + img[i1 + 4] + 2) / 4);
+    }
+    return o;
+}
+
+static Bitmap ToBitmap(byte[] bgra, int w, int h)
+{
+    var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+    var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+    for (var y = 0; y < h; y++) Marshal.Copy(bgra, y * w * 4, data.Scan0 + y * data.Stride, w * 4);
+    bmp.UnlockBits(data);
+    return bmp;
 }
 
 string? Arg(string name)

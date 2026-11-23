@@ -36,6 +36,17 @@ public static class AdvancedPresetValues
                 Set(e, OpticalRecalibrationEffect.Id, true, 0.3, 0.6, 2.2, ("size", 0.18), ("misalign", 30));
                 Set(e, FalseWindowEchoEffect.Id, true, 0.3, 1.0, 1.6, ("frames", 1), ("echoes", 2), ("spread", 10));
                 Set(e, NeuralIntrusionEffect.Id, false);
+                // M6 effects (X13–X22). LOW: subtle, localised ones only; screen-wide storm/collapse off.
+                Set(e, NeuralFractureEffect.Id, false, 0.35, 0.4, 1.6, ("size", 0.35), ("cracks", 4), ("nodes", 4));
+                Set(e, OpticalOverloadEffect.Id, false, 0.3, 0.4, 1.6, ("streaks", 3), ("ghosts", 3), ("reach", 0.4));
+                Set(e, TemporalStutterEffect.Id, true, 0.3, 1.0, 1.0, ("copies", 2), ("skip", 14), ("rate", 16));
+                Set(e, RealityShatterEffect.Id, false, 0.3, 0.2, 2.0, ("size", 0.45), ("fragments", 8), ("throw", 40));
+                Set(e, CyberwareFeedbackEffect.Id, true, 0.3, 0.5, 1.8, ("depth", 6), ("size", 0.3), ("twist", 0.3));
+                Set(e, SignalCascadeEffect.Id, true, 0.3, 0.6, 1.4, ("bands", 6), ("width", 0.3));
+                Set(e, NeuralStaticStormEffect.Id, false, 0.3, 0.3, 2.0, ("patches", 8), ("arcs", 0.2));
+                Set(e, FrameDislocationEffect.Id, true, 0.3, 1.0, 1.0, ("columns", 8), ("dislocation", 14), ("jolt", 8));
+                Set(e, DigitalAfterburnEffect.Id, true, 0.3, 0.8, 2.0, ("spots", 3), ("smear", 60));
+                Set(e, PerceptionCollapseEffect.Id, false, 0.3, 0.2, 2.5, ("survive", 0.6), ("steps", 3));
                 return true;
             case Medium:
                 Set(e, SandevistanEffect.Id, true, 0.7, null, 6, ("trails", 4), ("trailSpread", 20));
@@ -51,6 +62,16 @@ public static class AdvancedPresetValues
                 Set(e, OpticalRecalibrationEffect.Id, true, 0.45, 1.2, 2.6, ("size", 0.25), ("misalign", 60));
                 Set(e, FalseWindowEchoEffect.Id, true, 0.5, 2, 2, ("frames", 2), ("echoes", 4), ("spread", 20));
                 Set(e, NeuralIntrusionEffect.Id, true, 0.45, 0.6, 4.5, ("tendrils", 3), ("reach", 0.18));
+                Set(e, NeuralFractureEffect.Id, true, 0.5, 0.8, 1.8, ("size", 0.45), ("cracks", 5), ("nodes", 6));
+                Set(e, OpticalOverloadEffect.Id, true, 0.45, 0.7, 1.8, ("streaks", 4), ("ghosts", 4), ("reach", 0.5));
+                Set(e, TemporalStutterEffect.Id, true, 0.5, 2.0, 1.3, ("copies", 3), ("skip", 26), ("rate", 20));
+                Set(e, RealityShatterEffect.Id, true, 0.45, 0.4, 2.2, ("size", 0.55), ("fragments", 12), ("throw", 70));
+                Set(e, CyberwareFeedbackEffect.Id, true, 0.5, 1.0, 2.0, ("depth", 8), ("size", 0.38), ("twist", 0.45));
+                Set(e, SignalCascadeEffect.Id, true, 0.5, 1.2, 1.6, ("bands", 8), ("width", 0.4));
+                Set(e, NeuralStaticStormEffect.Id, true, 0.4, 0.5, 2.4, ("patches", 12), ("arcs", 0.35));
+                Set(e, FrameDislocationEffect.Id, true, 0.5, 2.0, 1.2, ("columns", 10), ("dislocation", 26), ("jolt", 10));
+                Set(e, DigitalAfterburnEffect.Id, true, 0.5, 1.6, 2.4, ("spots", 4), ("smear", 110));
+                Set(e, PerceptionCollapseEffect.Id, true, 0.45, 0.3, 2.8, ("survive", 0.5), ("steps", 4));
                 return true;
             case High:
                 Set(e, SandevistanEffect.Id, true, 0.85, null, 7, ("trails", 6), ("trailSpread", 28));
@@ -66,6 +87,16 @@ public static class AdvancedPresetValues
                 Set(e, OpticalRecalibrationEffect.Id, true, 0.65, 2, 2.6, ("size", 0.3), ("misalign", 110));
                 Set(e, FalseWindowEchoEffect.Id, true, 0.7, 3.5, 2.2, ("frames", 2), ("echoes", 5), ("spread", 32));
                 Set(e, NeuralIntrusionEffect.Id, true, 0.65, 1.2, 5.5, ("tendrils", 5), ("reach", 0.26));
+                Set(e, NeuralFractureEffect.Id, true, 0.7, 1.4, 1.9, ("size", 0.55), ("cracks", 6), ("nodes", 9));
+                Set(e, OpticalOverloadEffect.Id, true, 0.65, 1.2, 1.9, ("streaks", 6), ("ghosts", 6), ("reach", 0.65));
+                Set(e, TemporalStutterEffect.Id, true, 0.7, 3.5, 1.5, ("copies", 4), ("skip", 40), ("rate", 26));
+                Set(e, RealityShatterEffect.Id, true, 0.65, 0.8, 2.4, ("size", 0.65), ("fragments", 18), ("throw", 110));
+                Set(e, CyberwareFeedbackEffect.Id, true, 0.7, 1.8, 2.2, ("depth", 11), ("size", 0.44), ("twist", 0.55));
+                Set(e, SignalCascadeEffect.Id, true, 0.7, 2.2, 1.8, ("bands", 11), ("width", 0.5));
+                Set(e, NeuralStaticStormEffect.Id, true, 0.6, 0.9, 2.8, ("patches", 18), ("arcs", 0.55));
+                Set(e, FrameDislocationEffect.Id, true, 0.7, 3.5, 1.3, ("columns", 14), ("dislocation", 44), ("jolt", 14));
+                Set(e, DigitalAfterburnEffect.Id, true, 0.7, 2.6, 2.7, ("spots", 6), ("smear", 170));
+                Set(e, PerceptionCollapseEffect.Id, true, 0.6, 0.5, 3.0, ("survive", 0.42), ("steps", 5));
                 return true;
             case Cyberpsycho:
                 Set(e, SandevistanEffect.Id, true, 1.0, null, 8, ("trails", 8), ("trailSpread", 36));
@@ -81,6 +112,16 @@ public static class AdvancedPresetValues
                 Set(e, OpticalRecalibrationEffect.Id, true, 0.85, 3, 2.8, ("size", 0.38), ("misalign", 170));
                 Set(e, FalseWindowEchoEffect.Id, true, 0.9, 5, 2.6, ("frames", 3), ("echoes", 6), ("spread", 48));
                 Set(e, NeuralIntrusionEffect.Id, true, 0.85, 2, 6.5, ("tendrils", 8), ("reach", 0.36));
+                Set(e, NeuralFractureEffect.Id, true, 0.95, 2.2, 2.0, ("size", 0.7), ("cracks", 7), ("nodes", 14));
+                Set(e, OpticalOverloadEffect.Id, true, 0.9, 2.0, 2.0, ("streaks", 8), ("ghosts", 8), ("reach", 0.85));
+                Set(e, TemporalStutterEffect.Id, true, 0.95, 5.0, 1.6, ("copies", 6), ("skip", 64), ("rate", 32));
+                Set(e, RealityShatterEffect.Id, true, 0.9, 1.4, 2.6, ("size", 0.8), ("fragments", 26), ("throw", 170));
+                Set(e, CyberwareFeedbackEffect.Id, true, 0.9, 2.8, 2.4, ("depth", 14), ("size", 0.5), ("twist", 0.7));
+                Set(e, SignalCascadeEffect.Id, true, 0.9, 3.5, 2.0, ("bands", 14), ("width", 0.65));
+                Set(e, NeuralStaticStormEffect.Id, true, 0.85, 1.5, 3.2, ("patches", 26), ("arcs", 0.8));
+                Set(e, FrameDislocationEffect.Id, true, 0.95, 5.0, 1.4, ("columns", 20), ("dislocation", 72), ("jolt", 20));
+                Set(e, DigitalAfterburnEffect.Id, true, 0.9, 3.5, 3.0, ("spots", 8), ("smear", 240));
+                Set(e, PerceptionCollapseEffect.Id, true, 0.85, 0.8, 3.2, ("survive", 0.32), ("steps", 6));
                 return true;
             default:
                 return false;

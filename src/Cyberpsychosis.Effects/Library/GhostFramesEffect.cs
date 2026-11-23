@@ -64,7 +64,7 @@ public sealed class GhostFramesEffect : EffectDefinition
             var s = ctx.Strength;
             var dpi = ctx.Dpi;
             var step = ctx.ReducedMotion ? 0 : (int)(ctx.Time * ctx.Get("stutter", 12));
-            var ghosts = Math.Max(1, (int)MathF.Round(ctx.Get("ghosts", 4) * (0.4f + 0.6f * s)));
+            var ghosts = Math.Max(1, (int)MathF.Round(ctx.Get("ghosts", 4) * (0.4f + 0.6f * s) * (float)ctx.Temporal)); // afterimage samples follow temporal detail
             var spacing = ctx.Get("offset", 34) * dpi * (0.4f + 0.6f * s);
             // The trail extends, then retracts during the last 30 % ("catching up").
             var p = (float)Progress;

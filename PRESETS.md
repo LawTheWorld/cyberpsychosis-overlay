@@ -11,7 +11,10 @@ CYBERPSYCHOSIS ships exactly four official intensity presets, defined in
   official preset on load, keeping the user's actual values. ("Custom" is no longer relabelled: it is now
   the blank creative template.)
 - The tier table below predates the Session B merge: MEDIUM+ now also enable the advanced effects and
-  episodes through `AdvancedPresetValues` (LOW keeps screen-wide effects and episodes off).
+  episodes through `AdvancedPresetValues` (LOW keeps screen-wide effects and episodes off). The M6 effects
+  X13–X22 follow the same rule: LOW enables only the localised ones at ~30 % (Temporal Stutter, Cyberware Feedback,
+  Signal Cascade, Frame Dislocation, Digital Afterburn); MEDIUM enables all ten at ~45–50 %; HIGH ~60–70 %;
+  CYBERPSYCHO 85–95 % with the largest sizes, counts and displacements.
 
 Every preset obeys the same photosensitivity limits (large-area opacity cap, ≤ 3 large onsets per second,
 minimum large-area fades). CYBERPSYCHO asks for confirmation before it is applied.

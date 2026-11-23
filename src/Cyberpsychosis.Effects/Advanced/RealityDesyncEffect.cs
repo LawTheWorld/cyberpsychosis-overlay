@@ -141,6 +141,11 @@ public sealed class RealityDesyncEffect : EffectDefinition
                         ctx.Add(Quads.NoiseBlocks(hole, pa, pb, 0.35f * mag, 3 * dpi, 0.12f + 0.2f * s, rm ? 2 : 16, 0.5f, Seed + i, t));
                 }
 
+                // Displaced band content: torn slice data at native resolution, shifted with the band.
+                if (mag > 0.15f && ctx.Quality > 0.45)
+                    ctx.Add(Quads.Slices(new RectF(_band.X + off, y, _band.Width, h), pa, pb, 0.45f * MathF.Min(1, mag * 1.5f),
+                                         MathF.Max(1, (3f - (float)ctx.Quality) * dpi), 0.25f + 0.25f * s, split * 1.5f, 0, Seed + 70 + i, k));
+
                 // Registration line on top of the band and its blocks, displaced and chroma-split.
                 var line = new RectF(_band.X + off, y, _band.Width, MathF.Max(1, 1.5f * dpi));
                 ChromaSolid(ctx, line, split, 0.42f, pa, pb, 0.32f);
