@@ -11,6 +11,7 @@ each under its own license:
 | NAudio.Vorbis | 1.5.0 | MIT | https://github.com/naudio/Vorbis |
 | NVorbis (OGG Vorbis decoder) | 0.10.4 | MIT | https://github.com/NVorbis/NVorbis |
 | Vortice.Windows (Direct3D11, DXGI, D3DCompiler, DirectComposition) and SharpGen.Runtime | 3.8.3 | MIT | https://github.com/amerkoleci/Vortice.Windows |
+| Windows SDK .NET projection (Microsoft.Windows.SDK.NET) and C#/WinRT runtime (WinRT.Runtime), used for Windows Graphics Capture | 10.0.22621.57 | MIT | https://github.com/microsoft/CsWinRT |
 
 The HLSL shader is compiled at run time with `d3dcompiler_47.dll`, which is part of Windows and is not
 redistributed.
