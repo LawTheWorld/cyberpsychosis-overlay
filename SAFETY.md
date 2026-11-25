@@ -6,7 +6,8 @@ CYBERPSYCHOSIS only ever draws into its own windows. By design and by implementa
 
 - read, edit or delete files other than its own settings, profiles, logs and shader cache;
 - move, resize, focus, minimise, close, hide or otherwise change other applications' windows;
-- read other applications' contents (no screen capture exists in the current build);
+- read other applications' contents — with one opt-in exception: **Live screen** frame source (below), which uses
+  Windows Graphics Capture only after you allow it;
 - inject code, hook input, install drivers/services/scheduled tasks, or change display, wallpaper,
   audio-device, registry-policy or security settings;
 - imitate real Windows dialogs (all diagnostics text is fictional and stylised);
@@ -66,6 +67,28 @@ These limits are tested automatically for every registered effect at maximum set
 ## Privacy
 
 No telemetry, no analytics, no network. Logs contain app events only (no window titles, no screen content).
+
+## Frame source (Live screen and Custom image)
+
+Frame-based effects (Frame Multiplication, Recursive Window Echo, Time Skip, …) can show a **frame source**:
+Procedural (default; generated imagery), a **Custom image** you choose, or the **Live screen**.
+
+- **Live screen is opt-in.** Selecting it asks for permission with a plain explanation; nothing is captured before
+  you allow it, and "Turn off live capture permission" revokes it. Capture uses the supported Windows Graphics
+  Capture API (per display, or a window/display you pick in the Windows picker). Protected content stays protected;
+  Windows may draw a border around captured content.
+- **Capture runs only while effects or a preview are drawn**, at a capped rate (5–60 fps), into a small ring of
+  GPU textures (1–4 frames per source). Frames are copied GPU-to-GPU: there is no CPU readback, and nothing is
+  saved, recorded or uploaded. After an idle stretch the history is discarded so stale pixels never appear.
+- **No self-capture.** Every overlay window is excluded from capture (`WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004+)
+  before capture starts; if any window cannot be excluded, Live screen is refused and effects use procedural
+  imagery. While Live screen is on, the overlay therefore also does not appear in your own screenshots or recordings;
+  switching to another source restores that.
+- **Custom image**: only the file's location is saved. The file is read, never modified, copied or uploaded; a moved,
+  renamed, damaged or deleted file is reported and effects fall back to procedural imagery until you choose again.
+  Images are limited to 4096 px per side in GPU memory.
+- The frame source is a global setting: profile switches and audio changes never alter it. All photosensitivity
+  limits apply to frame copies exactly as to every other quad.
 "Copy diagnostics" copies version, OS, GPU name, display layout and recent log lines to the clipboard
 only when you press it.
 

@@ -188,10 +188,18 @@ docs/INTEGRATION_SESSION_B.md.
 - 🟡 Keyboard shortcuts inside the app (Ctrl+1…6 sections, Ctrl+P episode preview, timeline editing keys); high-contrast theme check pending
 - ✅ UI 2.0 redesign (see the UI 2.0 section above)
 
-## Phase 7 — Optional capture-based distortion ⬜
+## Phase 7 — Optional capture-based distortion 🟡 (v0.13.0-beta.1)
 
-Windows.Graphics.Capture behind an explicit opt-in with the system picker; `WDA_EXCLUDEFROMCAPTURE` on
-overlays to avoid recursion; frames stay in GPU memory; fallback to synthetic effects.
+- ✅ Frame source for frame-based effects: Procedural / Custom image / Live screen, global setting, per-effect
+  "Procedural" override, shared shader path (`FrameSource` in overlay.hlsl, reference math in `FrameSourceMath`).
+- ✅ Custom image: WIC decode (PNG/JPG/WebP/BMP, alpha kept), fit/fill/stretch, crop, zoom, opacity, background,
+  missing/damaged-file handling, 4096 px bound; also shown in the in-app monitor.
+- ✅ Live screen: explicit consent, Windows Graphics Capture per display or via the system picker, overlays excluded
+  with `WDA_EXCLUDEFROMCAPTURE` (refused if exclusion fails), GPU-only frame history (1–4), capped capture rate,
+  idle invalidation, device-loss release.
+- ⬜ **Live capture not yet verified on a real desktop** (needs the owner's permission for an on-screen session).
+  Verified so far: the screen shader path with a synthetic backdrop (RenderStill `--screen-backdrop`), overlay
+  exclusion on a hidden window, and the custom-image GPU path offscreen.
 
 ## Phase 8 — Audio and polish ⬜
 

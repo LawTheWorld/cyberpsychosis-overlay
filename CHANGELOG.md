@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.13.0-beta.1 — Frame sources and every effect on by default
+
+### Changed
+- **Every effect is eligible by default.** Fresh installs and Reset everything start on the new **Full Spectrum**
+  creative profile: MEDIUM's strength, frequency, timing and concurrency with all 48 effects enabled. Enabled is
+  eligibility; the scheduler still decides how often and how many appear. The four official presets and existing
+  profiles are unchanged, and effects you disabled stay disabled.
+- **Frame-based effects no longer force the purple procedural skyline.** Frame Multiplication, Recursive Window Echo,
+  Vertical Slice Conveyor, Signal Inversion, Edge Leakage, Tearing Rift, Time Skip and Phantom Focus sample a shared
+  **frame source**; Temporal Stutter and Frame Dislocation add source-content copies when it is not procedural.
+- **Frame Multiplication** keeps its diagonal chain (each copy slightly down and right) and adds a Random direction,
+  copy fade, per-copy temporal lag and a per-effect "Procedural" override. Every copy shows the same source region.
+
+### Added
+- **Frame source** (Effects › inspector, shared by all frame effects; a global setting that profiles and audio never
+  change): **Live screen**, **Custom image** or **Procedural**.
+  - Custom image: PNG, JPG/JPEG, WebP (with the Windows codec) or BMP from anywhere; transparency kept; Fit / Fill /
+    Stretch, maintain aspect, crop, zoom, opacity, background, reset. Only the path is saved; the file is never
+    changed. Missing, renamed or damaged files are reported and effects use procedural imagery meanwhile. Also shown
+    in the in-app monitor.
+  - Live screen: explicit permission first; Windows Graphics Capture of each display (the screen under each effect, or
+    a fixed region) or a window/display chosen in the Windows picker; capture rate 5–60 fps; 1–4 frames of GPU history
+    for temporal delay; overlays excluded from capture (refused if exclusion fails); frames never leave GPU memory.
+- RenderStill `--image` and `--screen-backdrop` for offscreen stills of the frame-source paths.
+
+### Fixed
+- The render context no longer clamps `Color2.W` for frame modes (it is the source rectangle's height there).
+
+### Notes
+- Windows projects now target `net10.0-windows10.0.22621.0` (Windows SDK projection for Windows Graphics Capture);
+  minimum Windows 10 1809, live capture needs 1903, overlay exclusion 2004.
+- **Live screen capture has not been verified on a real desktop yet.** Verified: the screen shader path with a
+  synthetic backdrop, overlay exclusion on a hidden window, the custom-image GPU path (offscreen), decoding and
+  error handling. Custom image and Procedural are fully verified offscreen.
+
 ## v0.12.0-beta.1 — UI 2.0
 
 A redesigned control panel: the same features, organised so a new user can choose a profile and start effects from

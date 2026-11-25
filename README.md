@@ -40,6 +40,11 @@ plans: [ROADMAP.md](ROADMAP.md).
 - **Four official presets** — LOW, MEDIUM, HIGH, CYBERPSYCHO ([PRESETS.md](PRESETS.md)) — plus creative profiles
   (Neural Breakdown, Sandevistan Overdrive, Optical Failure, Ghost Protocol, Blackout Protocol, Unstable Chrome…)
   and unlimited custom profiles (save, duplicate, rename, export, import).
+- **Frame source** for frame-based effects (Frame Multiplication, Recursive Window Echo, Time Skip, Tearing Rift…):
+  the **live screen** (opt-in Windows Graphics Capture, so the screen itself appears to duplicate), a **custom image**
+  you choose (PNG, JPG, WebP, BMP; fit, fill, stretch, crop, transparency kept), or **procedural** imagery.
+- **Every effect is eligible by default** on a fresh install (the Full Spectrum starting profile); the scheduler
+  still decides how often and how many appear.
 - **Simple and Advanced Mode.** New users get one Dashboard: profile, intensity, visual quality, session duration,
   audio and Start. The Simple / Advanced switch in the sidebar reveals every detailed control. Switching only changes
   what is shown — nothing is reset.
@@ -157,8 +162,9 @@ Logs: `%APPDATA%\Cyberpsychosis\logs`.
 
 ## Privacy and safety
 
-- **Nothing leaves your PC**: no telemetry, no network access, no analytics. The app does not capture or read your
-  screen or other applications' contents; window tracking reads only window *positions and sizes*.
+- **Nothing leaves your PC**: no telemetry, no network access, no analytics. Window tracking reads only window
+  *positions and sizes*. The screen is read only if you turn on the **Live screen** frame source and allow it; frames
+  stay in GPU memory and are never saved or uploaded ([SAFETY.md](SAFETY.md#frame-source-live-screen-and-custom-image)).
 - **Non-destructive**: no other process, window, file, input or system setting is touched. The only registry write
   is the opt-in *Launch at Windows sign-in* value (`HKCU\…\Run`). Settings, profiles, logs and the shader cache are
   local files in `%APPDATA%\Cyberpsychosis`.

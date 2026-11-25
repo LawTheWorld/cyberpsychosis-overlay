@@ -78,8 +78,8 @@ that the user has the right to use the recording and stores that with the clip.
 
 ```powershell
 dotnet test tests/Cyberpsychosis.Tests                                  # 380 tests incl. assets, mixer, limiter, engine, sync
-src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --audio-check audio.txt      # opens the device, streams SILENCE 1.5 s
-src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --export-sounds .\sounds      # every variation as WAV + levels.csv
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --audio-check audio.txt      # opens the device, streams SILENCE 1.5 s
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --export-sounds .\sounds      # every variation as WAV + levels.csv
 ```
 
 Automated: every asset finite/DC-free/no clicky ends/headroom/not silent, loops seamless, deterministic,

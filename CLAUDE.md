@@ -23,10 +23,10 @@ dotnet test tests/Cyberpsychosis.Tests
 dotnet run --project src/Cyberpsychosis.App
 dotnet run --project tools/Cyberpsychosis.OverlaySmoke -- --seconds 5 --shot overlay.png   # draws on screen; --effects id1,id2, --quality N, --timeline
 dotnet run --project tools/Cyberpsychosis.RenderStill -- --out stills --quality 100 --effects id1  # off-screen PNGs, no desktop capture
-src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --audio-check a.txt    # silent device check
-src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --export-sounds .\snd   # sound pack as WAV
-src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --selftest out.txt     # GUI → engine checks
-src/Cyberpsychosis.App/bin/Debug/net10.0-windows/Cyberpsychosis.exe --render-pages .\pages # off-screen UI PNGs
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --audio-check a.txt    # silent device check
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --export-sounds .\snd   # sound pack as WAV
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --selftest out.txt     # GUI → engine checks
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --render-pages .\pages # off-screen UI PNGs
 ```
 
 If the user's copy of the app is running from `bin\Debug`, the App build cannot overwrite the exe: build QA copies
@@ -66,6 +66,13 @@ own single-instance lock, so QA runs work while the user's copy is open.
   (docs/AMBIENT_AUDIO_APPROVAL.md). User music = file references only (`MusicPlayer`, `PlaylistStore`).
 - Sandevistan activations from the engine (auto/timeline/episode) use `RequestActivate(allowToggle: false)`; the
   scheduler is `AutoSandevistanScheduler` (session running and unpaused only).
+- Effect defaults: every effect is eligible (`DefaultEnabled` true). Fresh installs/Reset everything use the Full
+  Spectrum creative profile (`CreativeProfiles.FreshInstall`); never change the official presets' selections for it.
+- Frame source (`Global.FrameSource`, global, never profile/audio): Procedural / CustomImage / LiveScreen. Frame
+  effects put their source rectangle in `Color2` (see `FrameSourceMath.Color2IsSourceRect`) and sample
+  `FrameSource()` in the shader; `FrameSourceParameter` is the per-effect opt-out. Live capture needs `LiveConsent`,
+  runs only in `FrameSourceRuntime` on the render thread (GPU-only history), and is refused unless every overlay
+  window is excluded from capture. Never read capture frames back to the CPU or save them.
 - Graphics quality is not intensity: effects scale element counts with `ctx.Quality` (render detail) and
   afterimage/echo samples with `ctx.Temporal`, never strength/frequency. Engine `Quality` is only the adaptive
   scheduling-density factor. Settings JSON is camelCase (write test JSON that way).
@@ -77,12 +84,12 @@ own single-instance lock, so QA runs work while the user's copy is open.
 - Unit tests cover Core + Effects; the generic `SafetyRenderTests` run every registered effect.
 - Visual checks: `--render-pages` (UI) and the OverlaySmoke screenshot (overlay). On-screen tests draw over
   whatever the user is doing — keep them short.
-- Not yet verified: multi-monitor, mixed DPI, real device removal, WARP, long sessions, game compatibility and borderless-fullscreen
+- Not yet verified: live screen capture on a real desktop (needs owner approval), multi-monitor, mixed DPI, real device removal, WARP, long sessions, game compatibility and borderless-fullscreen
   detection against real games, window tracking edge cases (UWP, elevated windows).
 
 ## Release
 
-- Version lives in `Directory.Build.props` (`0.12.0-beta.1`). Package: `./scripts/publish.ps1` → `artifacts/release`
+- Version lives in `Directory.Build.props` (`0.13.0-beta.1`). Package: `./scripts/publish.ps1` → `artifacts/release`
   (single-file exe + `audio/` folder, zipped, SHA-256). Verify a package with `--selftest` and, with approval
   (draws on screen ~1.5 min), `--release-check` — both need `CYBERPSYCHOSIS_HOME` set.
 - UI modes: `GlobalSettings.General.AdvancedMode` only changes visibility (`PageViewModel.IsAdvanced`,
