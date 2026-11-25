@@ -176,6 +176,7 @@ public sealed class SettingsStore
         if (string.IsNullOrWhiteSpace(g.PauseHotkey.Key)) g.PauseHotkey = new HotkeySettings { Key = "F10" };
         g.Sandevistan = (g.Sandevistan ?? new()).Sanitize(g.EmergencyHotkey, g.PauseHotkey);
         g.Gaming = (g.Gaming ?? new()).Sanitize();
+        g.FrameSource = (g.FrameSource ?? new()).Sanitize();
         // Schema 3 → 4 (adaptive audio): new objects default when missing; Manual Sandevistan stays the default.
         s.Audio.Sanitize();
         return s;

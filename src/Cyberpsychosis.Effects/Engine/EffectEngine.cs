@@ -356,6 +356,7 @@ public sealed class EffectEngine
             _ctx.ResetCounters();
             _ctx.Begin(batch, surface, inst, cfg, _config.ReducedMotion, _detail, _config.MaxLargeAreaOpacity, _windows, Coverage, _temporal,
                        inst.IsPreview ? null : EffectiveStrengthOf(cfg));
+            _ctx.FrameSourceActive = _config.FrameSourceActive;
             inst.Render(_ctx);
             added += _ctx.QuadsAdded;
         }

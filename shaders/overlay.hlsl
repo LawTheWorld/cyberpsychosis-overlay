@@ -26,6 +26,19 @@ cbuffer Frame : register(b0)
     float  Dither;      // 0 or 1
     float  EdgeAa;      // 0 or 1: analytic edge coverage on every quad
     float  FrameIndex;  // changes every frame (temporal dither)
+    // ---- Frame source (Core/Rendering/FrameSourceMath.cs is the reference for these formulas)
+    float  SourceKind;       // 0 procedural, 1 picture (custom image / picked window), 2 captured display
+    float  SourceFit;        // picture: 0 fit, 1 fill, 2 stretch
+    float  PictureAspect;    // picture width / height
+    float  SourceOpacity;    // picture opacity multiplier
+    float4 SourceCrop;       // picture crop, or the fixed screen region (normalised)
+    float  SourceScale;      // picture zoom inside each copy
+    float  SourceBackground; // picture: 0 transparent bands, 1 black bands
+    float  HistoryHead;      // newest history slice
+    float  HistoryCount;     // valid history slices (1..4)
+    float  HistoryIntervalMs;// time between history slices
+    float  LiveRegion;       // screen: 0 = under the effect (Color2 / Rect), 1 = fixed region (SourceCrop)
+    float2 SourcePad;
 };
 
 struct Instance
@@ -38,6 +51,9 @@ struct Instance
 };
 
 StructuredBuffer<Instance> Instances : register(t0);
+// Frame source: a captured display (with history slices) or a picture (one slice). Bound only when SourceKind > 0.
+Texture2DArray<float4> SourceTex : register(t1);
+SamplerState SourceSampler : register(s0);
 
 struct VSOut
 {
@@ -117,7 +133,7 @@ uint GlyphBit(float2 uv, float4 P)
     return gy < 4u ? (bitsA >> (gy * 5u + gx)) & 1u : (bitsB >> ((gy - 4u) * 5u + gx)) & 1u;
 }
 
-// A generated skyline for capture-free frame effects. The same UV, seed and
+// The procedural frame source: a generated skyline (clearly synthetic; used when the frame source is Procedural). The same UV, seed and
 // sample time always identify the same source pixel, independent of placement.
 float3 SyntheticFrame(float2 uv, float seed, float t, float detail)
 {
@@ -140,9 +156,51 @@ float3 SyntheticFrame(float2 uv, float seed, float t, float detail)
     return saturate(sky);
 }
 
+// Alpha contributed by the frame source for the current sample (pictures with transparency, Fit bands).
+static float g_srcAlpha = 1.0;
+
+// The frame source for frame-based effects. uv runs 0..1 across the copy; lagMs selects older capture history.
+// P.w > 1.5 means "this effect is set to Procedural". Never samples the overlay itself: overlay windows are
+// excluded from capture (or live capture is refused).
+float3 FrameSource(Instance it, float2 uv, float2 size, float seed, float t, float detail, float lagMs)
+{
+    if (SourceKind < 0.5 || it.P.w > 1.5) return SyntheticFrame(uv, seed, t, detail);
+    float back = clamp(round(lagMs / max(HistoryIntervalMs, 1.0)), 0, max(HistoryCount - 1, 0));
+    float slice = fmod(HistoryHead - back + HistoryCount * 4.0, max(HistoryCount, 1.0));
+    if (SourceKind > 1.5)
+    {
+        float2 tuv;
+        if (LiveRegion > 0.5) tuv = SourceCrop.xy + saturate(uv) * SourceCrop.zw;
+        else
+        {
+            float4 src = it.Color2.z > 0.0 ? it.Color2 : it.Rect;
+            tuv = saturate((src.xy + uv * src.zw - Origin) / Viewport);
+        }
+        return SourceTex.SampleLevel(SourceSampler, float3(tuv, slice), 0).rgb;
+    }
+    // Picture: fit / fill / stretch, crop and zoom.
+    float2 p = uv;
+    float cropAspect = PictureAspect * SourceCrop.z / max(SourceCrop.w, 1e-4);
+    float ratio = (size.x / max(size.y, 1e-4)) / max(cropAspect, 1e-4);
+    if (SourceFit < 0.5)      { if (ratio > 1) p.x = (p.x - 0.5) * ratio + 0.5; else p.y = (p.y - 0.5) / ratio + 0.5; }
+    else if (SourceFit < 1.5) { if (ratio > 1) p.y = (p.y - 0.5) / ratio + 0.5; else p.x = (p.x - 0.5) * ratio + 0.5; }
+    p = (p - 0.5) / max(SourceScale, 0.01) + 0.5;
+    bool inside = all(p >= 0.0) && all(p <= 1.0);
+    if (!inside)
+    {
+        if (SourceBackground > 0.5) { g_srcAlpha = min(g_srcAlpha, SourceOpacity); return float3(0, 0, 0); }
+        g_srcAlpha = 0;
+        return float3(0, 0, 0);
+    }
+    float4 c = SourceTex.SampleLevel(SourceSampler, float3(SourceCrop.xy + p * SourceCrop.zw, slice), 0);
+    g_srcAlpha = min(g_srcAlpha, c.a * SourceOpacity); // min, not product: some modes take several taps
+    return c.a > 1e-4 ? c.rgb : float3(0, 0, 0);
+}
+
 // Pattern for one sample position. Returns straight colour + coverage alpha.
 float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
 {
+    g_srcAlpha = 1.0;
     float seed = it.P2.y;
     float t = it.P2.w;
     float2 uv = lp / size;
@@ -162,8 +220,8 @@ float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
             lag += 0.12;
             p = inset;
         }
-        col = SyntheticFrame(p, seed, t - lag, it.P.y);
-        if (p.y < 0.075) col = lerp(float3(0.08,0.18,0.22), float3(0.48,0.93,0.85), step(p.x,0.09));
+        col = FrameSource(it, p, size, seed, t - lag, it.P.y, (lag / 0.12) * HistoryIntervalMs);
+        if ((SourceKind < 0.5 || it.P.w > 1.5) && p.y < 0.075) col = lerp(float3(0.08,0.18,0.22), float3(0.48,0.93,0.85), step(p.x,0.09));
         break;
     }
     case 15: // Vertical Slice Conveyor
@@ -173,7 +231,7 @@ float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
         float offset = sin(t * (1 + Hash2(float2(column,0),seed)) + column * 1.7) * 0.38 * it.P.x;
         float2 p = uv + float2(0, offset);
         a = smoothstep(0,0.025,min(p.y,1-p.y));
-        col = SyntheticFrame(saturate(p),seed,t,it.P.y);
+        col = FrameSource(it, saturate(p), size, seed, t, it.P.y, 0);
         break;
     }
     case 16: // Ghost Cascade
@@ -211,7 +269,7 @@ float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
     {
         float band = sin(uv.y*16+t*4 + 0.6*sin(uv.x*5));
         float zone = smoothstep(-0.35,0.35,band);
-        float3 source = SyntheticFrame(uv+float2(0.04*zone*it.P.x,0),seed,t,it.P.y);
+        float3 source = FrameSource(it, uv+float2(0.04*zone*it.P.x,0), size, seed, t, it.P.y, 0);
         col = lerp(source,1-source.brg,zone);
         a = 0.25+0.7*zone;
         break;
@@ -250,7 +308,7 @@ float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
         float tail = saturate(1-abs(uv.x-0.25)/lengthX);
         float gap = Hash2(float2(floor(uv.x*29),row),seed);
         a = tail*step(0.22,gap)*step(0.37,frac(uv.y*(28+20*it.P.y)));
-        col = SyntheticFrame(float2(0.65+uv.x*0.18,uv.y),seed,t,it.P.y) + float3(0.05,0.26,0.32)*tail;
+        col = FrameSource(it, float2(0.65+uv.x*0.18,uv.y), size, seed, t, it.P.y, 0) + float3(0.05,0.26,0.32)*tail;
         break;
     }
     case 22: // Tearing Rift
@@ -260,7 +318,7 @@ float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
         float dist = abs(uv.y-seam);
         float lip = exp(-abs(dist-aperture)*230);
         float splitLip = exp(-abs(uv.y-seam+0.09*sin(uv.x*9))*160)*step(0.52,uv.x);
-        col = lerp(SyntheticFrame(frac(uv+float2(0.27,0.35)),seed,t,it.P.y),float3(1,0.46,0.31),lip);
+        col = lerp(FrameSource(it, frac(uv+float2(0.27,0.35)), size, seed, t, it.P.y, 0),float3(1,0.46,0.31),lip);
         a = saturate(smoothstep(aperture+0.003,aperture,dist)+lip+splitLip);
         break;
     }
@@ -270,7 +328,7 @@ float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
         float clock = t*3+row*0.23;
         float hold = floor(clock)/3;
         float slip = (frac(clock)-0.5)*step(0.43,Hash2(float2(row,floor(t*3)),seed));
-        col = SyntheticFrame(frac(uv+float2(slip*0.38*it.P.x,0)),seed,hold,it.P.y);
+        col = FrameSource(it, frac(uv+float2(slip*0.38*it.P.x,0)), size, seed, hold, it.P.y, 0);
         a = 0.4+abs(slip);
         break;
     }
@@ -279,13 +337,13 @@ float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
         float2 d = (uv-0.5)*float2(size.x/size.y,1);
         float r = length(d);
         float shift = (0.004+0.018*abs(sin(t*2.1)))*it.P.x;
-        float3 focus = SyntheticFrame(uv,seed,t,it.P.y)*0.2;
+        float3 focus = FrameSource(it, uv, size, seed, t, it.P.y, 0)*0.2;
         [unroll] for (int k=0; k<4; k++)
         {
             float2 dp = float2(cos(k*1.5708),sin(k*1.5708))*shift;
-            focus += SyntheticFrame(uv+dp,seed,t,it.P.y)*0.2;
+            focus += FrameSource(it, uv+dp, size, seed, t, it.P.y, 0)*0.2;
         }
-        focus.r = lerp(focus.r,SyntheticFrame(uv+float2(shift,0),seed,t,it.P.y).r,0.5);
+        focus.r = lerp(focus.r,FrameSource(it, uv+float2(shift,0), size, seed, t, it.P.y, 0).r,0.5);
         float bracket = exp(-abs(max(abs(d.x),abs(d.y))-0.25-shift)*220)*step(0.17,min(abs(d.x),abs(d.y)));
         col = lerp(focus,float3(0.41,1,0.78),bracket);
         a = smoothstep(0.48,0.34,r);
@@ -294,16 +352,16 @@ float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
     case 13:
     {
         float2 shift = float2(it.P.x / size.x, 0);
-        col = SyntheticFrame(uv, seed, t, it.P.y);
+        col = FrameSource(it, uv, size, seed, t, it.P.y, it.P.z);
         if (it.P.x > 0.01)
         {
-            col.r = SyntheticFrame(uv + shift, seed, t, it.P.y).r;
-            col.b = SyntheticFrame(uv - shift, seed, t, it.P.y).b;
+            col.r = FrameSource(it, uv + shift, size, seed, t, it.P.y, it.P.z).r;
+            col.b = FrameSource(it, uv - shift, size, seed, t, it.P.y, it.P.z).b;
         }
         break;
     }
     }
-    return float4(col,a);
+    return float4(col, a * saturate(g_srcAlpha));
 }
 
 float4 Shade(Instance it, int mode, float2 lp, float2 size)

@@ -62,7 +62,8 @@ public sealed class CompositionSurface : IDisposable
     public float RenderScale { get; }
 
     /// <summary>Renders and presents. Returns the Present result (check for device loss).</summary>
-    public Result RenderAndPresent(ReadOnlySpan<QuadInstance> quads, Vector2 origin, float time, RenderQuality quality, uint frameIndex, float globalAlpha = 1f)
+    public Result RenderAndPresent(ReadOnlySpan<QuadInstance> quads, Vector2 origin, float time, RenderQuality quality, uint frameIndex, float globalAlpha = 1f,
+                                   in FrameSourceConstants source = default, Vortice.Direct3D11.ID3D11ShaderResourceView? sourceView = null)
     {
         var frame = new FrameConstants
         {
@@ -72,7 +73,8 @@ public sealed class CompositionSurface : IDisposable
             GlobalAlpha = globalAlpha,
         };
         frame.Apply(quality, (float)Width / LogicalWidth, frameIndex);
-        _gd.Draw(_rtv, Width, Height, quads, frame);
+        frame.Apply(source);
+        _gd.Draw(_rtv, Width, Height, quads, frame, sourceView);
         return _swapChain.Present(0, PresentFlags.None);
     }
 

@@ -26,6 +26,8 @@ public sealed record OverlayOptions
     public bool AutoStopWhenIdle { get; init; } = true;
     /// <summary>Poll visible window bounds a few times per second (read-only) for window-aware effects.</summary>
     public bool TrackWindows { get; init; } = true;
+    /// <summary>Frame source for frame-based effects (a copy; the render thread never sees the live settings object).</summary>
+    public FrameSourceSettings FrameSource { get; init; } = new();
 
     /// <param name="gaming">True while Gaming Mode rules apply (FPS cap override).</param>
     public static OverlayOptions From(GlobalSettings g, bool gaming = false) => new()
@@ -36,6 +38,7 @@ public sealed record OverlayOptions
         AutoQuality = g.Performance.AutoQuality,
         Quality = RenderQuality.Resolve(g.Performance),
         TrackWindows = g.Display.TrackWindows,
+        FrameSource = (g.FrameSource ?? new()).Clone(),
     };
 }
 
@@ -61,6 +64,24 @@ public sealed class OverlayManager : IDisposable
         _engine = engine;
         _options = options;
     }
+
+    // ---- Frame source hand-offs from the UI (picture pixels decoded off the render thread, picked capture item).
+    private volatile PictureData? _picture;
+    private volatile string? _pictureProblem;
+    private volatile Windows.Graphics.Capture.GraphicsCaptureItem? _pickedItem;
+    private volatile FrameSourceStatus _frameSourceStatus = FrameSourceStatus.Idle;
+
+    /// <summary>The decoded custom image (null = none). The renderer uploads it to the GPU on its next frame.</summary>
+    public void SetPicture(PictureData? picture, string? problem = null) { _picture = picture; _pictureProblem = problem; _wake.Set(); }
+
+    /// <summary>A window or display the user picked in the system capture picker (null = capture the displays).</summary>
+    public void SetPickedCaptureItem(Windows.Graphics.Capture.GraphicsCaptureItem? item) { _pickedItem = item; _wake.Set(); }
+
+    public PictureData? Picture => _picture;
+    public Windows.Graphics.Capture.GraphicsCaptureItem? PickedCaptureItem => _pickedItem;
+
+    /// <summary>What frame-based effects currently show and why (updated by the render thread).</summary>
+    public FrameSourceStatus FrameSourceStatus => _frameSourceStatus;
 
     public OverlayState State => _state;
     public PerformanceSnapshot Performance => _perf;
@@ -137,6 +158,9 @@ public sealed class OverlayManager : IDisposable
         NativeMethods.SetThreadDpiAwarenessContext(NativeMethods.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         var targets = new List<Target>();
         var surfaces = new List<DisplaySurface>();
+        var sourceTargets = new List<FrameSourceRuntime.TargetInfo>();
+        var frameSource = new FrameSourceRuntime();
+        var targetsVersion = 0;
         GraphicsDevice? gd = null;
         var batch = new QuadBatch(2048);
         var perf = new PerformanceMonitor();
@@ -148,6 +172,7 @@ public sealed class OverlayManager : IDisposable
             using var timer = new FrameTimer(_wake);
             gd = GraphicsDevice.Create();
             Build(gd, targets, surfaces);
+            RefreshSourceTargets(targets, sourceTargets, ref targetsVersion);
             SetState(OverlayState.Running);
             Log.Info($"Overlay running on {targets.Count} display(s).");
 
@@ -174,8 +199,10 @@ public sealed class OverlayManager : IDisposable
                 if (_rebuildRequested)
                 {
                     _rebuildRequested = false;
+                    frameSource.Release();
                     Teardown(targets, surfaces);
                     Build(gd, targets, surfaces);
+                    RefreshSourceTargets(targets, sourceTargets, ref targetsVersion);
                     needsClear = true;
                 }
 
@@ -211,6 +238,16 @@ public sealed class OverlayManager : IDisposable
                 _effective = quality;
                 _engine.Update(dt, surfaces);
                 var hasContent = _engine.HasVisibleContent && !yielding;
+                try
+                {
+                    frameSource.Sync(gd, sourceTargets, targetsVersion, opts.FrameSource, _picture, _pickedItem, _pictureProblem, hasContent, now);
+                }
+                catch (Exception ex) when (ex is not DeviceLostException)
+                {
+                    Log.Warn($"Frame source failed; using procedural imagery: {ex.Message}");
+                    frameSource.Release();
+                }
+                if (!ReferenceEquals(_frameSourceStatus, frameSource.Status)) _frameSourceStatus = frameSource.Status;
 
                 if (hasContent || needsClear)
                 {
@@ -223,7 +260,9 @@ public sealed class OverlayManager : IDisposable
                         {
                             batch.Clear();
                             if (hasContent) quads += _engine.Render(t.Display, batch);
-                            var r = t.Surface.RenderAndPresent(batch.AsSpan(), new Vector2(t.Display.Bounds.X, t.Display.Bounds.Y), (float)now, quality, frameIndex);
+                            var (sourceConstants, sourceView) = frameSource.Resolve(t.Display);
+                            var r = t.Surface.RenderAndPresent(batch.AsSpan(), new Vector2(t.Display.Bounds.X, t.Display.Bounds.Y), (float)now, quality, frameIndex,
+                                1f, sourceConstants, sourceView);
                             if (r.Failure)
                             {
                                 if (GraphicsDevice.IsDeviceLost(r)) throw new DeviceLostException(r);
@@ -240,12 +279,14 @@ public sealed class OverlayManager : IDisposable
                         deviceLossTimes.Enqueue(now);
                         while (deviceLossTimes.Count > 0 && now - deviceLossTimes.Peek() > 60) deviceLossTimes.Dequeue();
                         if (deviceLossTimes.Count > 3) throw new InvalidOperationException("Graphics device lost repeatedly; stopping overlay safely.", ex);
+                        frameSource.Release(); // captures and the picture belong to the lost device
                         Teardown(targets, surfaces);
                         gd.Dispose();
                         gd = null;
                         Thread.Sleep(250);
                         gd = GraphicsDevice.Create();
                         Build(gd, targets, surfaces);
+                        RefreshSourceTargets(targets, sourceTargets, ref targetsVersion);
                         _engine.Enqueue(new EngineCommand(EngineCommandKind.ClearInstances));
                         needsClear = true;
                         continue;
@@ -302,6 +343,8 @@ public sealed class OverlayManager : IDisposable
         }
         finally
         {
+            try { frameSource.Release(); } catch (Exception ex) { Log.Warn($"Frame source release failed: {ex.Message}"); }
+            _frameSourceStatus = FrameSourceStatus.Idle;
             Teardown(targets, surfaces);
             try { gd?.Dispose(); } catch (Exception ex) { Log.Warn($"Device dispose failed: {ex.Message}"); }
             _perf = PerformanceSnapshot.Empty;
@@ -366,6 +409,13 @@ public sealed class OverlayManager : IDisposable
                 Log.Error($"Could not create overlay on {m.DeviceName}; skipping that display", ex);
             }
         }
+    }
+
+    private static void RefreshSourceTargets(List<Target> targets, List<FrameSourceRuntime.TargetInfo> sourceTargets, ref int version)
+    {
+        sourceTargets.Clear();
+        foreach (var t in targets) sourceTargets.Add(new FrameSourceRuntime.TargetInfo(t.Window, t.Display));
+        version++;
     }
 
     private static void Teardown(List<Target> targets, List<DisplaySurface> surfaces)

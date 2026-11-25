@@ -156,6 +156,8 @@ public sealed class EffectRenderContext
     public WindowSnapshot Windows { get; private set; } = WindowSnapshot.Empty;
     /// <summary>Screen coverage 0.1..1.</summary>
     public float Coverage { get; private set; } = 0.5f;
+    /// <summary>A non-procedural frame source (custom image or live screen) is selected.</summary>
+    public bool FrameSourceActive { get; internal set; }
 
     private float _alphaScale;
 
@@ -194,8 +196,9 @@ public sealed class EffectRenderContext
         alpha = MathF.Min(alpha, (float)SafetyLimits.AbsoluteMaxOpacity);
         if (alpha < 0.002f) return false;
         q.Color.W = alpha;
-        // Secondary colour alpha is used as a blend weight by some modes; scale it the same way.
-        q.Color2.W = MathF.Min(q.Color2.W, 1f);
+        // Secondary colour alpha is used as a blend weight by some modes; scale it the same way. Frame modes keep a
+        // source rectangle in Color2 (not a colour, never an opacity), so it passes through unchanged.
+        if (!FrameSourceMath.Color2IsSourceRect(q.Params2.X)) q.Color2.W = MathF.Min(q.Color2.W, 1f);
         if (!_batch.Add(q)) return false;
         QuadsAdded++;
         return true;

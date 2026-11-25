@@ -6,8 +6,9 @@ using Cyberpsychosis.Effects.Engine;
 
 namespace Cyberpsychosis.Effects.Advanced;
 
-// These region effects share the capture-free source, placement and safety envelope.
-// Their image transformations are implemented in the corresponding shader modes.
+// These region effects share placement and the safety envelope. Their image transformations are implemented in
+// the corresponding shader modes. Modes that transform apparent screen imagery read the shared frame source
+// (live screen under the region, custom image or procedural); HUD-style modes draw their own graphics.
 internal sealed class RegionSignalEffect : EffectDefinition
 {
     public override EffectMetadata Metadata { get; }
@@ -19,6 +20,7 @@ internal sealed class RegionSignalEffect : EffectDefinition
         ParameterDescriptor[] edgeControls = mode == ShaderMode.EdgeLeakage
             ? [new() { Key = "edge", Label = "Leak direction", Kind = ParameterKind.Choice, Choices = ["Auto", "Right", "Left", "Down", "Up"] }]
             : [];
+        ParameterDescriptor[] sourceControls = UsesFrameSource(mode) ? [FrameSourceParameter.Descriptor] : [];
         Metadata = new()
         {
             Code = $"X{(int)mode + 10}", Id = id, Name = name, Category = category, Description = description,
@@ -30,32 +32,37 @@ internal sealed class RegionSignalEffect : EffectDefinition
                 new() { Key = "originX", Label = "Horizontal origin", Default = 0.5, DisplayScale = 100, Unit = "%" },
                 new() { Key = "originY", Label = "Vertical origin", Default = 0.5, DisplayScale = 100, Unit = "%" },
                 .. edgeControls,
+                .. sourceControls,
             ],
         };
     }
 
+    /// <summary>Modes that show apparent screen imagery (and therefore take the frame source).</summary>
+    internal static bool UsesFrameSource(ShaderMode mode) => mode is ShaderMode.RecursiveWindowEcho or ShaderMode.VerticalSliceConveyor
+        or ShaderMode.SignalInversion or ShaderMode.EdgeLeakage or ShaderMode.TearingRift or ShaderMode.TimeSkip or ShaderMode.PhantomFocus;
+
     internal static IReadOnlyList<RegionSignalEffect> All { get; } =
     [
         new(ShaderMode.RecursiveWindowEcho, "recursive-window-echo", "Recursive Window Echo", EffectCategory.WindowGlitches,
-            "A generated window folds into progressively smaller delayed insets."),
+            "The frame source under the region folds into progressively smaller, delayed insets."),
         new(ShaderMode.VerticalSliceConveyor, "vertical-slice-conveyor", "Vertical Slice Conveyor", EffectCategory.ScreenDistortion,
-            "Narrow columns transport fragments of one image at different speeds."),
+            "Narrow columns transport fragments of the frame source at different speeds."),
         new(ShaderMode.GhostCascade, "ghost-cascade", "Ghost Cascade", EffectCategory.NeuralHallucinations,
             "Staggered skyline silhouettes break apart across a drifting diagonal."),
         new(ShaderMode.RetinalScanFailure, "retinal-scan-failure", "Retinal Scan Failure", EffectCategory.HudCorruption,
             "A sweeping retinal scan slips out of alignment with its calibration ticks."),
         new(ShaderMode.SignalInversion, "signal-inversion", "Signal Inversion", EffectCategory.DigitalInterference,
-            "Local bands reverse the generated image channels as synchronization drifts."),
+            "Local bands reverse the frame source's colour channels as synchronisation drifts."),
         new(ShaderMode.DataRainBurst, "data-rain-burst", "Data Rain Burst", EffectCategory.DigitalInterference,
             "Packets of broken glyphs fall in uneven bursts and vanish mid-column."),
         new(ShaderMode.NeuralPulseRupture, "neural-pulse-rupture", "Neural Pulse Rupture", EffectCategory.NeuralHallucinations,
             "An asymmetric wave fractures into diagnostic ticks around a movable origin."),
         new(ShaderMode.EdgeLeakage, "edge-leakage", "Edge Leakage", EffectCategory.WindowGlitches,
-            "Short ribbons pull fragments out of a tracked or generated region boundary."),
+            "Short ribbons pull fragments of the frame source out of a tracked region boundary."),
         new(ShaderMode.TearingRift, "tearing-rift", "Tearing Rift", EffectCategory.ScreenDistortion,
-            "A jagged diagonal seam splits open around displaced image fragments."),
+            "A jagged diagonal seam splits open around displaced fragments of the frame source."),
         new(ShaderMode.TimeSkip, "time-skip", "Time Skip", EffectCategory.ScreenDistortion,
-            "Held strips of a generated frame jump ahead and realign."),
+            "Held strips of the frame source jump ahead and realign."),
         new(ShaderMode.PhantomFocus, "phantom-focus", "Phantom Focus", EffectCategory.HudCorruption,
             "A local defocused lens separates colour channels as its focus marks converge."),
     ];
@@ -83,6 +90,7 @@ internal sealed class RegionSignalEffect : EffectDefinition
             var x = bounds.X + (bounds.Width - width) * ctx.Get("originX");
             var y = bounds.Y + (bounds.Height - height) * ctx.Get("originY");
             var parameterZ = ctx.Get("originX");
+            var usesSource = UsesFrameSource(_mode);
             if (_mode == ShaderMode.EdgeLeakage)
             {
                 var edge = (int)ctx.Get("edge");
@@ -103,7 +111,9 @@ internal sealed class RegionSignalEffect : EffectDefinition
             {
                 Rect = new(x, y, width, height),
                 Color = new(1, 1, 1, 0.32f + 0.5f * ctx.Strength),
-                Params = new(ctx.Strength, (float)ctx.Quality, parameterZ, ctx.Get("originY")),
+                Color2 = usesSource ? new(x, y, width, height) : default, // source = the screen under the region
+                Params = new(ctx.Strength, (float)ctx.Quality, parameterZ,
+                             usesSource ? (FrameSourceParameter.ForcesProcedural(ctx) ? 2 : 0) : ctx.Get("originY")),
                 Params2 = new((int)_mode, Seed, 0, ctx.ReducedMotion ? 0.65f : ctx.Time),
             });
         }

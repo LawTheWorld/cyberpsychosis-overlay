@@ -59,6 +59,11 @@ public sealed class EngineConfig
     public bool AllowScreenWide { get; init; } = true;
     /// <summary>Gaming Mode rules (applied while the foreground is borderless fullscreen).</summary>
     public GamingSettings Gaming { get; init; } = new();
+    /// <summary>
+    /// True when the frame source is not Procedural (custom image or live screen). Effects whose own look is
+    /// procedural (Temporal Stutter, Frame Dislocation) add source-content copies only then.
+    /// </summary>
+    public bool FrameSourceActive { get; init; }
     public double SessionLimitSeconds { get; init; }
     public EventSettings Events { get; init; } = new();
     public double Coverage { get; init; } = 0.5;
@@ -93,6 +98,7 @@ public sealed class EngineConfig
             MaxFlashesPerSecond = Math.Clamp(safety.MaxFlashesPerSecond, 0, FlashGuard.HardMaxPerSecond),
             AllowScreenWide = safety.AllowScreenWideEffects,
             Gaming = (settings.Global.Gaming ?? new()).Clone().Sanitize(),
+            FrameSourceActive = (settings.Global.FrameSource?.Mode ?? FrameSourceMode.Procedural) != FrameSourceMode.Procedural,
             SessionLimitSeconds = Math.Max(0, safety.SessionLimitMinutes) * 60,
             Events = (exp.Events ?? new EventSettings()).Clone(),
             Coverage = Math.Clamp(exp.Coverage, 0.1, 1),

@@ -48,7 +48,7 @@ public class FrameExpansionTests
         var quads = batch.AsSpan().ToArray();
         foreach (var q in quads)
         {
-            Assert.Equal((int)ShaderMode.SyntheticFrame, q.Params2.X);
+            Assert.Equal((int)ShaderMode.FrameCopy, q.Params2.X);
             Assert.Equal(quads[0].Params2, q.Params2);
             Assert.Equal(quads[0].Rect.Z, q.Rect.Z);
             Assert.True(q.Rect.X >= target.Bounds.X);

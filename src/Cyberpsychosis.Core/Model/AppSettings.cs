@@ -279,6 +279,8 @@ public sealed class GlobalSettings
     public SandevistanSettings Sandevistan { get; set; } = new();
     /// <summary>Gaming Mode: automatic adjustments while a borderless-fullscreen app (typically a game) has focus.</summary>
     public GamingSettings Gaming { get; set; } = new();
+    /// <summary>Frame source for frame-based effects (procedural, custom image or consented live capture). Global, never part of a profile.</summary>
+    public FrameSourceSettings FrameSource { get; set; } = new();
     // Schema <= 4 kept these three here; v5 moved them into AppSettings.Audio. Read for migration, never written.
     [JsonPropertyName("audioOutput"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AudioOutputSettings? LegacyAudioOutput { get; set; }

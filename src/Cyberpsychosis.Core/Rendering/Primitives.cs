@@ -54,7 +54,8 @@ public enum ShaderMode
     Shards = 11,
     /// <summary>Directional chromatic motion streak with a bright head and a soft cross profile.</summary>
     Streak = 12,
-    SyntheticFrame = 13,
+    /// <summary>A copy of the frame source (live screen region, custom image or procedural skyline) with RGB split.</summary>
+    FrameCopy = 13,
     RecursiveWindowEcho = 14,
     VerticalSliceConveyor = 15,
     GhostCascade = 16,

@@ -38,6 +38,7 @@ public sealed class TemporalStutterEffect : EffectDefinition
             ParameterDescriptor.SpeedParam(),
             ParameterDescriptor.ColorParam(ParamKeys.PrimaryColor, "Copy A", "#FF2A4D"),
             ParameterDescriptor.ColorParam(ParamKeys.SecondaryColor, "Copy B", "#29F3FF"),
+            FrameSourceParameter.Descriptor,
             new() { Key = "copies", Label = "Strobe copies", Min = 2, Max = MaxCopies, Default = 4, Step = 1, DisplayFormat = "0", Description = "Stroboscopic frame copies during a skip burst (scaled by temporal detail)." },
             new() { Key = "skip", Label = "Skip distance", Min = 4, Max = 120, Default = 34, Step = 1, Unit = "px", DisplayFormat = "0", Description = "Offset between stutter positions at full strength." },
             new() { Key = "rate", Label = "Skip rate", Min = 8, Max = 40, Default = 24, Step = 1, Unit = "Hz", DisplayFormat = "0", Description = "Snap rate inside a skip burst." },
@@ -85,6 +86,20 @@ public sealed class TemporalStutterEffect : EffectDefinition
             // Positions cycle 0 → 1 → 2 → 1 → 0 … (a stuck loop), advancing by one each new cycle.
             var pos = burst ? (snap % 4 == 3 ? 1 : snap % 4) + (cycle & 1) : (cycle & 1);
             var off = _dir * skip * pos;
+
+            // With a custom image or live screen, the frame's own content strobes along with the outlines: every copy
+            // shows the region at its home position, so the window itself appears to skip.
+            if (FrameSourceParameter.ShowsSourceContent(ctx))
+            {
+                var stutterCopies = Math.Clamp((int)MathF.Round(ctx.Get("copies", 4) * (float)ctx.Temporal), 1, MaxCopies);
+                for (var k = stutterCopies; k >= 1 && burst; k--)
+                {
+                    var f = k / (float)stutterCopies;
+                    ctx.Add(FrameSourceParameter.Copy(r.Offset(off.X - _dir.X * skip * k * 0.5f, off.Y - _dir.Y * skip * k * 0.5f), r,
+                        0.45f * (1 - f) + 0.1f, 0, t, Seed + 60 + k, k * 1000f / MathF.Max(rate, 1)));
+                }
+                if (pos != 0) ctx.Add(FrameSourceParameter.Copy(r.Offset(off.X, off.Y), r, 0.9f, burst ? (2 + 4 * s) * dpi : 0, t, Seed + 70));
+            }
 
             // Held data slab: frozen during the hold, re-rolled at every snap.
             var slabH = MathF.Min(r.Height * (0.18f + 0.2f * s), 140 * dpi);

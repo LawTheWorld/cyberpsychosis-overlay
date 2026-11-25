@@ -38,6 +38,7 @@ public sealed class FrameDislocationEffect : EffectDefinition
             ParameterDescriptor.SpeedParam(),
             ParameterDescriptor.ColorParam(ParamKeys.PrimaryColor, "Edge A", "#FF2A4D"),
             ParameterDescriptor.ColorParam(ParamKeys.SecondaryColor, "Edge B", "#29F3FF"),
+            FrameSourceParameter.Descriptor,
             new() { Key = "columns", Label = "Columns", Min = 4, Max = MaxColumns, Default = 12, Step = 1, DisplayFormat = "0", Description = "Vertical columns the interior splits into (scaled by render detail)." },
             new() { Key = "dislocation", Label = "Dislocation", Min = 4, Max = 120, Default = 36, Step = 1, Unit = "px", DisplayFormat = "0", Description = "How far pieces move at full strength." },
             new() { Key = "jolt", Label = "Jolt rate", Min = 4, Max = 30, Default = 12, Step = 1, Unit = "Hz", DisplayFormat = "0", Description = "How often the pieces jump to new positions." },
@@ -91,6 +92,9 @@ public sealed class FrameDislocationEffect : EffectDefinition
                 var home = new RectF(inner.X + i * cw, segY, cw - dpi, segH);
                 var moved = home.Offset(0, dy);
                 ctx.Add(Quads.Solid(home, Shadow, 0.5f * amount));
+                // With a custom image or live screen, the displaced column carries the content of its home position.
+                if (FrameSourceParameter.ShowsSourceContent(ctx))
+                    ctx.Add(FrameSourceParameter.Copy(moved, home, 0.85f * amount, MathF.Abs(dy) * 0.05f, t, Seed + 50 + i));
                 ctx.Add(Quads.CodecBlocks(moved, fb, fa, 0.28f * amount, MathF.Max(3, 5 * dpi), 0.45f, rm ? 0 : 12, 0.3f, Seed + 10 + i, t, 0.4f));
                 var split = MathF.Abs(dy) * 0.08f + dpi;
                 ctx.Add(Quads.Solid(new RectF(moved.X - split, moved.Y, MathF.Max(1, dpi), moved.Height), fa, 0.6f * amount, 0, 1f));

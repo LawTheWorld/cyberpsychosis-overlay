@@ -23,7 +23,36 @@ public struct FrameConstants
     public float Dither;
     public float EdgeAa;
     public float FrameIndex;
-    public const int SizeInBytes = 48;
+    // ---- Frame source (see overlay.hlsl FrameSource and Core FrameSourceMath)
+    public float SourceKind;
+    public float SourceFit;
+    public float PictureAspect;
+    public float SourceOpacity;
+    public Vector4 SourceCrop;
+    public float SourceScale;
+    public float SourceBackground;
+    public float HistoryHead;
+    public float HistoryCount;
+    public float HistoryIntervalMs;
+    public float LiveRegion;
+    public Vector2 SourcePad;
+    public const int SizeInBytes = 112;
+
+    /// <summary>Copies a resolved frame-source binding into the constants (Procedural when <paramref name="source"/> is null).</summary>
+    public void Apply(in FrameSourceConstants source)
+    {
+        SourceKind = (float)source.Kind;
+        SourceFit = (float)source.Fit;
+        PictureAspect = source.PictureAspect;
+        SourceOpacity = source.Opacity;
+        SourceCrop = source.Crop;
+        SourceScale = source.Scale;
+        SourceBackground = source.BlackBackground ? 1 : 0;
+        HistoryHead = source.HistoryHead;
+        HistoryCount = Math.Max(1, source.HistoryCount);
+        HistoryIntervalMs = source.HistoryIntervalMs;
+        LiveRegion = source.FixedRegion ? 1 : 0;
+    }
 
     /// <summary>Fills the fidelity fields from a resolved <see cref="RenderQuality"/>.</summary>
     public void Apply(RenderQuality q, float pixelScale, uint frameIndex)
@@ -89,6 +118,8 @@ public sealed class GraphicsDevice : IDisposable
         RasterizerState = device.CreateRasterizerState(new RasterizerDescription(CullMode.None, FillMode.Solid));
         FrameBuffer = device.CreateBuffer(new BufferDescription(FrameConstants.SizeInBytes, BindFlags.ConstantBuffer,
             ResourceUsage.Dynamic, CpuAccessFlags.Write, ResourceOptionFlags.None, 0));
+        // Linear filtering at native resolution: frame copies stay sharp (no mips, no blur by default).
+        SourceSampler = device.CreateSamplerState(new SamplerDescription(Filter.MinMagMipLinear, TextureAddressMode.Clamp, TextureAddressMode.Clamp, TextureAddressMode.Clamp));
         EnsureInstanceCapacity(1024);
     }
 
@@ -101,6 +132,7 @@ public sealed class GraphicsDevice : IDisposable
     public ID3D11BlendState BlendState { get; }
     public ID3D11RasterizerState RasterizerState { get; }
     public ID3D11Buffer FrameBuffer { get; }
+    public ID3D11SamplerState SourceSampler { get; }
     public bool IsWarp { get; }
     public string AdapterName { get; }
 
@@ -147,7 +179,8 @@ public sealed class GraphicsDevice : IDisposable
     }
 
     /// <summary>Draws the quads into <paramref name="rtv"/> (cleared to transparent first).</summary>
-    public unsafe void Draw(ID3D11RenderTargetView rtv, int targetWidth, int targetHeight, ReadOnlySpan<QuadInstance> quads, in FrameConstants frame)
+    public unsafe void Draw(ID3D11RenderTargetView rtv, int targetWidth, int targetHeight, ReadOnlySpan<QuadInstance> quads, in FrameConstants frame,
+                            ID3D11ShaderResourceView? source = null)
     {
         var ctx = Context;
         ctx.ClearRenderTargetView(rtv, new Vortice.Mathematics.Color4(0, 0, 0, 0));
@@ -161,6 +194,7 @@ public sealed class GraphicsDevice : IDisposable
 
         var cb = ctx.Map(FrameBuffer, MapMode.WriteDiscard, Vortice.Direct3D11.MapFlags.None);
         *(FrameConstants*)cb.DataPointer = frame;
+        if (source is null) ((FrameConstants*)cb.DataPointer)->SourceKind = 0; // nothing bound: procedural
         ctx.Unmap(FrameBuffer);
 
         ctx.OMSetRenderTargets(rtv, null);
@@ -175,6 +209,8 @@ public sealed class GraphicsDevice : IDisposable
         ctx.PSSetConstantBuffer(0, FrameBuffer);
         ctx.VSSetShaderResource(0, _instanceSrv!);
         ctx.PSSetShaderResource(0, _instanceSrv!);
+        ctx.PSSetShaderResource(1, source!); // null unbinds a stale view
+        ctx.PSSetSampler(0, SourceSampler);
         ctx.DrawInstanced(4, (uint)quads.Length, 0, 0);
     }
 
@@ -184,6 +220,7 @@ public sealed class GraphicsDevice : IDisposable
         _instanceSrv?.Dispose();
         _instanceBuffer?.Dispose();
         FrameBuffer.Dispose();
+        SourceSampler.Dispose();
         RasterizerState.Dispose();
         BlendState.Dispose();
         PixelShader.Dispose();

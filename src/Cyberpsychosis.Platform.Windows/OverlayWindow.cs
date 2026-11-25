@@ -59,6 +59,27 @@ public sealed class OverlayWindow : IDisposable
 
     public void Hide() { if (Handle != 0) ShowWindow(Handle, SW_HIDE); }
 
+    /// <summary>
+    /// Excludes this overlay window (ours only) from screen capture, so live frame effects never capture
+    /// themselves. Needs Windows 10 2004+; returns false where unsupported (live capture is then refused).
+    /// </summary>
+    public bool ExcludeFromCapture()
+    {
+        if (Handle == 0 || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) return false;
+        return SetWindowDisplayAffinity(Handle, WDA_EXCLUDEFROMCAPTURE) && GetWindowDisplayAffinity(Handle, out var a) && a == WDA_EXCLUDEFROMCAPTURE;
+    }
+
+    /// <summary>Undoes <see cref="ExcludeFromCapture"/> (screenshots and recordings include the overlay again).</summary>
+    public void IncludeInCapture() { if (Handle != 0) SetWindowDisplayAffinity(Handle, 0); }
+
+    /// <summary>HMONITOR of the display this overlay covers.</summary>
+    public nint MonitorHandle => Handle == 0 ? 0 : MonitorFromWindow(Handle, 2 /* MONITOR_DEFAULTTONEAREST */);
+
+    private const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool SetWindowDisplayAffinity(nint hwnd, uint affinity);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool GetWindowDisplayAffinity(nint hwnd, out uint affinity);
+    [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint hwnd, uint flags);
+
     /// <summary>Verifies the window cannot receive mouse input at the monitor centre.</summary>
     public bool VerifyClickThrough()
     {
