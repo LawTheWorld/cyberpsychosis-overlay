@@ -111,6 +111,17 @@ public sealed partial class SandevistanViewModel
         Refresh();
     }
 
+    /// <summary>Automatic activation in a few words (Dashboard summary).</summary>
+    public string AutoSummary => !A.AutoAllowed ? "Automatic activation off" : $"Automatic · {Frequency?.Label.ToLowerInvariant()}";
+
+    /// <summary>Light refresh for the Dashboard summary: phase and automation only, not the card parameters.</summary>
+    public void RefreshStatus()
+    {
+        foreach (var p in new[] { nameof(PhaseText), nameof(IsEngaged), nameof(LevelValue), nameof(TimeText), nameof(HotkeyText), nameof(AutoEnabled), nameof(AutoSummary) })
+            OnPropertyChanged(p);
+        RefreshAuto();
+    }
+
     private void RefreshAuto()
     {
         OnPropertyChanged(nameof(AutoStatusText));

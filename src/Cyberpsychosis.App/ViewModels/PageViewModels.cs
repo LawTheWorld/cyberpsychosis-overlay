@@ -26,7 +26,8 @@ public sealed partial class PresetCard : ObservableObject
     public int Tier { get; }
     public string Name => Profile.Name;
     public string Description => Profile.Description;
-    public string TierText => $"TIER {Tier}";
+    public string TierText => $"Tier {Tier}";
+    public string ShortSummary => $"{Profile.Experience.MasterIntensity * 100:0}% · max {Profile.Experience.MaxSimultaneousEffects}";
     public string Summary => $"MASTER {Profile.Experience.MasterIntensity * 100:0}%  ·  MAX {Profile.Experience.MaxSimultaneousEffects}  ·  EVENTS L{Profile.Experience.Events.Complexity}";
     public bool IsSignature => Profile.Name == BuiltInPresets.Cyberpsycho;
     [ObservableProperty] private bool _isActive;
@@ -43,6 +44,46 @@ public sealed partial class DashboardViewModel : PageViewModel
     }
 
     public ObservableCollection<PresetCard> Presets { get; } = new();
+
+    // ---- Shared view-models: the Dashboard shows the same global audio and Sandevistan state as their own pages
+    // (one source of truth, so values cannot drift).
+    public AudioViewModel? Audio { get; private set; }
+    public SandevistanViewModel? Sandevistan { get; private set; }
+    private Action<string>? _navigate;
+
+    public void Attach(AudioViewModel audio, SandevistanViewModel sandevistan, Action<string> navigate)
+    {
+        Audio = audio;
+        Sandevistan = sandevistan;
+        _navigate = navigate;
+        OnPropertyChanged(nameof(Audio));
+        OnPropertyChanged(nameof(Sandevistan));
+    }
+
+    /// <summary>Opens another page (links such as "Open Audio studio").</summary>
+    [RelayCommand] private void Go(string key) => _navigate?.Invoke(key);
+
+    /// <summary>Saved state of the active profile, in words.</summary>
+    public string ProfileStateText => Host.Profiles.Find(Host.Settings.ActiveProfile) is null ? "Not saved"
+        : Host.Settings.ProfileModified ? "Modified"
+        : Host.ActiveIsCustom ? "Saved" : "Factory preset";
+    public bool ProfileIsModified => Host.Settings.ProfileModified || Host.Profiles.Find(Host.Settings.ActiveProfile) is null;
+
+    public string SessionStateText => !Host.SessionRequested ? "Idle" : Host.IsPaused ? "Paused" : "Running";
+
+    public string SongTitle => Host.Audio.Player.Current is { } t && t.Title.Length > 0 ? t.Title : "No song loaded";
+    public string SongState
+    {
+        get
+        {
+            var a = Host.Settings.Audio;
+            if (!a.Enabled) return "Audio is off";
+            if (!a.Mode.HasMusic()) return "This audio mode has no music";
+            var p = Host.Audio.Player;
+            return p.IsPlaying ? "Playing" : p.Current is null ? "Import songs in Audio studio" : "Paused";
+        }
+    }
+    public string ActiveEffectsSummary => ActiveEffects == 0 ? (Host.SessionRequested ? "Waiting for the next anomaly" : "Start effects to see live anomalies") : ActiveEffectNames;
 
     /// <summary>Session duration picker (shared logic with Settings).</summary>
     public SessionDurationViewModel Duration { get; }
@@ -117,8 +158,9 @@ public sealed partial class DashboardViewModel : PageViewModel
     }
 
     public bool IsPaused => Host.IsPaused;
-    public string PauseText => Host.IsPaused ? "RESUME" : "PAUSE";
-    public string PauseHint => Host.ActivePauseHotkey?.ToString() ?? "NO HOTKEY";
+    public string PauseText => Host.IsPaused ? "Resume" : "Pause";
+    public string PauseHint => Host.ActivePauseHotkey?.ToString() ?? "no hotkey";
+    public string EmergencyHint => Host.ActiveHotkey?.ToString() ?? "tray menu";
 
     [RelayCommand]
     private void TogglePause() => Host.TogglePause();
@@ -198,7 +240,7 @@ public sealed partial class DashboardViewModel : PageViewModel
         {
             var ids = Host.Engine.Stats.ActiveEffectIds;
             if (ids.Count == 0) return "—";
-            return string.Join("  ·  ", ids.Select(id => Host.Registry.Find(id)?.Metadata.Name.ToUpperInvariant() ?? id));
+            return string.Join(" · ", ids.Select(id => Host.Registry.Find(id)?.Metadata.Name ?? id));
         }
     }
     public string SessionTime
@@ -242,6 +284,7 @@ public sealed partial class DashboardViewModel : PageViewModel
         OnPropertyChanged(nameof(IsPaused));
         OnPropertyChanged(nameof(PauseText));
         OnPropertyChanged(nameof(PauseHint));
+        OnPropertyChanged(nameof(EmergencyHint));
         OnPropertyChanged(nameof(EventText));
         OnPropertyChanged(nameof(PhaseText));
         OnPropertyChanged(nameof(ContextText));
@@ -260,6 +303,16 @@ public sealed partial class DashboardViewModel : PageViewModel
         OnPropertyChanged(nameof(OverlayStatus));
         OnPropertyChanged(nameof(ProfileText));
         OnPropertyChanged(nameof(EnabledEffects));
+        OnPropertyChanged(nameof(ActiveEffectsSummary));
+        OnPropertyChanged(nameof(SessionStateText));
+        OnPropertyChanged(nameof(ProfileStateText));
+        OnPropertyChanged(nameof(ProfileIsModified));
+        OnPropertyChanged(nameof(SongTitle));
+        OnPropertyChanged(nameof(SongState));
+        OnPropertyChanged(nameof(AudioEnabled));
+        OnPropertyChanged(nameof(AudioVolume));
+        Audio?.Music.Refresh();
+        Sandevistan?.RefreshStatus();
         Duration.Refresh();
     }
 }

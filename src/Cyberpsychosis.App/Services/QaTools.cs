@@ -58,16 +58,21 @@ public static class QaTools
         }
         // Exercise constrained logical widths without changing the desktop's DPI.
         vm.AdvancedMode = false;
-        vm.NavigateCommand.Execute("audio");
         window.Width = window.MinWidth;
         window.Height = window.MinHeight;
         var root = (FrameworkElement)window.Content;
-        foreach (var percent in new[] { 100, 125, 150 })
+        foreach (var key in new[] { "audio", "dashboard" })
         {
-            root.LayoutTransform = new ScaleTransform(percent / 100.0, percent / 100.0);
-            await Idle(window, 100);
-            Save(root, Path.Combine(dir, $"compact-audio-{percent}.png"));
+            vm.NavigateCommand.Execute(key);
+            foreach (var percent in new[] { 100, 125, 150 })
+            {
+                root.LayoutTransform = new ScaleTransform(percent / 100.0, percent / 100.0);
+                await Idle(window, 150);
+                Save(root, Path.Combine(dir, $"compact-{key}-{percent}.png"));
+            }
+            root.LayoutTransform = Transform.Identity;
         }
+        vm.NavigateCommand.Execute("audio");
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CYBERPSYCHOSIS_HOME")))
             await CheckProfileScrolling(window, vm, dir);
         root.LayoutTransform = Transform.Identity;
@@ -637,6 +642,27 @@ public static class QaTools
         Check("slider value box: typed numbers parse with a unit or a comma decimal",
             Controls.SliderRow.TryParse("42 %", out var p1) && p1 == 42 && Controls.SliderRow.TryParse("1,5", out var p2) && p2 == 1.5
             && Controls.SliderRow.TryParse("-3dB", out var p3) && p3 == -3 && !Controls.SliderRow.TryParse("abc", out _) && !Controls.SliderRow.TryParse("", out _));
+        // ---- Dashboard (UI 2.0): shared view-models, global audio, links, responsive grid
+        var dash = vm.Dashboard;
+        Check("dashboard: audio and Sandevistan cards share the pages' view-models",
+            ReferenceEquals(dash.Audio, vm.AllNav.First(n => n.Key == "audio").Page) && ReferenceEquals(dash.Sandevistan, vm.AllNav.First(n => n.Key == "sandevistan").Page));
+        var modifiedBefore = host.Settings.ProfileModified;
+        var volBefore = host.Settings.Audio.MasterVolume;
+        dash.AudioVolume = 37;
+        Check("dashboard: master volume writes global audio and leaves the profile unmodified",
+            Math.Abs(host.Settings.Audio.MasterVolume - 0.37) < 1e-9 && host.Settings.ProfileModified == modifiedBefore);
+        host.Settings.Audio.MasterVolume = volBefore; host.OnAudioChanged();
+        dash.GoCommand.Execute("audio");
+        Check("dashboard: 'Audio studio' link opens the Audio section", vm.SelectedNav.Key == "audio");
+        dash.GoCommand.Execute("sandevistan");
+        Check("dashboard: 'Sandevistan settings' link opens the Studio tab", vm.SelectedNav.Key == "sandevistan" && vm.ActiveSection.Key == "timeline");
+        vm.NavigateIndexCommand.Execute("1");
+        Check("dashboard: preset tiles list the four official presets", dash.Presets.Select(p => p.Name).SequenceEqual(["LOW", "MEDIUM", "HIGH", "CYBERPSYCHO"]));
+        Check("dashboard: plain-language states", dash.SessionStateText is "Idle" or "Running" or "Paused" && dash.ProfileStateText.Length > 0 && dash.SongState.Length > 0);
+        Check("adaptive grid: wide, compact and stacked column choices",
+            Controls.AdaptiveGrid.Resolve(1100, 5, 140, 16, "5,1") == 5 && Controls.AdaptiveGrid.Resolve(700, 5, 140, 16, "5,1") == 1
+            && Controls.AdaptiveGrid.Resolve(1100, 3, 280, 16, "") == 3 && Controls.AdaptiveGrid.Resolve(764, 3, 280, 16, "") == 2
+            && Controls.AdaptiveGrid.Resolve(300, 4, 112, 8, "4,2") == 2);
         Check("navigation: section order", vm.Sections.Select(n => n.Label).SequenceEqual(["Dashboard", "Effects", "Profiles", "Studio", "Audio", "Settings"]));
         vm.NavigateCommand.Execute("graphics");
         Check("navigation: a tab belongs to its section", vm.ActiveSection.Key == "settings" && vm.SectionPages.Count == 5 && vm.HasSubpages);

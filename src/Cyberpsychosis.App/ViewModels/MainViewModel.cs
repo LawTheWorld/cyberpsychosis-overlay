@@ -56,6 +56,8 @@ public sealed partial class MainViewModel : ObservableObject
             new("gaming", "Game mode", new GamingModeViewModel(host)) { Section = "settings", AdvancedOnly = true },
             new("displays", "Displays", new DisplaysViewModel(host)) { Section = "settings", AdvancedOnly = true },
         ];
+        Dashboard.Attach(_allNav.Select(n => n.Page).OfType<AudioViewModel>().Single(),
+                         _allNav.Select(n => n.Page).OfType<SandevistanViewModel>().Single(), key => Navigate(key));
         _nav = BuildNav();
         _selectedNav = _nav[0];
         host.SessionStateChanged += OnSessionChanged;

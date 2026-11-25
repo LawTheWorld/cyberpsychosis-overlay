@@ -20,6 +20,16 @@ Advanced Mode or into an inspector, but they stay reachable.
 | Director events | 5 (Signal Storm L1, Window Desync L1, Neural Collapse L2, Optical Breakdown L3, Critical Overload L4). |
 | Skills | `cyberpsychosis-design` (project) and `frontend-design` are both available. |
 
+### UI 2.0 progress
+
+| Phase | State | Commit |
+|---|---|---|
+| Inventory | done | `85b1afd` |
+| Design system | done | `3923aeb` |
+| Navigation shell (six sections, tabs, status bar) | done | `92c96c9` |
+| Dashboard | done: §2.2 rows verified by `--selftest` and off-screen renders (wide, compact, 125/150 %) | this commit |
+| Effects, Profiles, Audio, Studio, Settings | pending (pages keep their pre-2.0 layout under the new styling) | — |
+
 ### Scope legend
 
 | Code | Meaning | Storage | Change call |
@@ -105,25 +115,25 @@ Each row gives: the feature; the current page › control; the setting or comman
 
 ### 2.2 Dashboard (`DashboardViewModel`)
 
-| ☐ | Feature | Current › control | Setting / command | Scope | Tier | UI 2.0 location |
+| ☑ | Feature | Current › control | Setting / command | Scope | Tier | UI 2.0 location |
 |---|---|---|---|---|---|---|
-| ☐ | Cyberpsychosis level read-out | Level number, tier, mode text, segment meter, tier scale | `CurrentLevel*`, `TierText`, `ModeText` | R | S | Dashboard › status hero |
-| ☐ | Official preset cards (4) | INTENSITY PRESETS › 4 cards (tier, summary, description, ■ ACTIVE) | `ApplyPresetCommand` → `host.ApplyProfile` | P | S | Dashboard › profile selector strip (official tiers), plus the full list on Profiles |
-| ☐ | Quick profile picker (all profiles) | QUICK CONTROLS › PROFILE combo | `SelectedProfileName` → `host.ApplyProfile` (confirms high intensity) | P | S | Dashboard › profile selector (grouped: official / creative / custom) |
-| ☐ | Master intensity ("Effect strength") | Slider 0–100 | `Experience.MasterIntensity` | P | S | Dashboard › primary area |
-| ☐ | Visual quality | Slider 0–100 | `Global.Performance.VisualQuality` | G | S | Dashboard › primary area. Canonical home: Settings › Performance. |
-| ☐ | Master frequency | Slider 0–200 (Advanced) | `Experience.MasterFrequency` | P | A | Dashboard › advanced row. Canonical: Studio › Instability. |
-| ☐ | Manual instability level | Slider (Advanced, manual mode only) | `Experience.Instability.Level` | P | A | Dashboard › advanced row |
-| ☐ | Audio on/off | "Sound effects" checkbox (**mislabelled:** it switches *all* audio) | `Audio.Enabled` | A | S | Dashboard › audio card, labelled "Audio" |
-| ☐ | Master volume | VOLUME slider | `Audio.MasterVolume` | A | S | Dashboard › audio card |
-| ☐ | Session duration | Duration chips, custom box, remaining, RESTART TIMER | `SessionDurationViewModel` → `Global.Safety.SessionLimitMinutes`, `host.RestartSessionTimer()` | G | S | Dashboard › secondary area. Canonical: Settings › Session. |
-| ☐ | Enabled / total effects | Tile (Advanced) | `EnabledEffects` / `TotalEffects` | R | A | Dashboard › status area (Simple too: a single line) |
-| ☐ | Active effect count + names | Tile, readout | `ActiveEffects`, `ActiveEffectNames` | R | A | Dashboard › status area (Simple: count + names) |
-| ☐ | Session time, anomalies spawned | Tile, readout | `SessionTime`, `TotalSpawns` | R | A | Dashboard › status area |
-| ☐ | Overlay FPS, CPU/frame, quality tier | Tiles | `Fps`, `FrameMs`, `Quality` | R | A | Dashboard › status area (FPS also in Simple) |
-| ☐ | System readout | Active profile (modified), overlay status, GPU, safety/session limit, event/pacing, context | `ProfileText`, `OverlayStatus`, `Adapter`, `SessionLimitText`, `EventText`, `PhaseText`, `ContextText` | R | A | Dashboard › status area, Advanced section |
-| ☐ | Simple-mode hint | Text pointing to Advanced Settings | — | — | S | Replaced by the shell mode switch and contextual "More in Advanced" links |
-| — | **New (requested)** | Audio mode, current song + play/pause, Sandevistan status, audio status | `Audio.Mode`, `Audio.Player`, `Engine.Stats.Sandevistan*` | A/R | S | Dashboard › secondary/status areas (read from existing VMs; no new settings) |
+| ☑ | Cyberpsychosis level read-out | Level number, tier, mode text, segment meter, tier scale | `CurrentLevel*`, `TierText`, `ModeText` | R | S | Dashboard › status hero |
+| ☑ | Official preset cards (4) | INTENSITY PRESETS › 4 cards (tier, summary, description, ■ ACTIVE) | `ApplyPresetCommand` → `host.ApplyProfile` | P | S | Dashboard › profile selector strip (official tiers), plus the full list on Profiles |
+| ☑ | Quick profile picker (all profiles) | QUICK CONTROLS › PROFILE combo | `SelectedProfileName` → `host.ApplyProfile` (confirms high intensity) | P | S | Dashboard › profile selector (grouped: official / creative / custom) |
+| ☑ | Master intensity ("Effect strength") | Slider 0–100 | `Experience.MasterIntensity` | P | S | Dashboard › primary area |
+| ☑ | Visual quality | Slider 0–100 | `Global.Performance.VisualQuality` | G | S | Dashboard › primary area. Canonical home: Settings › Performance. |
+| ☑ | Master frequency | Slider 0–200 (Advanced) | `Experience.MasterFrequency` | P | A | Dashboard › advanced row. Canonical: Studio › Instability. |
+| ☑ | Manual instability level | Slider (Advanced, manual mode only) | `Experience.Instability.Level` | P | A | Dashboard › advanced row |
+| ☑ | Audio on/off | "Sound effects" checkbox (**mislabelled:** it switches *all* audio) | `Audio.Enabled` | A | S | Dashboard › audio card, labelled "Audio" |
+| ☑ | Master volume | VOLUME slider | `Audio.MasterVolume` | A | S | Dashboard › audio card |
+| ☑ | Session duration | Duration chips, custom box, remaining, RESTART TIMER | `SessionDurationViewModel` → `Global.Safety.SessionLimitMinutes`, `host.RestartSessionTimer()` | G | S | Dashboard › secondary area. Canonical: Settings › Session. |
+| ☑ | Enabled / total effects | Tile (Advanced) | `EnabledEffects` / `TotalEffects` | R | A | Dashboard › status area (Simple too: a single line) |
+| ☑ | Active effect count + names | Tile, readout | `ActiveEffects`, `ActiveEffectNames` | R | A | Dashboard › status area (Simple: count + names) |
+| ☑ | Session time, anomalies spawned | Tile, readout | `SessionTime`, `TotalSpawns` | R | A | Dashboard › status area |
+| ☑ | Overlay FPS, CPU/frame, quality tier | Tiles | `Fps`, `FrameMs`, `Quality` | R | A | Dashboard › status area (FPS also in Simple) |
+| ☑ | System readout | Active profile (modified), overlay status, GPU, safety/session limit, event/pacing, context | `ProfileText`, `OverlayStatus`, `Adapter`, `SessionLimitText`, `EventText`, `PhaseText`, `ContextText` | R | A | Dashboard › status area, Advanced section |
+| ☑ | Simple-mode hint | Text pointing to Advanced Settings | — | — | S | Replaced by the shell mode switch and contextual "More in Advanced" links |
+| ☑ | **New (requested)** | Audio mode, current song + play/pause/next, Sandevistan status + engage + automatic toggle, audio engine status | Bound to the Audio and Sandevistan pages' own view-models (`Dashboard.Attach`) | A/P/R | S | Dashboard › Audio and Sandevistan cards, Live status |
 
 ### 2.3 Effects library (`EffectsViewModel`, `EffectCardViewModel`, `ParameterViewModel`)
 
