@@ -75,6 +75,36 @@ public sealed partial class AudioService
         return true;
     }
 
+    public async Task PreviewCandidate(string effectId, string path)
+    {
+        long generation;
+        lock (_gate)
+        {
+            if (!BeginPreview("candidate/" + effectId)) return;
+            generation = _previewGeneration;
+        }
+        try
+        {
+            var pcm = await Task.Run(() => AudioLibrary.Decode(path, out _));
+            lock (_gate)
+            {
+                if (generation != _previewGeneration) return;
+                var voice = _engine?.PreviewSample(pcm, effectId) ?? default;
+                _previewVoice = voice.Handle;
+                _previewEnd = _clock.Now + voice.Seconds;
+            }
+        }
+        catch (Exception ex)
+        {
+            lock (_gate)
+            {
+                if (generation != _previewGeneration) return;
+                StopAudioPreview();
+                _previewStatus = ex.Message;
+            }
+        }
+    }
+
     private void PollPreview()
     {
         if (_previewKey == null) return;

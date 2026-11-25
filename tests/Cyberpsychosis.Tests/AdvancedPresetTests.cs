@@ -20,7 +20,9 @@ public class AdvancedPresetTests
          PixelBleedingEffect.Id, TemporalEchoEffect.Id, DataRotEffect.Id, PhantomDiagnosticsEffect.Id,
          GhostSignalsEffect.Id, OpticalRecalibrationEffect.Id, FalseWindowEchoEffect.Id, NeuralIntrusionEffect.Id,
          NeuralFractureEffect.Id, OpticalOverloadEffect.Id, TemporalStutterEffect.Id, RealityShatterEffect.Id, CyberwareFeedbackEffect.Id,
-         SignalCascadeEffect.Id, NeuralStaticStormEffect.Id, FrameDislocationEffect.Id, DigitalAfterburnEffect.Id, PerceptionCollapseEffect.Id];
+         SignalCascadeEffect.Id, NeuralStaticStormEffect.Id, FrameDislocationEffect.Id, DigitalAfterburnEffect.Id, PerceptionCollapseEffect.Id,
+         FrameMultiplicationEffect.Id, "recursive-window-echo", "vertical-slice-conveyor", "ghost-cascade", "retinal-scan-failure",
+         "signal-inversion", "data-rain-burst", "neural-pulse-rupture", "edge-leakage", "tearing-rift", "time-skip", "phantom-focus"];
 
     [Fact]
     public void EveryRegisteredSessionBEffect_HasPresetValues()

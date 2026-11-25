@@ -36,6 +36,8 @@ public static class CreativeProfiles
             e =>
             {
                 On(e, "neural-pulse", 0.65, 1.6);
+                On(e, "neural-pulse-rupture", 0.72, 1.0);
+                On(e, "data-rain-burst", 0.65, 1.0);
                 On(e, "neural-intrusion", 0.8, 2.2);
                 On(e, "digital-noise", 0.7, 6);
                 On(e, "data-tearing", 0.75, 5);
@@ -56,6 +58,8 @@ public static class CreativeProfiles
             {
                 On(e, "sandevistan", 1.0, null, null, ("duration", 8));
                 On(e, "temporal-echo", 0.9, 5);
+                On(e, "time-skip", 0.75, 1.5);
+                On(e, "frame-multiplication", 0.8, 1.3);
                 On(e, "ghost-frames", 0.85, 4);
                 On(e, "rgb-desync", 0.85, 6);
                 On(e, "reality-desync", 0.8, 3);
@@ -79,6 +83,10 @@ public static class CreativeProfiles
                 On(e, "scanlines", 0.6, 2.5);
                 On(e, "chromatic-shockwave", 0.7, 1.2);
                 On(e, "optical-recalibration", 0.75, 2);
+                On(e, "phantom-focus", 0.75, 1.3);
+                On(e, "retinal-scan-failure", 0.7, 1.1);
+                On(e, "tearing-rift", 0.75, 1);
+                On(e, "vertical-slice-conveyor", 0.8, 1.2);
                 On(e, "pixel-bleeding", 0.6, 2);
             }),
         Make(registry, GhostProtocol,
@@ -93,6 +101,8 @@ public static class CreativeProfiles
                 On(e, "temporal-echo", 0.7, 3);
                 On(e, "false-window-echo", 0.75, 3);
                 On(e, "ghost-signals", 0.6, 1.5);
+                On(e, "ghost-cascade", 0.65, 1);
+                On(e, "recursive-window-echo", 0.66, 1);
                 On(e, "phantom-diagnostics", 0.7, 1.5);
                 On(e, "scanlines", 0.45, 1.5);
                 On(e, "peripheral", 0.5, 1.2);
@@ -108,6 +118,8 @@ public static class CreativeProfiles
             {
                 On(e, "signal-decay", 0.9, 2.5);
                 On(e, "data-rot", 0.85, 2);
+                On(e, "signal-inversion", 0.65, 1);
+                On(e, "edge-leakage", 0.68, 1.3);
                 On(e, "block-corruption", 0.8, 4, null, ("smear", 0.6));
                 On(e, "peripheral", 0.7, 2);
                 On(e, "scanlines", 0.5, 2);

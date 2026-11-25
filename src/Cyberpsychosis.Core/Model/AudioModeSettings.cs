@@ -1,5 +1,12 @@
 namespace Cyberpsychosis.Core.Model;
 
+public enum SoundReviewStatus { Review, Approved, Disabled }
+public enum SoundMoment { Activation, Escalation, Peak, Collapse, Recovery }
+
+/// <summary>One entry in the global, local-only sound review manifest. Approval points at a private imported copy.</summary>
+public sealed record EffectSoundReview(string CandidatePath = "", string ClipId = "",
+    SoundReviewStatus Status = SoundReviewStatus.Review, double Frequency = 1, SoundMoment Moment = SoundMoment.Activation);
+
 /// <summary>Which sources the app mixes. Switchable live; independent of the master on/off switch.</summary>
 public enum AudioMode
 {
@@ -258,7 +265,7 @@ public enum RepeatMode { Off, Track, Playlist }
 public sealed class MusicPlayerSettings
 {
     /// <summary>Name of the last selected playlist (file in %APPDATA%\Cyberpsychosis\playlists).</summary>
-    public string LastPlaylist { get; set; } = "";
+    public string LastPlaylist { get; set; } = "Default";
     public int LastTrackIndex { get; set; }
     public bool Shuffle { get; set; }
     public RepeatMode Repeat { get; set; } = RepeatMode.Playlist;

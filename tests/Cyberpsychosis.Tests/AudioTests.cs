@@ -272,7 +272,7 @@ public class AudioEngineTests
     [Fact]
     public void Atmosphere_OnlyPlaysDuringASession()
     {
-        var (e, _) = Create(s => s.Atmosphere = true);
+        var (e, _) = Create(s => { s.Mode = AudioMode.EffectsOnly; s.Atmosphere = true; });
         var buf = new float[4800];
         e.Mixer.Read(buf, 0, buf.Length);
         Assert.Equal(0, e.Mixer.ActiveVoices);
@@ -282,6 +282,41 @@ public class AudioEngineTests
         e.Stop();
         for (var i = 0; i < 20; i++) e.Mixer.Read(buf, 0, buf.Length);
         Assert.Equal(0, e.Mixer.ActiveVoices);
+    }
+
+    [Fact]
+    public void CandidateApprovalIsPerEffectAndAReviewFileIsNeverResolvedForPlayback()
+    {
+        const string id = "frame-multiplication";
+        const string cue = "temporal-desync";
+        var engine = new AudioEngine(Bank, new ManualAudioClock(), 7);
+        var settings = new GlobalAudioSettings { Enabled = true };
+        var review = new EffectSoundReview("candidate.mp3", "private-clip", Moment: SoundMoment.Peak);
+        settings.SoundReviews[id] = review;
+        var resolves = 0;
+        float[]? Resolve(string clip)
+        {
+            Assert.Equal("private-clip", clip);
+            resolves++;
+            return new float[48000];
+        }
+        engine.ApplySettings(settings, Resolve);
+        Assert.Equal(0, resolves);
+        Assert.Equal(TriggerResult.Muted, engine.Trigger(cue, id));
+        settings.SoundReviews[id] = review with { Status = SoundReviewStatus.Approved };
+        engine.ApplySettings(settings, Resolve);
+        Assert.Equal(1, resolves);
+        Assert.Equal(TriggerResult.Played, engine.Trigger(cue, id, moment: SoundMoment.Peak));
+        Assert.Equal(TriggerResult.Cooldown, engine.Trigger(cue, id, moment: SoundMoment.Peak));
+        Assert.Equal(1, resolves); // no file lookup from an effect callback
+        settings.SoundReviews[id] = review with { Status = SoundReviewStatus.Disabled };
+        engine.ApplySettings(settings, Resolve);
+        Assert.Equal(TriggerResult.Muted, engine.Trigger(cue, id, preview: true, moment: SoundMoment.Peak));
+        Assert.Equal(TriggerResult.Played, engine.Trigger(cue, "temporal-echo", preview: true));
+        engine.EmergencyStop();
+        var block = new float[1024];
+        engine.Mixer.Read(block, 0, block.Length);
+        Assert.All(block, x => Assert.Equal(0, x));
     }
 
     [Fact]

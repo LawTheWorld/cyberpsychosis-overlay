@@ -194,6 +194,7 @@ public sealed class SettingsStore
         if (s.SchemaVersion < 5)
         {
             if (s.Experience.LegacyAudio is { } legacy) s.Audio = legacy.Clone();
+            else if (s.SchemaVersion < 4) s.Audio = new GlobalAudioSettings { Mode = AudioMode.EffectsOnly };
             s.Audio ??= new GlobalAudioSettings();
             if (g.LegacyAudioOutput is { } o) s.Audio.Output = o.Clone();
             if (g.LegacyMusic is { } m) s.Audio.Player = m.Clone();

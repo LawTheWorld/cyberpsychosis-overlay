@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Cyberpsychosis.Core.Effects;
+using Cyberpsychosis.Core.Model;
 using Cyberpsychosis.Core.Instability;
 using Cyberpsychosis.Core.Rendering;
 using Cyberpsychosis.Core.Safety;
@@ -27,6 +28,9 @@ public readonly record struct EngineCommand(EngineCommandKind Kind, string? Effe
 public interface IAudioEventSink
 {
     void EffectStarted(string effectId, float pan, bool preview);
+    SoundMoment CueMoment(string id) => SoundMoment.Activation;
+    void EffectMoment(string id, SoundMoment moment, float pan, bool preview) { }
+    void EffectPreviewsStopped() { }
     void EpisodeStarted(string episodeId, int complexity);
     void EpisodeEnded();
     void DirectorEventStarted(string name);
@@ -294,7 +298,13 @@ public sealed class EffectEngine
             if (cfg is null || (!AllowScreenWideNow && cfg.Metadata.ScreenWide && !inst.IsPreview && !inst.Cancelled && inst.Id != SandevistanEffect.Id)
                 || (!_config.AllowScreenWide && cfg.Metadata.ScreenWide && !inst.Cancelled)) inst.Cancel();
             else if (!inst.IsPreview && !cfg.Enabled && !inst.Cancelled) inst.Cancel();
+            var moment = !inst.Cancelled && cfg is not null ? Audio?.CueMoment(inst.Id) ?? SoundMoment.Activation : SoundMoment.Activation;
+            var pendingCue = moment != SoundMoment.Activation;
+            var strength = pendingCue ? Math.Clamp((inst.IsPreview ? cfg!.ConfiguredStrength : EffectiveStrengthOf(cfg!)) * inst.StrengthScale, 0, 1) : 0;
+            pendingCue = pendingCue && !inst.ReachedSoundMoment(moment, cfg!, strength);
             inst.Advance(dt, (cfg?.Speed ?? 1) * speedScale * (inst is ITimeScaleExempt ? 1 : _timeScale));
+            if (pendingCue && inst.ReachedSoundMoment(moment, cfg!, strength) && SurfaceExists(surfaces, inst.Surface))
+                Audio?.EffectMoment(inst.Id, moment, PanFor(inst), inst.IsPreview);
             if (inst.IsFinished || !SurfaceExists(surfaces, inst.Surface)) _instances.RemoveAt(i);
         }
 
@@ -401,6 +411,7 @@ public sealed class EffectEngine
             case EngineCommandKind.StopPreview:
                 _pendingPreviews.Clear();
                 foreach (var i in _instances) if (i.IsPreview) i.Cancel();
+                Audio?.EffectPreviewsStopped();
                 break;
             case EngineCommandKind.Preview:
                 StartPreview(cmd.EffectId, cmd.SurfaceDevice, surfaces);

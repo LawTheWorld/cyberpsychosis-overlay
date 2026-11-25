@@ -35,5 +35,7 @@ public static class AdvancedEffects
         r.Register(new NeuralStaticStormEffect());
         r.Register(new FrameDislocationEffect());
         r.Register(new PerceptionCollapseEffect());
+        r.Register(new FrameMultiplicationEffect());
+        foreach (var effect in RegionSignalEffect.All) r.Register(effect);
     }
 }

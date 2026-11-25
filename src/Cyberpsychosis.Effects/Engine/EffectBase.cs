@@ -1,5 +1,6 @@
 using System.Numerics;
 using Cyberpsychosis.Core.Effects;
+using Cyberpsychosis.Core.Model;
 using Cyberpsychosis.Core.Rendering;
 using Cyberpsychosis.Core.Safety;
 using Cyberpsychosis.Core.Util;
@@ -102,6 +103,12 @@ public abstract class EffectInstance
 
     /// <summary>Normalised progress 0..1.</summary>
     public double Progress => Math.Clamp(Age / Duration, 0, 1);
+
+    public virtual bool ReachedSoundMoment(SoundMoment moment, ResolvedEffectConfig cfg, double strength) => moment switch
+    {
+        SoundMoment.Escalation => Progress >= 0.16, SoundMoment.Peak => Progress >= 0.50,
+        SoundMoment.Collapse => Progress >= 0.75, SoundMoment.Recovery => Progress >= 0.92, _ => true,
+    };
 
     /// <summary>Fade envelope (0..1) with a minimum fade time for large-area instances.</summary>
     public double Envelope

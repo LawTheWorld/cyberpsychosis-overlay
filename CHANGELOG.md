@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added twelve frame, optical and signal effects with per-monitor previews, advanced controls and profile automation. Frame Multiplication uses the generated-content fallback on this branch.
+- Added local approval, replacement, preview, volume, sound frequency and animation timing for expansion sounds in Advanced Audio Studio. Supplied candidates stay in a separate local review folder. Approved samples use the effects bus.
+- New global settings select Hybrid and the machine's Default playlist. The master audio switch still starts off. Saved audio modes and named playlists take precedence.
+
 ## v0.11.0-beta.2 — Session playback and breakdown mixing
 
 Start Effects plays the selected song in music-enabled modes. Pause holds the position, and Stop Effects holds music unless independent playback is enabled. Audio previews share one cancellable transport. Dynamic mixing can bring the ambience forward during major breakdowns and restore the saved mix. Profiles now has independent scrollable library and details panes.

@@ -125,6 +125,7 @@ public sealed class EffectMetadata
     public required EffectCategory Category { get; init; }
     public required IReadOnlyList<ParameterDescriptor> Parameters { get; init; }
     public bool DefaultEnabled { get; init; } = true;
+    public bool SupportsSoundReview { get; init; }
     /// <summary>Covers a whole display; subject to the "allow screen-wide effects" safety switch.</summary>
     public bool ScreenWide { get; init; }
     /// <summary>The scheduler will not spawn this effect below this instability level (previews ignore it).</summary>

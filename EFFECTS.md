@@ -1,5 +1,25 @@
 # Effects
 
+## Frame and signal effects
+
+X23 **Frame Multiplication** repeats a generated skyline down and to the right by default. Each copy has the same source coordinates and seed. Its sample time can lag the preceding copy. In Advanced Settings, set scale to 100%, temporal delay and jitter to zero, and choose a direction to compare identical copies. Increase spacing to separate the images or decrease it to overlap them. Retract pulls the stack back together. Snap closes the stack near the end of its safety fade. Each instance submits at most 18 quads through the shared batch. This build has no Windows Graphics Capture source and samples no desktop pixels.
+
+| Effect | Visible action |
+| --- | --- |
+| Recursive Window Echo | A generated scene nests inside successively smaller frames. |
+| Vertical Slice Conveyor | Independent columns carry cropped portions of the same scene. |
+| Ghost Cascade | Five staggered silhouettes shed pieces along a diagonal. |
+| Retinal Scan Failure | A drifting scan crosses a segmented calibration ring and diagnostic marks. |
+| Signal Inversion | Moving bands reverse the channels of a generated image. |
+| Data Rain Burst | Uneven columns of fragmented glyphs fall in short packets. |
+| Neural Pulse Rupture | A broken wave and ticks expand from the configured origin. |
+| Edge Leakage | Short trails escape a tracked or synthetic region edge. |
+| Tearing Rift | A jagged seam exposes displaced image fragments and a second branch. |
+| Time Skip | Strips of the generated scene hold, jump and realign. |
+| Phantom Focus | A local lens loses focus while chromatic edges and focus brackets drift. |
+
+The Effects Library provides search, category filters, per-display preview and Stop Preview. The timeline and custom episode editor use the same registered IDs as the scheduler. Visual Quality controls rendering independently of the strength and frequency saved in the profile.
+
 Every effect exposes, in the Effects Library: enable, **strength**, **frequency** (on the card), and
 under *Advanced*: **duration**, **cooldown**, **opacity**, **speed**, **primary/secondary colour** and
 effect-specific settings. All changes apply live. Effective strength = strength × master intensity;

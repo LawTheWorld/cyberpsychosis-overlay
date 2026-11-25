@@ -1,5 +1,9 @@
 # Roadmap
 
+## Frame and signal expansion
+
+The twelve synthetic effects and global sound-candidate review controls are implemented. The generation metadata and hashes are in `audio-review/effect-candidates.json`. Listening approval, live multi-monitor testing and desktop-content reproduction remain open. Current visual evidence is from offscreen D3D rendering.
+
 ## v0.11 global audio
 
 Schema 5 moves audio out of visual profiles. The player uses global playlist preferences. All three takeover styles and reactive volume now drive the music and ambience buses. The packaged player continued across all six profile switches and reopened the audio device during playback. The desktop release check passed on one 1080p display, including click-through and emergency stop. Human listening, mixed-DPI hardware and physical device removal remain open.

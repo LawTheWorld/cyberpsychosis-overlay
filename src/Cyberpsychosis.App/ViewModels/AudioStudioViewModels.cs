@@ -580,6 +580,7 @@ public sealed partial class AudioViewModel
             OnPropertyChanged(nameof(TakeoverLabel));
             OnPropertyChanged(nameof(BreakdownLabel));
             foreach (var row in Categories) row.RefreshPreview();
+            foreach (var row in EffectVolumes) row.RefreshPreview();
             foreach (var row in Cues) row.RefreshPreview();
             foreach (var row in Processors) row.RefreshAll();
         }

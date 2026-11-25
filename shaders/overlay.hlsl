@@ -117,8 +117,31 @@ uint GlyphBit(float2 uv, float4 P)
     return gy < 4u ? (bitsA >> (gy * 5u + gx)) & 1u : (bitsB >> ((gy - 4u) * 5u + gx)) & 1u;
 }
 
+// A generated skyline for capture-free frame effects. The same UV, seed and
+// sample time always identify the same source pixel, independent of placement.
+float3 SyntheticFrame(float2 uv, float seed, float t, float detail)
+{
+    float x = uv.x + frac(seed * 0.013) + 0.014 * sin(t);
+    float3 sky = lerp(float3(0.09, 0.14, 0.29), float3(0.85, 0.39, 0.34), saturate(uv.y * 1.5));
+    float sun = length((uv - float2(0.68, 0.31)) * float2(1.6, 1));
+    sky += float3(0.46, 0.38, 0.19) * (1 - smoothstep(0.12, 0.13, sun));
+    [unroll] for (int layer = 0; layer < 2; layer++)
+    {
+        float column = x * (23 - layer * 12);
+        float id = floor(column);
+        float top = 0.32 + layer * 0.11 + 0.37 * Hash2(float2(id, layer), seed);
+        float mask = smoothstep(top, top + 0.005, uv.y);
+        float2 pane = frac(float2(column * 5, uv.y * 43));
+        float lit = step(0.52, Hash2(floor(float2(column * 5, uv.y * 43)), seed));
+        float glass = smoothstep(0.16, 0.34, pane.x) * (1 - smoothstep(0.45, 0.7, pane.y));
+        float3 tower = lerp(float3(0.19, 0.23, 0.37), float3(0.04, 0.10, 0.16), layer);
+        sky = lerp(sky, tower + detail * lit * glass * float3(0.34, 0.65, 0.63), mask);
+    }
+    return saturate(sky);
+}
+
 // Pattern for one sample position. Returns straight colour + coverage alpha.
-float4 Shade(Instance it, int mode, float2 lp, float2 size)
+float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
 {
     float seed = it.P2.y;
     float t = it.P2.w;
@@ -126,6 +149,170 @@ float4 Shade(Instance it, int mode, float2 lp, float2 size)
     float3 col = it.Color.rgb;
     float a = 1.0;
 
+    [branch] switch (mode)
+    {
+    case 14: // Recursive Window Echo
+    {
+        float2 p = uv;
+        float lag = 0;
+        [unroll] for (int k = 0; k < 5; k++)
+        {
+            float2 inset = (p - float2(0.32, 0.18)) / 0.61;
+            if (any(inset < 0) || any(inset > 1)) break;
+            lag += 0.12;
+            p = inset;
+        }
+        col = SyntheticFrame(p, seed, t - lag, it.P.y);
+        if (p.y < 0.075) col = lerp(float3(0.08,0.18,0.22), float3(0.48,0.93,0.85), step(p.x,0.09));
+        break;
+    }
+    case 15: // Vertical Slice Conveyor
+    {
+        float columns = floor(9 + 18 * it.P.y);
+        float column = floor(uv.x * columns);
+        float offset = sin(t * (1 + Hash2(float2(column,0),seed)) + column * 1.7) * 0.38 * it.P.x;
+        float2 p = uv + float2(0, offset);
+        a = smoothstep(0,0.025,min(p.y,1-p.y));
+        col = SyntheticFrame(saturate(p),seed,t,it.P.y);
+        break;
+    }
+    case 16: // Ghost Cascade
+    {
+        col = float3(0.30,0.88,0.94);
+        a = 0;
+        [unroll] for (int k = 0; k < 5; k++)
+        {
+            float2 p = (uv - k * float2(0.101,0.064)) / float2(0.58,0.68);
+            float ridge = 0.38 + 0.23 * Hash2(float2(floor(p.x*18 + sin(t-k*0.13)),0),seed);
+            float cut = Hash2(floor(p * float2(41,26)),seed + k);
+            if (all(p >= 0) && all(p <= 1) && cut > k*0.135)
+                a = max(a, exp(-abs(p.y-ridge)*23) * (1-k*0.13));
+        }
+        break;
+    }
+    case 17: // Retinal Scan Failure
+    {
+        float2 d = (uv-0.5)*float2(size.x/size.y,1);
+        float radius = length(d);
+        float angle = atan2(d.y,d.x);
+        float scan = frac(t*0.78 + 0.035*sin(floor(t*7)));
+        float ticks = step(0.58,frac(angle*10.2));
+        float rim = exp(-abs(radius - 0.31 - 0.014*sin(angle*3+t*4))*200);
+        float beam = exp(-abs(uv.y-scan)*60) * smoothstep(0.39,0.34,radius);
+        float ruler = ticks * step(0.36,radius)*step(radius,0.38);
+        float2 tag = (uv-float2(0.56,0.19))*float2(44,92);
+        float marks = all(tag >= 0) && all(tag < float2(7,3)) ?
+            step(0.35, Hash2(floor(tag), seed + floor(t*3))) * step(frac(tag.x),0.77) : 0;
+        a = saturate(rim+beam+ruler+marks);
+        col = lerp(float3(0.23,0.95,0.77),float3(1,0.44,0.29),beam);
+        break;
+    }
+    case 18: // Signal Inversion
+    {
+        float band = sin(uv.y*16+t*4 + 0.6*sin(uv.x*5));
+        float zone = smoothstep(-0.35,0.35,band);
+        float3 source = SyntheticFrame(uv+float2(0.04*zone*it.P.x,0),seed,t,it.P.y);
+        col = lerp(source,1-source.brg,zone);
+        a = 0.25+0.7*zone;
+        break;
+    }
+    case 19: // Data Rain Burst
+    {
+        float2 grid = float2(24+floor(it.P.y*19),24);
+        float column = floor(uv.x * grid.x);
+        float speed = 0.55 + Hash2(float2(column,0),seed);
+        float2 p = uv*grid - float2(0,t*11*speed);
+        float packet = frac(uv.y*0.85 - t*speed + Hash2(float2(column,1),seed));
+        float2 bit = floor(frac(p)*float2(5,7));
+        float bits = Hash2(bit + floor(p)*13,seed);
+        a = smoothstep(0.51,0.62,bits)*step(frac(p.x),0.86)*smoothstep(0.47,0.96,packet);
+        col = lerp(float3(0.21,0.51,0.99),float3(1,0.69,0.28),step(0.92,packet));
+        break;
+    }
+    case 20: // Neural Pulse Rupture
+    {
+        float2 d = (uv-it.P.zw)*float2(size.x/size.y,1);
+        float angle = atan2(d.y,d.x);
+        float wave = frac(t*0.9);
+        float r = length(d)+0.036*sin(7*angle+t)+0.023*cos(11*angle);
+        float delta = abs(r-wave*0.68);
+        float ticks = step(0.73,frac(angle*13+wave));
+        a = saturate(exp(-delta*88) + ticks*exp(-abs(delta-0.05)*42));
+        col = lerp(float3(0.99,0.24,0.39),float3(0.95,0.74,0.32),ticks);
+        break;
+    }
+    case 21: // Edge Leakage
+    {
+        if (it.P.z >= 3) uv = uv.yx;
+        if (it.P.z == 2 || it.P.z == 4) uv.x = 1 - uv.x;
+        float row = floor(uv.y*(28+20*it.P.y));
+        float lengthX = 0.17 + 0.8*Hash2(float2(row,0),seed)*(.72+.28*sin(t*3+row));
+        float tail = saturate(1-abs(uv.x-0.25)/lengthX);
+        float gap = Hash2(float2(floor(uv.x*29),row),seed);
+        a = tail*step(0.22,gap)*step(0.37,frac(uv.y*(28+20*it.P.y)));
+        col = SyntheticFrame(float2(0.65+uv.x*0.18,uv.y),seed,t,it.P.y) + float3(0.05,0.26,0.32)*tail;
+        break;
+    }
+    case 22: // Tearing Rift
+    {
+        float seam = 0.12+0.72*uv.x+0.052*sin(uv.x*27+t)+0.024*sin(uv.x*79-t*2);
+        float aperture = 0.13*sin(uv.x*3.14159)*(.35+.65*abs(sin(t*2)))*it.P.x;
+        float dist = abs(uv.y-seam);
+        float lip = exp(-abs(dist-aperture)*230);
+        float splitLip = exp(-abs(uv.y-seam+0.09*sin(uv.x*9))*160)*step(0.52,uv.x);
+        col = lerp(SyntheticFrame(frac(uv+float2(0.27,0.35)),seed,t,it.P.y),float3(1,0.46,0.31),lip);
+        a = saturate(smoothstep(aperture+0.003,aperture,dist)+lip+splitLip);
+        break;
+    }
+    case 23: // Time Skip
+    {
+        float row = floor(uv.y*9);
+        float clock = t*3+row*0.23;
+        float hold = floor(clock)/3;
+        float slip = (frac(clock)-0.5)*step(0.43,Hash2(float2(row,floor(t*3)),seed));
+        col = SyntheticFrame(frac(uv+float2(slip*0.38*it.P.x,0)),seed,hold,it.P.y);
+        a = 0.4+abs(slip);
+        break;
+    }
+    case 24: // Phantom Focus
+    {
+        float2 d = (uv-0.5)*float2(size.x/size.y,1);
+        float r = length(d);
+        float shift = (0.004+0.018*abs(sin(t*2.1)))*it.P.x;
+        float3 focus = SyntheticFrame(uv,seed,t,it.P.y)*0.2;
+        [unroll] for (int k=0; k<4; k++)
+        {
+            float2 dp = float2(cos(k*1.5708),sin(k*1.5708))*shift;
+            focus += SyntheticFrame(uv+dp,seed,t,it.P.y)*0.2;
+        }
+        focus.r = lerp(focus.r,SyntheticFrame(uv+float2(shift,0),seed,t,it.P.y).r,0.5);
+        float bracket = exp(-abs(max(abs(d.x),abs(d.y))-0.25-shift)*220)*step(0.17,min(abs(d.x),abs(d.y)));
+        col = lerp(focus,float3(0.41,1,0.78),bracket);
+        a = smoothstep(0.48,0.34,r);
+        break;
+    }
+    case 13:
+    {
+        float2 shift = float2(it.P.x / size.x, 0);
+        col = SyntheticFrame(uv, seed, t, it.P.y);
+        if (it.P.x > 0.01)
+        {
+            col.r = SyntheticFrame(uv + shift, seed, t, it.P.y).r;
+            col.b = SyntheticFrame(uv - shift, seed, t, it.P.y).b;
+        }
+        break;
+    }
+    }
+    return float4(col,a);
+}
+
+float4 Shade(Instance it, int mode, float2 lp, float2 size)
+{
+    float seed = it.P2.y;
+    float t = it.P2.w;
+    float2 uv = lp / size;
+    float3 col = it.Color.rgb;
+    float a = 1;
     [branch] switch (mode)
     {
     case 0: // Solid with optional feather (P.x px)
@@ -396,6 +583,12 @@ float4 PSMain(VSOut i) : SV_Target
     {
         col = 0;
         a = 0;
+    }
+    else if (mode >= 13)
+    {
+        float4 region = ShadeRegion(it, mode, lp, size);
+        col = region.rgb;
+        a = region.a;
     }
     else if (Supersampled(mode) && taps > 1)
     {

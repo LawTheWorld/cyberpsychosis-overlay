@@ -54,6 +54,18 @@ public enum ShaderMode
     Shards = 11,
     /// <summary>Directional chromatic motion streak with a bright head and a soft cross profile.</summary>
     Streak = 12,
+    SyntheticFrame = 13,
+    RecursiveWindowEcho = 14,
+    VerticalSliceConveyor = 15,
+    GhostCascade = 16,
+    RetinalScanFailure = 17,
+    SignalInversion = 18,
+    DataRainBurst = 19,
+    NeuralPulseRupture = 20,
+    EdgeLeakage = 21,
+    TearingRift = 22,
+    TimeSkip = 23,
+    PhantomFocus = 24,
 }
 
 /// <summary>

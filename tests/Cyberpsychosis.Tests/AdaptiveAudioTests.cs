@@ -847,7 +847,7 @@ public class AdaptiveSettingsTests
         Assert.Empty(a.Distortion.Disabled);
         Assert.Equal(3.5, a.Takeover.Cinematic.SpotlightSeconds);
         Assert.Empty(a.Reactive.Reactions);
-        Assert.Equal("", a.Player.LastPlaylist);
+        Assert.Equal("Default", a.Player.LastPlaylist);
     }
 
     [Fact]

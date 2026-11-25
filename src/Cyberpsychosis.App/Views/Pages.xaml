@@ -1614,7 +1614,24 @@
                         <ItemsControl ItemsSource="{Binding EffectVolumes}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <c:SliderRow Label="{Binding Name}" Value="{Binding Volume}" Minimum="0" Maximum="150" Unit=" %" LabelWidth="230" Hint="{Binding Cue}"/>
+                                    <StackPanel>
+                                        <c:SliderRow Label="{Binding Name}" Value="{Binding Volume}" Minimum="0" Maximum="150" Unit=" %" LabelWidth="230" Hint="{Binding Cue}"/>
+                                        <Expander Header="Sound candidate and timing" Visibility="{Binding SupportsReview, Converter={StaticResource BoolVis}}">
+                                            <StackPanel Margin="8,4,0,8">
+                                                <TextBlock Text="{Binding Candidate}" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Approval}" Style="{StaticResource T.Mono}"/>
+                                                <WrapPanel>
+                                                    <Button Content="Choose / replace" Command="{Binding ReplaceCommand}"/>
+                                                    <Button Content="{Binding PreviewLabel}" Command="{Binding PreviewCandidateCommand}" IsEnabled="{Binding HasCandidate}"/>
+                                                    <Button Content="Approve" Command="{Binding ApproveCommand}" IsEnabled="{Binding HasCandidate}"/>
+                                                    <Button Content="Disable" Command="{Binding DisableCommand}"/>
+                                                </WrapPanel>
+                                                <c:SliderRow Label="Sound frequency" Value="{Binding Chance}" Minimum="0" Maximum="100" Unit=" %"/>
+                                                <TextBlock Text="Play sound at"/>
+                                                <ComboBox ItemsSource="{Binding Moments}" SelectedItem="{Binding Moment}" AutomationProperties.Name="Sound timing"/>
+                                            </StackPanel>
+                                        </Expander>
+                                    </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

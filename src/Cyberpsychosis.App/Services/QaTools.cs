@@ -382,6 +382,16 @@ public static class QaTools
         Check("sound pack generated", host.Audio.Ready && synthCount == Audio.SoundBank.Recipes.Count);
         Check("bundled sound library loaded", host.Audio.LibraryAvailable && libCount >= 35 && host.Audio.LibraryProblems.Count == 0);
         Check("audio is off by default (new install)", !new Core.Model.AppSettings().Audio.Enabled);
+        Check("fresh global audio selects Hybrid", new Core.Model.AppSettings().Audio.Mode == Core.Model.AudioMode.Hybrid);
+        Check("all twelve expansion effects have review controls", audio.EffectVolumes.Count(row => row.SupportsReview) == 12);
+        foreach (var definition in host.Registry.All.Where(d => d.Metadata.SupportsSoundReview))
+        {
+            var path = host.Audio.Library.ReviewPath(definition.Metadata.Id);
+            if (path.Length == 0) continue;
+            var pcm = AudioLibrary.Decode(path, out var seconds);
+            Check($"local sound candidate decodes: {definition.Metadata.Name}",
+                seconds > 0 && seconds <= AudioLibrary.MaxSeconds && pcm.Length > 4 && pcm.All(float.IsFinite));
+        }
         Check("built-in profiles carry no audio", host.Profiles.GetBuiltIns().All(p => p.Experience.LegacyAudio is null));
         audio.OnNavigatedTo();
         var savedPack = audio.S.SoundPack;

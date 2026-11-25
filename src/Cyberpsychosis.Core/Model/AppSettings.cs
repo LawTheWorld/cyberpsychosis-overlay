@@ -162,7 +162,7 @@ public sealed class EffectSettings
 /// volume; a limiter keeps output below −1 dBFS. Windows' own volume is never changed — all gain is applied inside the
 /// app's mixer. Runtime automation (ducking, takeovers, Sandevistan) is layered on top and never written here.
 /// </summary>
-public sealed class GlobalAudioSettings
+public sealed class GlobalAudioSettings : IJsonOnDeserializing
 {
     public bool Enabled { get; set; }
     /// <summary>0..1 (linear gain of the app's mix).</summary>
@@ -184,10 +184,13 @@ public sealed class GlobalAudioSettings
     public Dictionary<string, double> CategoryVolumes { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Effect id → volume 0..1.5 (missing = 1; 0 silences that effect's sound).</summary>
     public Dictionary<string, double> EffectVolumes { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, EffectSoundReview> SoundReviews { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Cue id → imported clip id (replaces the generated sound for that cue).</summary>
     public Dictionary<string, string> CueAssignments { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Which sources play (effects only / adaptive ambience / custom music / hybrid / muted).</summary>
-    public AudioMode Mode { get; set; } = AudioMode.EffectsOnly;
+    public AudioMode Mode { get; set; } = AudioMode.Hybrid;
+    // Settings written before audio modes existed played only effect sounds.
+    void IJsonOnDeserializing.OnDeserializing() => Mode = AudioMode.EffectsOnly;
     /// <summary>Bus levels and ducking for the hybrid mixer.</summary>
     public AudioMixSettings Mix { get; set; } = new();
     /// <summary>Adaptive ambient soundtrack behaviour.</summary>
@@ -216,6 +219,7 @@ public sealed class GlobalAudioSettings
         Output = (Output ?? new()).Clone(), Player = (Player ?? new()).Clone(), AmbientTracks = (AmbientTracks ?? new()).Clone(),
         CategoryVolumes = new(CategoryVolumes ?? new(), StringComparer.Ordinal),
         EffectVolumes = new(EffectVolumes ?? new(), StringComparer.Ordinal),
+        SoundReviews = new(SoundReviews ?? new(), StringComparer.Ordinal),
         CueAssignments = new(CueAssignments ?? new(), StringComparer.Ordinal),
     };
 
@@ -229,6 +233,8 @@ public sealed class GlobalAudioSettings
         SoundPack = string.IsNullOrWhiteSpace(SoundPack) ? "original" : SoundPack;
         CategoryVolumes = new((CategoryVolumes ?? new()).Where(kv => kv.Key is not null).ToDictionary(kv => kv.Key, kv => C(kv.Value, 0, 1.5, 1)), StringComparer.Ordinal);
         EffectVolumes = new((EffectVolumes ?? new()).Where(kv => kv.Key is not null).ToDictionary(kv => kv.Key, kv => C(kv.Value, 0, 1.5, 1)), StringComparer.Ordinal);
+        SoundReviews = (SoundReviews ?? new()).Where(kv => kv.Value is not null).ToDictionary(kv => kv.Key,
+            kv => kv.Value with { Frequency = C(kv.Value.Frequency, 0, 1, 1) }, StringComparer.Ordinal);
         CueAssignments = new((CueAssignments ?? new()).Where(kv => kv.Key is not null && !string.IsNullOrWhiteSpace(kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal);
         if (!Enum.IsDefined(Mode)) Mode = AudioMode.EffectsOnly;
         Mix = (Mix ?? new()).Sanitize();

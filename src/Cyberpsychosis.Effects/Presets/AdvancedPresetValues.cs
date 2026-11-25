@@ -20,9 +20,20 @@ public static class AdvancedPresetValues
     /// <summary>Writes this tier's values for every Session B effect into <paramref name="e"/>. Returns false for an unknown name.</summary>
     public static bool Apply(string presetName, ExperienceSettings e)
     {
+        if (Names.Contains(presetName))
+        {
+            var high = presetName is High or Cyberpsycho;
+            foreach (var effect in RegionSignalEffect.All)
+            {
+                var id = effect.Metadata.Id;
+                Set(e, id, high || (presetName == Medium && id is "retinal-scan-failure" or "ghost-cascade"),
+                    presetName == Cyberpsycho ? 0.9 : high ? 0.72 : 0.45, high ? 1.1 : 0.5);
+            }
+        }
         switch (presetName)
         {
             case Low:
+                Set(e, FrameMultiplicationEffect.Id, false, 0.3, 0.4, 1.6, ("copies", 4));
                 Set(e, SandevistanEffect.Id, false, 0.55, null, 5, ("trails", 3), ("trailSpread", 14)); // LOW: no screen-wide effects (user can enable)
                 Set(e, RealityDesyncEffect.Id, true, 0.3, 1.0, 1.2, ("bands", 5), ("displacement", 20), ("drift", 0.9));
                 Set(e, SignalDecayEffect.Id, true, 0.3, 0.6, 2.5, ("size", 0.2), ("blockiness", 12));
@@ -49,6 +60,7 @@ public static class AdvancedPresetValues
                 Set(e, PerceptionCollapseEffect.Id, false, 0.3, 0.2, 2.5, ("survive", 0.6), ("steps", 3));
                 return true;
             case Medium:
+                Set(e, FrameMultiplicationEffect.Id, true, 0.5, 0.8, 2.2, ("copies", 7));
                 Set(e, SandevistanEffect.Id, true, 0.7, null, 6, ("trails", 4), ("trailSpread", 20));
                 Set(e, RealityDesyncEffect.Id, true, 0.5, 2.5, 1.6, ("bands", 7), ("displacement", 40));
                 Set(e, SignalDecayEffect.Id, true, 0.45, 1.2, 3.2, ("size", 0.3), ("blockiness", 18));
@@ -74,6 +86,7 @@ public static class AdvancedPresetValues
                 Set(e, PerceptionCollapseEffect.Id, true, 0.45, 0.3, 2.8, ("survive", 0.5), ("steps", 4));
                 return true;
             case High:
+                Set(e, FrameMultiplicationEffect.Id, true, 0.75, 1.4, 2.5, ("copies", 10));
                 Set(e, SandevistanEffect.Id, true, 0.85, null, 7, ("trails", 6), ("trailSpread", 28));
                 Set(e, RealityDesyncEffect.Id, true, 0.75, 5, 1.8, ("bands", 10), ("displacement", 80), ("drift", 0.6));
                 Set(e, SignalDecayEffect.Id, true, 0.65, 2, 3.5, ("size", 0.4), ("blockiness", 26));
@@ -99,6 +112,7 @@ public static class AdvancedPresetValues
                 Set(e, PerceptionCollapseEffect.Id, true, 0.6, 0.5, 3.0, ("survive", 0.42), ("steps", 5));
                 return true;
             case Cyberpsycho:
+                Set(e, FrameMultiplicationEffect.Id, true, 0.95, 2, 2.8, ("copies", 14));
                 Set(e, SandevistanEffect.Id, true, 1.0, null, 8, ("trails", 8), ("trailSpread", 36));
                 Set(e, RealityDesyncEffect.Id, true, 0.95, 8, 2.0, ("bands", 14), ("displacement", 140), ("drift", 0.45));
                 Set(e, SignalDecayEffect.Id, true, 0.85, 3, 4, ("size", 0.5), ("blockiness", 34));

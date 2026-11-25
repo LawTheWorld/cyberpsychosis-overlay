@@ -1,5 +1,7 @@
 # Presets
 
+Frame Multiplication is off in LOW. MEDIUM, HIGH and CYBERPSYCHO use 7, 10 and 14 copies. MEDIUM also includes Ghost Cascade and Retinal Scan Failure. HIGH and CYBERPSYCHO enable the full expansion. Creative profiles select effects by theme. Previously saved custom profiles gain disabled entries for new effects when first normalized.
+
 CYBERPSYCHOSIS ships exactly four official intensity presets, defined in
 `src/Cyberpsychosis.Effects/Presets/BuiltInPresets.cs`. They are read-only:
 

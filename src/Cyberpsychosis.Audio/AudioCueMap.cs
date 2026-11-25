@@ -67,6 +67,18 @@ public static class AudioCueMap
         ["neural-static-storm"] = "neural-interference",
         ["frame-dislocation"] = "glitch-burst",
         ["perception-collapse"] = "breakdown",
+        ["frame-multiplication"] = "temporal-desync",
+        ["recursive-window-echo"] = "temporal-desync",
+        ["vertical-slice-conveyor"] = "glitch-burst",
+        ["ghost-cascade"] = "temporal-desync",
+        ["retinal-scan-failure"] = "cyberware-warning",
+        ["signal-inversion"] = "signal-corruption",
+        ["data-rain-burst"] = "glitch-burst",
+        ["neural-pulse-rupture"] = "electronic-pulse",
+        ["edge-leakage"] = "glitch-burst",
+        ["tearing-rift"] = "glitch-burst",
+        ["time-skip"] = "temporal-desync",
+        ["phantom-focus"] = "optical-recovery",
         // "scanlines" stays silent on purpose (long, low-key background effect); "sandevistan" has its own cues.
     };
 
@@ -107,6 +119,18 @@ public static class AudioCueMap
         ["neural-static-storm"] = "sfx_neural_static_storm", // NI-06
         ["frame-dislocation"] = "sfx_corrupt_dislocate",     // DC-08
         ["perception-collapse"] = "sfx_episode_breakdown",   // EP-02
+        ["frame-multiplication"] = "sfx_corrupt_stutter",
+        ["recursive-window-echo"] = "sfx_optical_desync",
+        ["vertical-slice-conveyor"] = "sfx_corrupt_dislocate",
+        ["ghost-cascade"] = "sfx_neural_afterburn",
+        ["retinal-scan-failure"] = "sfx_hud_warning_tag",
+        ["signal-inversion"] = "sfx_optical_signal_decay",
+        ["data-rain-burst"] = "sfx_corrupt_cascade",
+        ["neural-pulse-rupture"] = "sfx_neural_pulse",
+        ["edge-leakage"] = "sfx_corrupt_bleed",
+        ["tearing-rift"] = "sfx_corrupt_tear",
+        ["time-skip"] = "sfx_corrupt_stutter",
+        ["phantom-focus"] = "sfx_recovery_optical_sync",
     };
 
     /// <summary>Original cue id → library equivalent (for audio lanes authored against the original pack).</summary>

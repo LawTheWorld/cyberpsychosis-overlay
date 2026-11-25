@@ -34,7 +34,9 @@ public sealed class AudioEngine
     private readonly Random _rng;
     private GlobalAudioSettings _settings = new();
     private Func<string, float[]?>? _imported;
+    private readonly Dictionary<string, float[]> _approvedSamples = new(StringComparer.Ordinal);
     private int _nextHandle = 1;
+    private int _effectPreviewHandle;
     private bool _paused;
     private int _atmosphereHandle;
     private bool _session;
@@ -61,6 +63,11 @@ public sealed class AudioEngine
             var packChanged = _settings.SoundPack != settings.SoundPack;
             _settings = settings.Clone().Sanitize();
             if (imported is not null) _imported = imported;
+            _approvedSamples.Clear();
+            foreach (var (id, review) in _settings.SoundReviews)
+                if (review.Status == SoundReviewStatus.Approved && !string.IsNullOrEmpty(review.ClipId)
+                    && _imported?.Invoke(review.ClipId) is { Length: > 4 } pcm)
+                    _approvedSamples[id] = pcm;
             if (packChanged && _atmosphereHandle != 0) { Mixer.Stop(_atmosphereHandle, 300); _atmosphereHandle = 0; } // re-armed below with the new pack's bed
             var quiet = _settings.QuietMode ? 0.25f : 1f;
             Mixer.MasterGain = _settings.Enabled && _settings.Mode != AudioMode.Muted ? (float)_settings.MasterVolume * quiet : 0f;
@@ -76,13 +83,18 @@ public sealed class AudioEngine
     /// Plays a cue. <paramref name="effectId"/> applies that effect's volume; pan −1..1. <paramref name="preview"/>
     /// skips cooldown/rate limits (explicit user action) but still requires audio to be enabled.
     /// </summary>
-    public TriggerResult Trigger(string cueId, string? effectId = null, float pan = 0, float gain = 1, int priority = 1, bool preview = false)
+    public TriggerResult Trigger(string cueId, string? effectId = null, float pan = 0, float gain = 1, int priority = 1,
+        bool preview = false, SoundMoment moment = SoundMoment.Activation)
     {
         lock (_gate)
         {
             if (!_settings.Enabled) return TriggerResult.Disabled;
             if (_paused && !preview) return TriggerResult.Paused;
             if (!_families.TryGetValue(cueId, out var fam)) return TriggerResult.UnknownCue;
+            var review = effectId is null ? null : _settings.SoundReviews.GetValueOrDefault(effectId);
+            if (moment != (review?.Moment ?? SoundMoment.Activation) || review?.Status == SoundReviewStatus.Disabled
+                || (!preview && review is { Frequency: < 1 } && _rng.NextDouble() >= review.Frequency))
+                return TriggerResult.Muted;
             var effGain = effectId is not null && _settings.EffectVolumes.TryGetValue(effectId, out var ev) ? ev : 1;
             if (effGain <= 0.001 || gain <= 0.001) return TriggerResult.Muted;
             var now = _clock.Now;
@@ -92,12 +104,25 @@ public sealed class AudioEngine
             while (q.Count > 0 && now - q.Peek() > 1) q.Dequeue();
             if (!preview && q.Count >= (_settings.QuietMode ? 2 : MaxPerCategoryPerSecond)) return TriggerResult.RateLimited;
 
-            var data = ResolveData(fam, cueId, out var importedClip);
+            bool importedClip = true;
+            float[] data;
+            if (review?.Status == SoundReviewStatus.Approved)
+            {
+                if (!_approvedSamples.TryGetValue(effectId!, out var sample)) return TriggerResult.UnknownCue;
+                data = sample;
+            }
+            else data = ResolveData(fam, cueId, out importedClip);
             var variation = (float)_settings.Variation;
             var rate = importedClip ? 1f : 1f + (float)(_rng.NextDouble() * 2 - 1) * 0.06f * variation;
             var lvl = 1f - (float)_rng.NextDouble() * 0.25f * variation;
             var g = (float)effGain * gain * lvl;
-            Mixer.Play(data, rate, g, Math.Clamp(pan, -1, 1) * 0.6f, fam.Loop, _nextHandle++, fam.Category, priority);
+            var handle = _nextHandle++;
+            if (preview && effectId is not null)
+            {
+                StopEffectPreview();
+                _effectPreviewHandle = handle;
+            }
+            Mixer.Play(data, rate, g, Math.Clamp(pan, -1, 1) * 0.6f, fam.Loop, handle, fam.Category, priority);
             _lastPlay[cueId] = now;
             q.Enqueue(now);
             Triggers++;
@@ -113,6 +138,18 @@ public sealed class AudioEngine
             var data = ResolveData(family, id, out _);
             var handle = _nextHandle++;
             Mixer.Play(data, 1, 1, 0, false, handle, family.Category, 4);
+            return (handle, data.Length / (double)AudioFormat.SampleRate);
+        }
+    }
+
+    public (int Handle, double Seconds) PreviewSample(float[] data, string effectId)
+    {
+        lock (_gate)
+        {
+            if (!_settings.Enabled || _paused || _settings.Mode == AudioMode.Muted || data.Length == 0) return default;
+            var handle = _nextHandle++;
+            var gain = (float)_settings.EffectVolumes.GetValueOrDefault(effectId, 1);
+            Mixer.Play(data, 1, gain, 0, false, handle, AudioCategory.Glitch, 7);
             return (handle, data.Length / (double)AudioFormat.SampleRate);
         }
     }
@@ -133,6 +170,15 @@ public sealed class AudioEngine
     internal int LastVariation(string cueId) { lock (_gate) return _lastVariation.TryGetValue(cueId, out var v) ? v : -1; }
 
     public void StopLoop(int handle, float fadeMs = 250) { if (handle != 0) Mixer.Stop(handle, fadeMs); }
+
+    public void StopEffectPreview()
+    {
+        lock (_gate)
+        {
+            StopLoop(_effectPreviewHandle, 15);
+            _effectPreviewHandle = 0;
+        }
+    }
 
     private float[] ResolveData(SoundFamily fam, string cueId, out bool imported)
     {

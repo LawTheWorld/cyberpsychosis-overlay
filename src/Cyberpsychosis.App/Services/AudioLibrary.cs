@@ -20,6 +20,7 @@ public sealed class ImportedClip
     /// <summary>The user confirmed, at import, that they have the right to use this recording.</summary>
     public bool RightsConfirmed { get; set; }
     public string LicenseNote { get; set; } = "";
+    public string Sha256 { get; set; } = "";
 }
 
 /// <summary>
@@ -29,6 +30,11 @@ public sealed class ImportedClip
 /// </summary>
 public sealed class AudioLibrary
 {
+    private sealed record IncomingCandidate(string Effect, string File, string Sha256);
+    private sealed record IncomingManifest(List<IncomingCandidate>? Candidates);
+    private readonly Dictionary<string, string> _reviewPaths = new(StringComparer.Ordinal);
+    public string ReviewPath(string effectId) => _reviewPaths.GetValueOrDefault(effectId, "");
+    public static string ReviewDirectory => Path.Combine(AppPaths.Root, "sound-review");
     public const long MaxFileBytes = 50L * 1024 * 1024;
     public const double MaxSeconds = 30;
     private readonly object _gate = new();
@@ -58,6 +64,30 @@ public sealed class AudioLibrary
             }
             foreach (var c in _clips.Where(c => !File.Exists(Path.Combine(Directory, c.File))))
                 problems.Add($"'{c.Name}' is missing its file; its cue uses the generated sound.");
+            _reviewPaths.Clear();
+            var manifestPath = Path.Combine(ReviewDirectory, "effect-candidates.json");
+            try
+            {
+                if (File.Exists(manifestPath))
+                {
+                    var manifest = JsonSerializer.Deserialize<IncomingManifest>(File.ReadAllText(manifestPath), JsonDefaults.Options);
+                    foreach (var item in manifest?.Candidates ?? [])
+                    {
+                        if (item is null || string.IsNullOrWhiteSpace(item.Effect) || string.IsNullOrWhiteSpace(item.File)
+                            || Path.GetFileName(item.File) != item.File) continue;
+                        var path = Path.Combine(ReviewDirectory, item.File);
+                        if (!File.Exists(path) || new FileInfo(path).Length > MaxFileBytes) continue;
+                        using var stream = File.OpenRead(path);
+                        if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals(item.Sha256, StringComparison.OrdinalIgnoreCase))
+                            _reviewPaths[item.Effect] = path;
+                        else problems.Add($"Review candidate '{item.File}' differs from its manifest.");
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or ArgumentException)
+            {
+                problems.Add($"Could not read the sound review folder: {ex.Message}");
+            }
             Problems = problems;
         }
     }
@@ -69,24 +99,35 @@ public sealed class AudioLibrary
         var info = new FileInfo(sourcePath);
         if (!info.Exists) throw new FileNotFoundException("File not found.", sourcePath);
         if (info.Length > MaxFileBytes) throw new InvalidOperationException($"File is larger than {MaxFileBytes / 1024 / 1024} MB.");
-        var samples = Decode(sourcePath, out var seconds);
         System.IO.Directory.CreateDirectory(Directory);
         var id = Guid.NewGuid().ToString("N")[..12];
         var file = id + info.Extension.ToLowerInvariant();
-        File.Copy(sourcePath, Path.Combine(Directory, file));
-        var clip = new ImportedClip
+        var path = Path.Combine(Directory, file);
+        File.Copy(sourcePath, path);
+        try
         {
-            Id = id, Name = Path.GetFileNameWithoutExtension(sourcePath), File = file, OriginalPath = sourcePath,
-            ImportedUtc = DateTime.UtcNow, DurationSeconds = Math.Round(seconds, 2), RightsConfirmed = true, LicenseNote = licenseNote ?? "",
-        };
-        lock (_gate)
-        {
-            _clips.Add(clip);
-            _cache[id] = samples;
-            SaveIndex();
+            using var importedFile = File.OpenRead(path);
+            var samples = Decode(path, out var seconds);
+            var clip = new ImportedClip
+            {
+                Id = id, Name = Path.GetFileNameWithoutExtension(sourcePath), File = file, OriginalPath = sourcePath,
+                ImportedUtc = DateTime.UtcNow, DurationSeconds = Math.Round(seconds, 2), RightsConfirmed = true, LicenseNote = licenseNote ?? "",
+                Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(importedFile)),
+            };
+            lock (_gate)
+            {
+                _clips.Add(clip);
+                try { SaveIndex(); }
+                catch { _clips.Remove(clip); throw; }
+                _cache[id] = samples;
+            }
+            return clip;
         }
-        Log.Info($"Imported audio clip '{clip.Name}' ({seconds:0.0} s) as {id}.");
-        return clip;
+        catch
+        {
+            File.Delete(path);
+            throw;
+        }
     }
 
     public void Delete(string id)
@@ -112,7 +153,14 @@ public sealed class AudioLibrary
             if (c is null) return null;
             try
             {
-                s = Decode(Path.Combine(Directory, c.File), out _);
+                var path = Path.Combine(Directory, c.File);
+                if (!string.IsNullOrEmpty(c.Sha256))
+                {
+                    using var input = File.OpenRead(path);
+                    if (!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input)).Equals(c.Sha256, StringComparison.OrdinalIgnoreCase))
+                        return null;
+                }
+                s = Decode(path, out _);
                 _cache[id] = s;
                 return s;
             }
@@ -132,8 +180,9 @@ public sealed class AudioLibrary
     }
 
     /// <summary>WAV via WaveFileReader, other formats via Media Foundation; resampled to 48 kHz mono; peak capped at −3 dBFS.</summary>
-    private static float[] Decode(string path, out double seconds)
+    internal static float[] Decode(string path, out double seconds)
     {
+        if (new FileInfo(path).Length > MaxFileBytes) throw new InvalidDataException("Candidate exceeds the clip size limit.");
         using WaveStream reader = Path.GetExtension(path).Equals(".wav", StringComparison.OrdinalIgnoreCase)
             ? new WaveFileReader(path) : new MediaFoundationReader(path);
         seconds = reader.TotalTime.TotalSeconds;
@@ -145,7 +194,12 @@ public sealed class AudioLibrary
         var list = new List<float>((int)(seconds * AudioFormat.SampleRate) + 1024);
         var buf = new float[8192];
         int n;
-        while ((n = sp.Read(buf, 0, buf.Length)) > 0) for (var i = 0; i < n; i++) list.Add(buf[i]);
+        while ((n = sp.Read(buf, 0, buf.Length)) > 0)
+        {
+            if (list.Count + n > (MaxSeconds + 0.1) * AudioFormat.SampleRate)
+                throw new InvalidDataException("Decoded clip exceeds the duration limit.");
+            for (var i = 0; i < n; i++) list.Add(buf[i]);
+        }
         var s = list.ToArray();
         var peak = 0f;
         foreach (var x in s) peak = MathF.Max(peak, MathF.Abs(x));

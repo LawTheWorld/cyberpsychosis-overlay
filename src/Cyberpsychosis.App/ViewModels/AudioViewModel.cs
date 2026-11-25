@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using Cyberpsychosis.App.Services;
 using Cyberpsychosis.Audio;
 using Cyberpsychosis.Core.Diagnostics;
@@ -58,9 +59,65 @@ public sealed partial class CueRow(AudioViewModel owner, SoundFamily family) : O
 /// <summary>Per-effect volume (0 silences that effect's sound).</summary>
 public sealed partial class EffectVolumeRow(AudioViewModel owner, string effectId, string name) : ObservableObject
 {
+    private EffectSoundReview Review => owner.S.SoundReviews.GetValueOrDefault(effectId) ??
+        new EffectSoundReview(owner.Host.Audio.Library.ReviewPath(effectId));
+    public bool SupportsReview => owner.Host.Registry.Find(effectId)?.Metadata.SupportsSoundReview == true;
+    public string Candidate => string.IsNullOrEmpty(Review.CandidatePath) ? "Choose a sound candidate" : Path.GetFileName(Review.CandidatePath);
+    public SoundReviewStatus Approval => Review.Status;
+    public bool HasCandidate => !string.IsNullOrEmpty(Review.CandidatePath);
+    public SoundMoment[] Moments { get; } = Enum.GetValues<SoundMoment>();
+    public SoundMoment Moment { get => Review.Moment; set { if (value != Review.Moment) Save(Review with { Moment = value }); } }
+    public double Chance { get => Review.Frequency * 100; set { if (Math.Abs(value - Chance) > 0.01) Save(Review with { Frequency = Math.Clamp(value / 100, 0, 1) }); } }
+    public string PreviewLabel => owner.LabelFor("candidate/" + effectId);
+    public void RefreshPreview() => OnPropertyChanged(nameof(PreviewLabel));
+
+    private void Save(EffectSoundReview value)
+    {
+        owner.S.SoundReviews[effectId] = value;
+        owner.Changed();
+        OnPropertyChanged(string.Empty);
+    }
+
+    [RelayCommand] private void Replace()
+    {
+        var folder = AudioLibrary.ReviewDirectory;
+        var picker = new OpenFileDialog { Filter = "Sound candidates|*.mp3;*.wav;*.flac;*.aiff;*.m4a",
+            InitialDirectory = Directory.Exists(folder) ? folder : "", Title = "Choose a review candidate" };
+        if (picker.ShowDialog() == true)
+        {
+            owner.Host.Audio.StopAudioPreview();
+            Save(Review with { CandidatePath = picker.FileName, ClipId = "", Status = SoundReviewStatus.Review });
+        }
+    }
+
+    [RelayCommand] private async Task PreviewCandidate()
+    {
+        await owner.Host.Audio.PreviewCandidate(effectId, Review.CandidatePath);
+        owner.Status = owner.Host.Audio.PreviewStatus;
+    }
+
+    [RelayCommand] private async Task Approve()
+    {
+        var review = Review;
+        if (!HasCandidate || review.Status == SoundReviewStatus.Approved ||
+            !Dialogs.Confirm("Approve effect sound", $"Use {Candidate} for {Name} on this PC? Confirm you have the rights to this recording.", "APPROVE")) return;
+        try
+        {
+            var clip = await Task.Run(() => owner.Host.Audio.Library.Import(review.CandidatePath, true, "Owner approved for local effect playback."));
+            if (Review.CandidatePath == review.CandidatePath && Review.Status == review.Status)
+                Save(Review with { ClipId = clip.Id, Status = SoundReviewStatus.Approved });
+        }
+        catch (Exception ex) { owner.Status = ex.Message; }
+    }
+
+    [RelayCommand] private void Disable()
+    {
+        owner.Host.Audio.StopAudioPreview();
+        Save(Review with { Status = SoundReviewStatus.Disabled });
+    }
     public string Name { get; } = name.ToUpperInvariant();
     public string Cue => effectId == "sandevistan" ? owner.Host.Audio.Cues.SandevistanActivate.Replace("activate", "*").Replace("engage", "*") : owner.Host.Audio.Cues.ForEffect(effectId) ?? "—";
-    public void RefreshCue() => OnPropertyChanged(nameof(Cue));
+    public void RefreshCue() => OnPropertyChanged(string.Empty);
     public double Volume
     {
         get => owner.S.EffectVolumes.TryGetValue(effectId, out var v) ? v * 100 : 100;

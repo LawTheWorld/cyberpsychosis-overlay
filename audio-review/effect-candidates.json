@@ -1,0 +1,101 @@
+{
+  "project": "vYPE0xhWhrDxDUTbgaV2",
+  "candidates": [
+    {
+      "effect": "frame-multiplication",
+      "file": "New sfx node.mp3",
+      "generationId": "FcIERwn2tAbqLXhDoWAv",
+      "sha256": "6664b79f66f48e3ddd273df19ea58579fcda8969c8f6b357dd7f29292c6e6da5",
+      "requestedSeconds": 1.7,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "recursive-window-echo",
+      "file": "New sfx node (1).mp3",
+      "generationId": "2nRR1vIM5AAil6Rm8Q5o",
+      "sha256": "aa4ba82ef15868867705caadf257636d6caf8534bf66e46bc46e670488ddaa22",
+      "requestedSeconds": 1.9,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "vertical-slice-conveyor",
+      "file": "New sfx node (2).mp3",
+      "generationId": "ku7dnbu4RYdHJzbv4reA",
+      "sha256": "0ec950f31844f71656f94ec37186b3adadb33a2a387954c187c727427c93813f",
+      "requestedSeconds": 1.6,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "ghost-cascade",
+      "file": "New sfx node (3).mp3",
+      "generationId": "VfKnAdVqMGAbSMfIOjp0",
+      "sha256": "68a01cd6459b7d7c7c6d8bb2d95d01b1d73ceb68d1bbc66daf9d19ee8d87cd01",
+      "requestedSeconds": 2.2,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "retinal-scan-failure",
+      "file": "New sfx node (4).mp3",
+      "generationId": "uN9OrgAaKX0WuzwhkBwF",
+      "sha256": "b383ecf0f382651bdf5042a81800c9e57bef273e4b5abd7fffc8ac1cf290bf9d",
+      "requestedSeconds": 2,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "signal-inversion",
+      "file": "New sfx node (5).mp3",
+      "generationId": "itSG1Kg6CnBsyISqhqOF",
+      "sha256": "857a911aa0738adc262406af110e039609dec9a38473d4d88bc5cb7f34b23a94",
+      "requestedSeconds": 1.8,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "data-rain-burst",
+      "file": "New sfx node (6).mp3",
+      "generationId": "WYeIq0boWMmb7ZFY4dGR",
+      "sha256": "b7a4287f4869e0f9da72ca2752b9d000af2c2cb7971662b0e7256b19b602647d",
+      "requestedSeconds": 2.1,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "neural-pulse-rupture",
+      "file": "New sfx node (7).mp3",
+      "generationId": "ww5PJ4MeoPTReBh9f2QR",
+      "sha256": "79258b148c658aed9bc10b7361de4a50eb298800e2d4a7184b4805d617603404",
+      "requestedSeconds": 1.8,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "edge-leakage",
+      "file": "New sfx node (8).mp3",
+      "generationId": "ZF2HlKOniKxtNrsyavo3",
+      "sha256": "98f33034705e099eb1a279648b0183770113b53600cda3b75fe1d5cce7cedef5",
+      "requestedSeconds": 1.7,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "tearing-rift",
+      "file": "New sfx node (9).mp3",
+      "generationId": "7v7t5Wkd9ggZfBJkLpfs",
+      "sha256": "477ab6e0b0e646bc5dbd715017ac85ccee0f599c54d79baf04938fa5b52aa0a0",
+      "requestedSeconds": 1.6,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "time-skip",
+      "file": "New sfx node (10).mp3",
+      "generationId": "06unIagJDh3aUSdvf0Yl",
+      "sha256": "8cb654afbcaf3eb1cb3249fb1f54984f68d53d7fefead8305b0b661ec14f6ee4",
+      "requestedSeconds": 1.6,
+      "initialStatus": "Review"
+    },
+    {
+      "effect": "phantom-focus",
+      "file": "New sfx node (11).mp3",
+      "generationId": "8bY8JgmVpozlZXcmyRUL",
+      "sha256": "37c6202672cb3acf627b6a14f6a8a77db2e8a8868ac0513a0637e7a503159989",
+      "requestedSeconds": 2,
+      "initialStatus": "Review"
+    }
+  ]
+}

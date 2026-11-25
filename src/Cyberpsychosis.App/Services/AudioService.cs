@@ -327,8 +327,16 @@ public sealed partial class AudioService : IAudioEventSink, IDisposable
     public void EffectStarted(string effectId, float pan, bool preview)
     {
         if (!preview) Coordinator.OnEffect(effectId);
-        if (Cues.ForEffect(effectId) is not { } cue) return;
-        Play(cue, effectId, pan, preview ? 4 : 1, preview);
+        EffectMoment(effectId, SoundMoment.Activation, pan, preview);
+    }
+
+    public SoundMoment CueMoment(string id) => _settings.SoundReviews.GetValueOrDefault(id)?.Moment ?? SoundMoment.Activation;
+    public void EffectPreviewsStopped() => _engine?.StopEffectPreview();
+
+    public void EffectMoment(string id, SoundMoment moment, float pan, bool preview)
+    {
+        if (_paused || CueMoment(id) != moment || Cues.ForEffect(id) is not { } cue) return;
+        Play(cue, id, pan, preview ? 4 : 1, preview, moment);
     }
 
     public void EpisodeStarted(string episodeId, int complexity)
@@ -385,12 +393,12 @@ public sealed partial class AudioService : IAudioEventSink, IDisposable
         _engine?.StopLoop(h, fadeMs);
     }
 
-    private void Play(string cue, string? effectId, float pan, int priority, bool preview)
+    private void Play(string cue, string? effectId, float pan, int priority, bool preview, SoundMoment moment = SoundMoment.Activation)
     {
         var e = _engine;
         if (e is null || !_settings.Enabled) return;
         if (_out is null) lock (_gate) EnsureOutput(); // previews and first sounds open the device on demand
-        if (e.Trigger(cue, effectId, pan, 1, priority, preview) == TriggerResult.Played) _lastSound = DateTime.UtcNow;
+        if (e.Trigger(cue, effectId, pan, 1, priority, preview, moment) == TriggerResult.Played) _lastSound = DateTime.UtcNow;
     }
 
     // ------------------------------------------------------------------ device
