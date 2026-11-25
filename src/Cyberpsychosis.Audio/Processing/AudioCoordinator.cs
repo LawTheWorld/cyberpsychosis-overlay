@@ -492,11 +492,12 @@ public sealed class AudioCoordinator
         var spot = now + F;
         var end = spot + S;
         // Time dilation depth that reaches the style's speed with the user's slowdown factor; pitch depth for its range.
-        var dil = (float)Math.Clamp((1 - st.TimeDilation) / Math.Max(0.05, 1 - _s.SlowdownFactor), 0, 1);
-        var pitch = (float)Math.Clamp(st.PitchRange / Math.Max(0.5, _s.MaxPitchSemitones), 0, 1);
+        var dil = d * (float)Math.Clamp((1 - st.TimeDilation) / Math.Max(0.05, 1 - _s.SlowdownFactor), 0, 1);
+        var pitch = d * (float)Math.Clamp(st.PitchRange / Math.Max(0.5, _s.MaxPitchSemitones), 0, 1);
         void Stage(double at, DistortionKind k, float depth, float attack, float hold, float release, Bus bus = Bus.Music)
         {
-            if (depth > 0.001f) _staged.Add(new(at, k, depth, attack, hold, release, DistortionPriority.Takeover, bus));
+            if (depth > 0.001f && at < now + st.TotalSeconds)
+                _staged.Add(new(at, k, depth, attack, hold, release, DistortionPriority.Takeover, bus));
         }
 
         switch (_toKind)
@@ -629,6 +630,7 @@ public sealed class AudioCoordinator
             else if (phase == TakeoverPhase.None && now - _toStart >= _toStyle.TotalSeconds)
             {
                 _toStart = double.NaN;
+                _staged.RemoveAll(stage => stage.Priority == DistortionPriority.Takeover);
                 LastEvent = "TAKEOVER — AMBIENCE RESTORED";
                 if (_sandevistan && _svPreempted) { _svPreempted = false; EngageSandevistanLocked(now); }
             }
@@ -643,9 +645,10 @@ public sealed class AudioCoordinator
                 _staged.RemoveAt(i--);
                 if (s.Priority == DistortionPriority.Takeover)
                 {
+                    if (!Active) continue;
                     if (running == 0) for (var j = 0; j < KindCount; j++) if (_busyUntil[j] > now && _busyPriority[j] == DistortionPriority.Takeover) running++;
                     if (s.Bus != Bus.Ambient && running >= _toStyle.MaxConcurrent && _busyUntil[(int)s.Kind] <= now) { Dropped++; continue; }
-                    if (FireTo(s.Kind, s.Depth, s.Attack, s.Hold, s.Release, s.Priority, now, s.Bus) && s.Bus != Bus.Ambient) running++;
+                    if (FireTo(s.Kind, s.Depth * (float)_s.Strength, s.Attack, Math.Min(s.Hold, (float)_s.MaxEffectSeconds), s.Release, s.Priority, now, s.Bus) && s.Bus != Bus.Ambient) running++;
                 }
                 else if (Active) Fire(s.Kind, s.Depth, s.Hold, s.Priority, now, s.Attack, s.Release);
             }
@@ -723,7 +726,7 @@ public sealed class AudioCoordinator
         if (depth <= 0.001f) return false;
         var sent = false;
         if (bus != Bus.Ambient && _mode.HasMusic()) { _music(new DistortionCommand(DistortionOp.Trigger, k, depth, a, h, r)); sent = true; }
-        if (bus != Bus.Music && _mode.HasAmbience() && AmbientCompatible(k))
+        if (bus != Bus.Music && _mode.HasAmbience() && (bus == Bus.Ambient || AmbientCompatible(k)))
         {
             var amount = bus == Bus.Ambient ? 1.0 : _s.AmbientAmount;
             if (amount > 0.001) { _ambient(new DistortionCommand(DistortionOp.Trigger, k, depth * (float)amount, a, h, r)); sent = true; }

@@ -136,7 +136,8 @@ public sealed class AudioService : IAudioEventSink, IDisposable
             MusicFx.Params.Apply(s.Distortion);
             AmbientFx.Params.Apply(s.Distortion);
             Coordinator.Apply(s.Distortion, s.Enabled ? s.Mode : AudioMode.Muted);
-            if (previous.Mode != s.Mode || !s.Distortion.Enabled) Coordinator.RecoverAll((float)s.Distortion.RecoverySeconds);
+            Coordinator.ApplyAutomation(s.Reactive, s.Takeover, s.Sandevistan);
+            if (previous.Mode != s.Mode || previous.Enabled != s.Enabled || (previous.Distortion.Enabled && !s.Distortion.Enabled)) Coordinator.RecoverAll((float)s.Distortion.RecoverySeconds);
             for (var i = 0; i < AmbientSettings.Bands; i++)
             {
                 Ambient.SetVolume(i, (float)s.Ambient.BandVolumes[i]);
@@ -231,6 +232,13 @@ public sealed class AudioService : IAudioEventSink, IDisposable
         return $"Previewing band {band + 1} — {AmbientBandSelector.BandName(band)}.";
     }
 
+    public string PreviewTakeover(TakeoverStyle? style = null)
+    {
+        if (!_settings.Enabled) return "Turn audio on first.";
+        Coordinator.MusicPlaying = Player.IsPlaying && _settings.Mode.HasMusic();
+        return Coordinator.PreviewTakeover(style);
+    }
+
     public void StopAmbientPreview() => _previewBand = -1;
 
     /// <summary>Distortion preview on whatever is playing (music and/or ambience).</summary>
@@ -264,8 +272,9 @@ public sealed class AudioService : IAudioEventSink, IDisposable
             _lastTick = now;
             var s = _settings;
             var mixer = _engine?.Mixer;
-            Coordinator.Tick();
             Player.Poll();
+            Coordinator.MusicPlaying = s.Enabled && s.Mode.HasMusic() && Player.IsPlaying;
+            Coordinator.Tick();
 
             // ---- ambient band
             if (_previewBand >= 0 && DateTime.UtcNow > _previewUntil) _previewBand = -1;
@@ -275,8 +284,10 @@ public sealed class AudioService : IAudioEventSink, IDisposable
             if (preview >= 0) target = preview;
             else if (wantSession)
             {
+                var previous = Selector.Band;
                 Selector.Update(IntensitySource?.Invoke() ?? 0, dt, s.Ambient.HysteresisPercent / 100.0, s.Ambient.HoldSeconds);
                 target = Selector.Band;
+                if (target == 4 && previous != target) Coordinator.OnCyberpsychoBand();
             }
             else { if (!_session) Selector.Reset(); target = -1; }
             if (target != _ambientTarget)
@@ -284,7 +295,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
                 var old = _ambientTarget;
                 if (target >= 0) LoadBand(target);
                 Ambient.SetTarget(target, target < 0 ? 2.5f : old < 0 ? 2.0f : (float)s.Ambient.CrossfadeSeconds, s.Ambient.Curve);
-                if (s.Ambient.GlitchTransitions && old >= 0 && target >= 0 && preview < 0)
+                if (Coordinator.Phase == TakeoverPhase.None && s.Ambient.GlitchTransitions && old >= 0 && target >= 0 && preview < 0)
                 {
                     AmbientFx.Trigger(DistortionKind.Stutter, 0.8f, 0.01f, 0.45f, 0.2f);
                     AmbientFx.Trigger(DistortionKind.Dropout, 0.6f, 0.02f, 0.35f, 0.25f);
@@ -308,6 +319,8 @@ public sealed class AudioService : IAudioEventSink, IDisposable
                 var on = s.Enabled && s.Mode != AudioMode.Muted;
                 mixer.AmbientGain = on && target >= 0 ? (float)s.Mix.AmbientVolume : 0f;
                 mixer.MusicGain = on && s.Mode.HasMusic() && Player.IsPlaying ? (float)s.Mix.MusicVolume : 0f;
+                mixer.MusicModifier = Coordinator.MusicGain;
+                mixer.AmbientModifier = Coordinator.AmbientGain;
                 mixer.Ducking = (float)s.Mix.Ducking;
                 mixer.AmbientBoost = Coordinator.AmbientBoost(s.Mix.EpisodeBoostDb);
                 if ((Player.IsPlaying || target >= 0) && on) { _lastSound = DateTime.UtcNow; if (_out is null) lock (_gate) EnsureOutput(); }
@@ -365,13 +378,15 @@ public sealed class AudioService : IAudioEventSink, IDisposable
     // Timeline/episode audio lanes store original-pack ids; the active pack translates them.
     public void TimelineCue(string cueId) => Play(Cues.Resolve(cueId), null, 0, 3, false);
 
-    public void SandevistanPhaseChanged(SandevistanPhase phase)
+    public void SandevistanPhaseChanged(SandevistanPhase phase) => SandevistanPhaseChanged(phase, SandevistanSource.Manual);
+
+    public void SandevistanPhaseChanged(SandevistanPhase phase, SandevistanSource source)
     {
         var e = _engine;
         // Music/ambience time dilation follows the same lifecycle for manual, automatic, timeline and episode engagements.
         switch (phase)
         {
-            case SandevistanPhase.Activating: Coordinator.OnSandevistanEngaged(); break;
+            case SandevistanPhase.Activating: Coordinator.OnSandevistanEngaged(source is SandevistanSource.Manual or SandevistanSource.Timeline); break;
             case SandevistanPhase.Deactivating or SandevistanPhase.Idle or SandevistanPhase.Cooldown: Coordinator.OnSandevistanReleased(); break;
         }
         if (e is null) return;
@@ -482,10 +497,12 @@ public sealed class AudioService : IAudioEventSink, IDisposable
         Reopen();
     }
 
-    internal void Reopen(bool defaultChanged = false)
+    internal void Reopen(bool defaultChanged = false) => _ = ReopenAsync(defaultChanged);
+
+    internal Task ReopenAsync(bool defaultChanged = false)
     {
-        if (defaultChanged && _outDeviceId is not null) return; // a chosen device does not follow the Windows default
-        Task.Run(async () =>
+        if (defaultChanged && _outDeviceId is not null) return Task.CompletedTask; // a chosen device does not follow the Windows default
+        return Task.Run(async () =>
         {
             await Task.Delay(500);
             lock (_gate)

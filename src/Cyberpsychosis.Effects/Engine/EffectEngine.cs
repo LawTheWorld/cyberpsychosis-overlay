@@ -33,6 +33,7 @@ public interface IAudioEventSink
     /// <summary>Sudden stabilisation / recovery (director end, timeline recovery).</summary>
     void Stabilized();
     void SandevistanPhaseChanged(SandevistanPhase phase);
+    void SandevistanPhaseChanged(SandevistanPhase phase, SandevistanSource source) => SandevistanPhaseChanged(phase);
     void TimelineCue(string cueId);
 }
 
@@ -733,7 +734,7 @@ public sealed class EffectEngine
                     _svSource = snap.Generation == _svClaimGeneration ? _svClaimSource : SandevistanSource.Manual;
                     _autoSv.NotifyEngaged(_now, _config.SandevistanAuto);
                 }
-                a?.SandevistanPhaseChanged(phase);
+                a?.SandevistanPhaseChanged(phase, _svSource);
                 _audioSvPhase = phase;
             }
         }

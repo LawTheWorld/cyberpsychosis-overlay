@@ -461,8 +461,9 @@ public class AudioCoordinatorTests
 
     private AudioCoordinator Create(AudioMode mode = AudioMode.Hybrid, Action<MusicDistortionSettings>? tweak = null)
     {
-        var c = new AudioCoordinator(_clock, _music.Add, _ambient.Add);
-        var s = new MusicDistortionSettings();
+        var c = new AudioCoordinator(_clock, _music.Add, _ambient.Add, random: () => 0);
+        c.ApplyAutomation(new() { Enabled = false }, new() { Enabled = false }, new());
+        var s = new MusicDistortionSettings { Frequency = 1 };
         tweak?.Invoke(s);
         c.Apply(s, mode);
         return c;
@@ -484,7 +485,7 @@ public class AudioCoordinatorTests
     public void UnmappedEffect_DoesNothing_AndCooldownLimitsBursts()
     {
         var c = Create();
-        Assert.False(c.OnEffect("scanlines"));
+        Assert.False(c.OnEffect("unknown-effect"));
         Assert.True(c.OnEffect("signal-decay"));
         _clock.Now += 0.2;
         Assert.False(c.OnEffect("data-rot")); // global cooldown 1.2 s
@@ -541,6 +542,146 @@ public class AudioCoordinatorTests
         var c = Create(tweak: s => s.Mappings["frame-collapse"] = [DistortionKind.Echo]);
         c.OnEffect("frame-collapse");
         Assert.Equal(new[] { DistortionKind.Echo }, Triggered(_music));
+    }
+
+    [Theory]
+    [InlineData(TakeoverStyle.Cinematic)]
+    [InlineData(TakeoverStyle.GlitchCut)]
+    [InlineData(TakeoverStyle.TotalBreakdown)]
+    public void TakeoverKeepsMusicRunningAndRestoresBothGains(TakeoverStyle style)
+    {
+        var c = Create();
+        var settings = new MusicTakeoverSettings { Style = style };
+        c.ApplyAutomation(new(), settings, new());
+        c.PreviewTakeover();
+        Assert.Equal(0, c.Takeovers);
+        c.MusicPlaying = true;
+        c.PreviewTakeover();
+        c.PreviewTakeover();
+        Assert.Equal(1, c.Takeovers);
+        var timing = settings.For(style);
+        for (var i = 0; i <= Math.Ceiling((timing.TotalSeconds + 2) * 20); i++)
+        {
+            _clock.Now = i / 20.0;
+            c.Tick();
+            Assert.InRange(c.MusicGain, 0.01f, 1.5f);
+            if (c.Phase == TakeoverPhase.Spotlight) Assert.Equal(0f, c.AmbientGain, 4);
+        }
+        Assert.Equal(1f, c.AmbientGain);
+        Assert.Equal(1f, c.MusicGain);
+        Assert.NotEmpty(Triggered(_music));
+        if (style == TakeoverStyle.GlitchCut) Assert.Contains(DistortionKind.Stutter, Triggered(_ambient));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SandevistanDuringTakeoverHonorsActivationSource(bool manual)
+    {
+        var c = Create();
+        c.MusicPlaying = true;
+        c.ApplyAutomation(new(), new(), new());
+        c.PreviewTakeover();
+        _music.Clear();
+        c.OnSandevistanEngaged(manual);
+        Assert.Equal(manual, c.Phase == TakeoverPhase.None);
+        Assert.Equal(manual, Triggered(_music).Contains(DistortionKind.TimeDilation));
+        if (!manual)
+        {
+            _clock.Now = 20;
+            c.Tick();
+            Assert.Contains(DistortionKind.TimeDilation, Triggered(_music));
+        }
+        c.OnSandevistanReleased();
+        _clock.Now += 5;
+        c.Tick();
+        Assert.Equal(1f, c.MusicGain);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StoppingTakeoverClearsScheduledStages(bool emergency)
+    {
+        var c = Create();
+        c.ApplyAutomation(new(), new(), new());
+        c.MusicPlaying = true;
+        c.PreviewTakeover(TakeoverStyle.TotalBreakdown);
+        _clock.Now = 1;
+        c.Tick();
+        Assert.True(c.AmbientGain < 1);
+        if (emergency) c.Reset(); else c.RecoverAll(0.2f);
+        if (emergency) Assert.Equal(1f, c.AmbientGain);
+        _music.Clear();
+        for (var i = 0; i < 200; i++) { _clock.Now += 0.05; c.Tick(); }
+        Assert.Empty(Triggered(_music));
+        Assert.Equal(TakeoverPhase.None, c.Phase);
+        Assert.Equal(1f, c.MusicGain);
+        Assert.Equal(1f, c.AmbientGain);
+    }
+
+    [Fact]
+    public void ReactiveDipRecoversWithoutChangingSavedVolume()
+    {
+        var c = Create();
+        var settings = new GlobalAudioSettings();
+        settings.Mix.MusicVolume = 0.8;
+        settings.Reactive.Strength = 1;
+        settings.Reactive.DuckDepth = 0.45;
+        settings.Reactive.Frequency = 1;
+        settings.Reactive.Reactions["scanlines"] = VolumeReaction.Dip;
+        c.ApplyAutomation(settings.Reactive, settings.Takeover, settings.Sandevistan);
+        c.OnEffect("scanlines");
+        _clock.Now += settings.Reactive.AttackSeconds;
+        c.Tick();
+        Assert.InRange(c.MusicGain * settings.Mix.MusicVolume, 0.4, 0.55);
+        _clock.Now += 10;
+        c.Tick();
+        Assert.Equal(1f, c.MusicGain);
+        Assert.Equal(0.8, settings.Mix.MusicVolume);
+    }
+
+    [Fact]
+    public void FrequencyChangesEventCountForTheSameEventStream()
+    {
+        int Count(double frequency)
+        {
+            var random = new Random(45);
+            var clock = new ManualAudioClock();
+            var c = new AudioCoordinator(clock, _ => { }, _ => { }, random.NextDouble);
+            c.Apply(new() { Frequency = frequency }, AudioMode.CustomMusic);
+            c.ApplyAutomation(new() { Enabled = false }, new(), new());
+            for (var i = 0; i < 12000; i++)
+            {
+                clock.Now = i / 20.0;
+                c.OnEffect("frame-collapse");
+                c.Tick();
+            }
+            return (int)c.EffectEvents;
+        }
+        Assert.Equal(0, Count(0));
+        Assert.InRange(Count(0.2), 40, 80);
+        Assert.InRange(Count(1), 450, 501);
+    }
+
+    [Fact]
+    public void VisualTriggerChangesRenderedMusicInProportionToStrength()
+    {
+        double Error(double strength)
+        {
+            var fx = new MusicProcessor();
+            var c = new AudioCoordinator(_clock, fx.Send, _ => { }, () => 0);
+            c.Apply(new() { Strength = strength, Frequency = 1 }, AudioMode.CustomMusic);
+            c.OnEffect("frame-collapse");
+            var input = new SineInput(440);
+            var clean = DspRun.Run(new MusicProcessor(), new SineInput(440), 24000).L;
+            var output = DspRun.Run(fx, input, clean.Length).L;
+            return clean.Zip(output, (a, b) => Math.Abs(a - b)).Average();
+        }
+        Assert.Equal(0, Error(0));
+        var mild = Error(0.25);
+        Assert.True(mild > 0);
+        Assert.True(Error(1) > mild);
     }
 
     [Fact]
