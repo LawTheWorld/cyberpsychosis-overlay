@@ -86,7 +86,7 @@ own single-instance lock, so QA runs work while the user's copy is open.
 - Visual checks: `--render-pages` (UI) and the OverlaySmoke screenshot (overlay). On-screen tests draw over
   whatever the user is doing — keep them short.
 - Live capture verified once on a single 1920×1080 display (`--live-check`). Not yet verified: multi-monitor capture,
-  the window picker, multi-monitor, mixed DPI, real device removal, WARP, long sessions, game compatibility and borderless-fullscreen
+  the window picker, mixed DPI, real device removal, WARP, long sessions, game compatibility and borderless-fullscreen
   detection against real games, window tracking edge cases (UWP, elevated windows).
 
 ## Release
