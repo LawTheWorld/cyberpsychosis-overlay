@@ -446,12 +446,33 @@ public sealed partial class ProfileItem : ObservableObject
     public bool IsActive { get; }
     public bool IsStartup { get; }
     public string Badge => Kind switch { ProfileKind.Official => "OFFICIAL", ProfileKind.Creative => "CREATIVE", _ => "CUSTOM" };
+    public string KindText => Kind switch
+    {
+        ProfileKind.Official => "Official preset · factory, read-only",
+        ProfileKind.Creative => "Creative profile · factory template, read-only",
+        _ => "Your profile · editable",
+    };
     public string GroupName => Kind switch
     {
-        ProfileKind.Official => "OFFICIAL INTENSITY TIERS  ·  FACTORY, READ-ONLY",
-        ProfileKind.Creative => "CREATIVE PROFILES  ·  FACTORY TEMPLATES, READ-ONLY",
-        _ => "CUSTOM PROFILES  ·  YOURS",
+        ProfileKind.Official => "Official presets",
+        ProfileKind.Creative => "Creative profiles",
+        _ => "Your profiles",
     };
+    public bool IsCustom => Kind == ProfileKind.Custom;
+    public bool IsSignatureName => Profile.Name == BuiltInPresets.Cyberpsycho;
+
+    // Detail read-outs (shown for the selected profile only, not on every card).
+    public string IntensityText => $"{Profile.Experience.MasterIntensity * 100:0}%";
+    public string FrequencyText => $"{Profile.Experience.MasterFrequency * 100:0}%";
+    public string InstabilityText => Profile.Experience.Instability.Mode switch
+    {
+        InstabilityMode.Progressive => $"Progressive {Profile.Experience.Instability.ProgressiveStart:0} → {Profile.Experience.Instability.ProgressiveMax:0}",
+        InstabilityMode.Randomized => $"Randomized {Profile.Experience.Instability.RandomMin:0}–{Profile.Experience.Instability.RandomMax:0}",
+        _ => $"Manual {Profile.Experience.Instability.Level:0}",
+    };
+    public string EffectsText => $"{Profile.Experience.Effects.Count(x => x.Value.Enabled)} enabled · up to {Profile.Experience.MaxSimultaneousEffects} at once";
+    public string AutomationText => $"Events {(Profile.Experience.Events.Enabled ? "on" : "off")} · episodes {(Profile.Experience.Episodes.Enabled ? "on" : "off")} · "
+        + $"auto Sandevistan {((Profile.Experience.SandevistanAuto?.AutoAllowed ?? false) ? "on" : "off")} · timeline {((Profile.Experience.Timeline?.Enabled ?? false) ? "on" : "off")}";
     public string Origin => Profile.Kind != ProfileKind.Custom ? "" :
         (Profile.BasedOn is { Length: > 0 } b ? $"BASED ON {b}" : "") +
         (Profile.SavedUtc is { } t ? $"{(Profile.BasedOn is { Length: > 0 } ? "  ·  " : "")}SAVED {t.ToLocalTime():yyyy-MM-dd HH:mm}" : "");
@@ -489,7 +510,7 @@ public sealed partial class ProfilesViewModel : PageViewModel
         Reload();
     }
     public override string Title => "PROFILES";
-    public override string Subtitle => "Choose a visual profile or save your own. Your audio mix applies across profiles.";
+    public override string Subtitle => "Choose how the visuals behave. Profiles control visual effects only; your audio settings are global and never change with them.";
 
     public ObservableCollection<ProfileItem> Items { get; } = new();
     public System.ComponentModel.ICollectionView View { get; }
@@ -509,26 +530,26 @@ public sealed partial class ProfilesViewModel : PageViewModel
         {
             var custom = Host.ActiveIsCustom;
             if (Host.Profiles.Find(Host.Settings.ActiveProfile) is null)
-                return "NOT SAVED — no profile with this name exists any more. Use SAVE AS to keep these settings.";
-            if (!Host.Settings.ProfileModified) return custom ? "SAVED — matches the profile file." : "UNCHANGED — factory values.";
+                return "Not saved: no profile with this name exists any more. Use Save as new to keep these settings.";
+            if (!Host.Settings.ProfileModified) return custom ? "Saved: matches the profile file." : "Unchanged factory values.";
             if (custom && Host.Settings.Global.General.AutoSaveCustomProfiles)
-                return Host.ProfileSaveError is { } err ? "AUTO-SAVE FAILED — " + err : "MODIFIED — auto-saving…";
-            return custom ? "MODIFIED — press SAVE to write the changes to this profile."
-                          : "MODIFIED — built-in profiles never change. SAVE AS keeps your edits as a custom profile; RESET discards them.";
+                return Host.ProfileSaveError is { } err ? "Auto-save failed: " + err : "Modified · auto-saving…";
+            return custom ? "Modified: press Save to write the changes to this profile."
+                          : "Modified: built-in profiles never change. Save as new keeps your edits as a custom profile; Reset discards them.";
         }
     }
     public bool CanSaveActive => Host.ActiveIsCustom;
     public string SaveHint => CanSaveActive ? "Write the current settings into this custom profile."
-                                            : "The active profile is a built-in template and cannot be overwritten. Use SAVE AS.";
+                                            : "The active profile is a built-in template and cannot be overwritten. Use Save as new.";
     public bool AutoSave
     {
         get => Host.Settings.Global.General.AutoSaveCustomProfiles;
         set { Host.Settings.Global.General.AutoSaveCustomProfiles = value; Host.SaveNow(); OnPropertyChanged(); OnPropertyChanged(nameof(ActiveState)); }
     }
     public string StartupText => string.IsNullOrWhiteSpace(Host.Settings.Global.General.StartupProfile)
-        ? "AT LAUNCH: the last session's settings are restored, including unsaved edits."
-        : $"AT LAUNCH: '{Host.Settings.Global.General.StartupProfile}' is loaded.";
-    public string StartupButtonText => Selected is { IsStartup: true } ? "CLEAR STARTUP PROFILE" : "SET AS STARTUP PROFILE";
+        ? "At launch the last session's settings are restored, including unsaved edits."
+        : $"At launch '{Host.Settings.Global.General.StartupProfile}' is loaded.";
+    public string StartupButtonText => Selected is { IsStartup: true } ? "Clear startup profile" : "Load at launch";
     public string CustomOnlyHint => Selected is { BuiltIn: true } ? "Built-in profiles cannot be renamed or deleted. Duplicate it to get an editable copy." : "";
     public string LoadErrorsText => Host.Profiles.LoadErrors.Count == 0 ? ""
         : $"{Host.Profiles.LoadErrors.Count} profile file(s) could not be read and were skipped (the files were not changed):\n" + string.Join("\n", Host.Profiles.LoadErrors.Take(5));
@@ -560,6 +581,16 @@ public sealed partial class ProfilesViewModel : PageViewModel
     }
 
     private bool HasSelection => Selected is not null;
+
+    /// <summary>
+    /// A name for Save as / New / Duplicate / Rename: the NAME field when it is filled (scripted QA), otherwise a
+    /// prompt. Null = cancelled.
+    /// </summary>
+    private string? AskName(string title, string message, string suggestion)
+    {
+        if (!string.IsNullOrWhiteSpace(NewName)) return NewName.Trim();
+        return Dialogs.Prompt(title, message, suggestion, "Save");
+    }
     private bool HasUserSelection => Selected is { BuiltIn: false };
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -589,7 +620,8 @@ public sealed partial class ProfilesViewModel : PageViewModel
     {
         try
         {
-            var name = string.IsNullOrWhiteSpace(NewName) ? Host.Profiles.UniqueName(Host.Settings.ActiveProfile + " Custom") : NewName.Trim();
+            if (AskName("Save as a new profile", "Save the current visual settings as a custom profile. It becomes the active profile.",
+                    Host.Profiles.UniqueName(Host.Settings.ActiveProfile + " Custom")) is not { } name) return;
             var existing = Host.Profiles.Find(name);
             if (existing is { BuiltIn: true }) { Status = $"'{name}' is a built-in profile name. Choose another name."; return; }
             if (existing is not null && !Dialogs.Confirm("Overwrite profile", $"A custom profile named '{name}' exists. Replace it with the current settings?", "REPLACE"))
@@ -610,9 +642,13 @@ public sealed partial class ProfilesViewModel : PageViewModel
         if (!fromCurrent && Host.Settings.ProfileModified && !Host.ActiveIsCustom && !Dialogs.Confirm("Discard edits",
                 $"'{Host.Settings.ActiveProfile}' has unsaved edits. A new blank profile replaces the current settings. Continue?", "CREATE"))
             return;
+        var name = AskName(fromCurrent ? "Create profile from current settings" : "Create blank profile",
+            fromCurrent ? "A new custom profile starts from the current visual settings and becomes active." : "A new custom profile starts with every effect off and becomes active.",
+            Host.Profiles.UniqueName(fromCurrent ? Host.Settings.ActiveProfile + " Custom" : "New Profile"));
+        if (name is null) return;
         try
         {
-            var p = Host.NewProfile(string.IsNullOrWhiteSpace(NewName) ? null : NewName.Trim(), fromCurrent);
+            var p = Host.NewProfile(name, fromCurrent);
             Status = fromCurrent ? $"Created '{p.Name}' from the current settings." : $"Created blank profile '{p.Name}': every effect is off — enable what you want on the Effects page.";
             NewName = "";
             Reload(p.Name);
@@ -638,7 +674,8 @@ public sealed partial class ProfilesViewModel : PageViewModel
         if (Selected is null) return;
         try
         {
-            var p = Host.Profiles.Duplicate(Selected.Name, string.IsNullOrWhiteSpace(NewName) ? null : NewName.Trim());
+            if (AskName("Duplicate profile", $"Make an editable copy of '{Selected.Name}'.", Host.Profiles.UniqueName(Selected.Name + " Copy")) is not { } copyName) return;
+            var p = Host.Profiles.Duplicate(Selected.Name, copyName);
             Status = $"Duplicated as '{p.Name}' (custom, editable). Load it to use it.";
             NewName = "";
             Reload(p.Name);
@@ -650,11 +687,11 @@ public sealed partial class ProfilesViewModel : PageViewModel
     private void Rename()
     {
         if (Selected is null) return;
-        if (string.IsNullOrWhiteSpace(NewName)) { Status = "Type the new name in the NAME box first."; return; }
+        if (AskName("Rename profile", $"New name for '{Selected.Name}'.", Selected.Name) is not { } newName || newName == Selected.Name) return;
         try
         {
             var old = Selected.Name;
-            var p = Host.Profiles.Rename(old, NewName.Trim());
+            var p = Host.Profiles.Rename(old, newName);
             Host.OnProfileRenamed(old, p.Name);
             Status = $"Renamed '{old}' to '{p.Name}'.";
             NewName = "";

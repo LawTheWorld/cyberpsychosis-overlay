@@ -13,7 +13,16 @@ public static class Dialogs
 
     public static void Info(string title, string message) => Show(title, message, "OK", null, false);
 
-    private static bool Show(string title, string message, string okText, string? cancelText, bool danger)
+    /// <summary>Asks for a short text (a name). Returns the trimmed text, or null when cancelled or left empty.</summary>
+    public static string? Prompt(string title, string message, string initial = "", string okText = "OK")
+    {
+        var box = new TextBox { Text = initial, Margin = new Thickness(0, 12, 0, 0), MaxLength = 80 };
+        System.Windows.Automation.AutomationProperties.SetName(box, title);
+        box.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
+        return Show(title, message, okText, "Cancel", false, box) && box.Text.Trim() is { Length: > 0 } text ? text : null;
+    }
+
+    private static bool Show(string title, string message, string okText, string? cancelText, bool danger, UIElement? extra = null)
     {
         var res = (ResourceDictionary)Application.Current.Resources;
         var owner = Application.Current.MainWindow is { IsVisible: true } mw ? mw : null;
@@ -51,6 +60,7 @@ public static class Dialogs
                 {
                     new TextBlock { Text = title, Style = (Style)res["T.Heading"] },
                     new TextBlock { Text = message, Style = (Style)res["T.Body"], Foreground = (Brush)res["B.Text"] },
+                    extra ?? new Border(),
                     buttons,
                 },
             },
