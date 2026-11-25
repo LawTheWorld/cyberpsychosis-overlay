@@ -102,6 +102,12 @@ public sealed partial class MappingRow(AudioViewModel owner, string source, stri
     private IReadOnlyList<DistortionKind> Current => owner.Host.Audio.Coordinator.MappingFor(Source);
     public Option<DistortionKind?> First { get => Pick(0); set => Set(0, value?.Value); }
     public Option<DistortionKind?> Second { get => Pick(1); set => Set(1, value?.Value); }
+    public IReadOnlyList<VolumeReaction> Reactions { get; } = Enum.GetValues<VolumeReaction>();
+    public VolumeReaction Reaction
+    {
+        get => owner.Host.Audio.Coordinator.ReactionFor(Source);
+        set { owner.S.Reactive.Reactions[Source] = value; owner.Changed(); OnPropertyChanged(); }
+    }
     public bool IsCustom => owner.S.Distortion.Mappings.ContainsKey(Source);
 
     private Option<DistortionKind?> Pick(int i) => Current.Count > i ? Choices.First(c => c.Value == Current[i]) : Choices[0];
@@ -315,6 +321,8 @@ public sealed partial class AudioViewModel
             Changed();
             OnPropertyChanged();
             OnPropertyChanged(nameof(ModeDescription));
+            OnPropertyChanged(nameof(MusicOn));
+            OnPropertyChanged(nameof(AmbientOn));
             Music.Refresh();
             Status = $"Audio mode: {value.Label}.";
         }
@@ -367,6 +375,48 @@ public sealed partial class AudioViewModel
         }
     }
 
+    public bool MusicOn { get => S.MusicOn; set => SelectedMode = Modes.First(m => m.Value == AudioModes.Compose(value, S.AmbientOn)); }
+    public bool AmbientOn { get => S.AmbientOn; set => SelectedMode = Modes.First(m => m.Value == AudioModes.Compose(S.MusicOn, value)); }
+    public bool ReactiveEnabled { get => S.Reactive.Enabled; set { S.Reactive.Enabled = value; Changed(); OnPropertyChanged(); } }
+    public bool TakeoverEnabled { get => S.Takeover.Enabled; set { S.Takeover.Enabled = value; Changed(); OnPropertyChanged(); } }
+    public IReadOnlyList<TakeoverStyle> Styles { get; } = Enum.GetValues<TakeoverStyle>();
+    public TakeoverStyle Style
+    {
+        get => S.Takeover.Style;
+        set { if (value == S.Takeover.Style) return; S.Takeover.Style = value; Changed(); OnPropertyChanged(string.Empty); }
+    }
+    public string LiveMusicLevel => Host.Audio.Player.IsPlaying && S.Enabled && S.MusicOn
+        ? $"Music {MusicVolume:0}% · Now {MusicVolume * (Host.Audio.Engine?.Mixer.MusicModifierApplied ?? 1):0}%" : "Music idle";
+    [RelayCommand] private void PreviewTakeover() => Status = Host.Audio.PreviewTakeover();
+    public double ReactiveStrength { get => S.Reactive.Strength * 100; set { S.Reactive.Strength = value / 100; Changed(); OnPropertyChanged(); } }
+    public double TakeoverFrequency { get => S.Takeover.Frequency * 100; set { S.Takeover.Frequency = value / 100; Changed(); OnPropertyChanged(); } }
+    public double FadeOut { get => S.Takeover.For(S.Takeover.Style).FadeOutSeconds; set { S.Takeover.For(S.Takeover.Style).FadeOutSeconds = value; Changed(); OnPropertyChanged(); } }
+    public double Spotlight { get => S.Takeover.For(S.Takeover.Style).SpotlightSeconds; set { S.Takeover.For(S.Takeover.Style).SpotlightSeconds = value; Changed(); OnPropertyChanged(); } }
+    public double FadeIn { get => S.Takeover.For(S.Takeover.Style).FadeInSeconds; set { S.Takeover.For(S.Takeover.Style).FadeInSeconds = value; Changed(); OnPropertyChanged(); } }
+    public double StyleDepth { get => S.Takeover.For(S.Takeover.Style).DistortionStrength * 100; set { S.Takeover.For(S.Takeover.Style).DistortionStrength = value / 100; Changed(); OnPropertyChanged(); } }
+    public double ReactiveAttack { get => S.Reactive.AttackSeconds; set { S.Reactive.AttackSeconds = value; Changed(); OnPropertyChanged(); } }
+    public double ReactiveRelease { get => S.Reactive.ReleaseSeconds; set { S.Reactive.ReleaseSeconds = value; Changed(); OnPropertyChanged(); } }
+    public double ReactionFrequency { get => S.Reactive.Frequency * 100; set { S.Reactive.Frequency = value / 100; Changed(); OnPropertyChanged(); } }
+    public double DuckDepth { get => S.Reactive.DuckDepth * 100; set { S.Reactive.DuckDepth = value / 100; Changed(); OnPropertyChanged(); } }
+    public double TakeoverCooldown { get => S.Takeover.CooldownSeconds; set { S.Takeover.CooldownSeconds = value; Changed(); OnPropertyChanged(); } }
+
+    public double MinMusic { get => S.Reactive.MinLevel * 100; set { S.Reactive.MinLevel = value / 100; Changed(); OnPropertyChanged(); } }
+    public double MaxLift { get => S.Reactive.MaxLift * 100; set { S.Reactive.MaxLift = value / 100; Changed(); OnPropertyChanged(); } }
+    public double Fluctuation { get => S.Reactive.FluctuationStrength * 100; set { S.Reactive.FluctuationStrength = value / 100; Changed(); OnPropertyChanged(); } }
+    public double SvMusic { get => S.Sandevistan.MusicLevel * 100; set { S.Sandevistan.MusicLevel = value / 100; Changed(); OnPropertyChanged(); } }
+    public double SvAmbient { get => S.Sandevistan.AmbientLevel * 100; set { S.Sandevistan.AmbientLevel = value / 100; Changed(); OnPropertyChanged(); } }
+    public double SvTransition { get => S.Sandevistan.TransitionSeconds; set { S.Sandevistan.TransitionSeconds = value; Changed(); OnPropertyChanged(); } }
+    public double EpisodeThreshold { get => S.Takeover.MinEpisodeComplexity; set { S.Takeover.MinEpisodeComplexity = (int)Math.Round(value); Changed(); OnPropertyChanged(); } }
+    public double StyleConcurrency { get => S.Takeover.Current.MaxConcurrent; set { S.Takeover.Current.MaxConcurrent = (int)Math.Round(value); Changed(); OnPropertyChanged(); } }
+    public double StyleFluctuation { get => S.Takeover.Current.VolumeFluctuation * 100; set { S.Takeover.Current.VolumeFluctuation = value / 100; Changed(); OnPropertyChanged(); } }
+    public double StylePitch { get => S.Takeover.Current.PitchRange; set { S.Takeover.Current.PitchRange = value; Changed(); OnPropertyChanged(); } }
+    public bool SvTime { get => S.Sandevistan.TimeDilation; set { S.Sandevistan.TimeDilation = value; Changed(); OnPropertyChanged(); } }
+    public bool MajorEpisodes { get => S.Takeover.TriggerOnMajorEpisodes; set { S.Takeover.TriggerOnMajorEpisodes = value; Changed(); OnPropertyChanged(); } }
+    public bool HighBand { get => S.Takeover.TriggerOnCyberpsychoBand; set { S.Takeover.TriggerOnCyberpsychoBand = value; Changed(); OnPropertyChanged(); } }
+    public bool RequireSong { get => S.Takeover.RequireMusic; set { S.Takeover.RequireMusic = value; Changed(); OnPropertyChanged(); } }
+    public bool StyleDistortion { get => S.Takeover.Current.Distortion; set { S.Takeover.Current.Distortion = value; Changed(); OnPropertyChanged(); } }
+    public IReadOnlyList<RecoveryCurve> RecoveryCurves { get; } = Enum.GetValues<RecoveryCurve>();
+    public RecoveryCurve ReactionCurve { get => S.Reactive.Curve; set { S.Reactive.Curve = value; Changed(); OnPropertyChanged(); } }
     // ---- distortion
     public bool DistortionEnabled { get => S.Distortion.Enabled; set { S.Distortion.Enabled = value; Changed(); OnPropertyChanged(); } }
     public double DistortionStrength { get => S.Distortion.Strength * 100; set { S.Distortion.Strength = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }
@@ -406,20 +456,6 @@ public sealed partial class AudioViewModel
         Changed();
         foreach (var m in Mappings) m.RefreshAll();
         Status = "Effect-to-audio mappings reset to the defaults.";
-    }
-
-    // ---- Sandevistan shortcut (profile)
-    public bool SandevistanAuto
-    {
-        get => Host.Settings.Experience.SandevistanAuto.AutoAllowed;
-        set
-        {
-            var a = Host.Settings.Experience.SandevistanAuto;
-            a.Mode = value ? (a.Mode == SandevistanActivationMode.Disabled ? SandevistanActivationMode.Automatic : SandevistanActivationMode.Hybrid)
-                           : (a.Mode == SandevistanActivationMode.Automatic ? SandevistanActivationMode.Manual : a.Mode == SandevistanActivationMode.Hybrid ? SandevistanActivationMode.Manual : a.Mode);
-            Host.OnExperienceChanged(); // activation is visual automation: it belongs to the profile, not to the audio settings
-            OnPropertyChanged();
-        }
     }
 
     // ---- output (machine)
@@ -487,12 +523,14 @@ public sealed partial class AudioViewModel
             new(this, "digital-afterburn", "DIGITAL AFTERBURN"),
             new(this, "false-window-echo", "FALSE WINDOW ECHO"),
         ]);
+        foreach (var key in AudioCoordinator.DefaultMappings.Keys.Where(key => Mappings.All(row => row.Source != key)))
+            Mappings.Add(new(this, key, key.Replace('-', ' ').ToUpperInvariant()));
     }
 
     private void RefreshAdaptive()
     {
         foreach (var p in new[] { nameof(IntensityText), nameof(IntensityValue), nameof(BandText), nameof(MusicMeter), nameof(AmbientMeter),
-                                  nameof(DistortionLive), nameof(CoordinatorText), nameof(ProfileText) })
+                                  nameof(LiveMusicLevel), nameof(DistortionLive), nameof(CoordinatorText), nameof(ProfileText) })
             OnPropertyChanged(p);
         foreach (var b in AmbientBands) b.RefreshLive();
         Music.Refresh();

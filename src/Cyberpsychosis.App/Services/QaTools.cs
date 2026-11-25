@@ -56,6 +56,19 @@ public static class QaTools
             }
         }
         }
+        // Exercise constrained logical widths without changing the desktop's DPI.
+        vm.AdvancedMode = false;
+        vm.NavigateCommand.Execute("audio");
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        var root = (FrameworkElement)window.Content;
+        foreach (var percent in new[] { 100, 125, 150 })
+        {
+            root.LayoutTransform = new ScaleTransform(percent / 100.0, percent / 100.0);
+            await Idle(window, 100);
+            Save(root, Path.Combine(dir, $"compact-audio-{percent}.png"));
+        }
+        root.LayoutTransform = Transform.Identity;
         vm.AdvancedMode = savedMode;
     }
 
@@ -76,8 +89,8 @@ public static class QaTools
         Check("advanced mode: every page visible", vm.Nav.Count == vm.AllNav.Count);
         vm.AdvancedMode = false;
         Check("mode toggle keeps settings", host.Settings.Experience.MasterIntensity == strengthBefore && host.Settings.Global.General.AdvancedMode == false);
-        vm.NavigateCommand.Execute("timeline");
-        Check("navigating to an advanced page turns Advanced Settings on", vm.AdvancedMode && vm.SelectedNav.Key == "timeline");
+        vm.NavigateCommand.Execute("episodes");
+        Check("opening Episode Studio selects the Studio section in Advanced", vm.AdvancedMode && vm.SelectedNav.Key == "episodes" && vm.ActiveSection.Key == "timeline");
         vm.AdvancedMode = true; // the rest of the self-test drives every page
 
         // ---- Session duration
@@ -346,16 +359,48 @@ public static class QaTools
         var playerPrefs = host.Settings.Audio.Player;
         var (qaProfName, qaProfExp, qaProfModified) = (host.Settings.ActiveProfile, host.Settings.Experience.Clone(), host.Settings.ProfileModified);
         var profileOk = true;
-        foreach (var name in new[] { "LOW", "HIGH", "CYBERPSYCHO", "MEDIUM" })
+        var player = host.Audio.Player;
+        var testSong = Environment.GetEnvironmentVariable("CYBERPSYCHOSIS_QA_SONG");
+        var checkPlayback = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CYBERPSYCHOSIS_HOME")) && File.Exists(testSong);
+        if (checkPlayback)
+        {
+            audio.MasterVolume = 0;
+            player.NewPlaylist("Profile continuity QA");
+            player.Import([testSong!]);
+            player.Play(0);
+            Check("imported song decoder feeds playback", SpinWait.SpinUntil(() => player.Position > 0, 5000));
+            player.Seek(30);
+            Check("music transport reached the seek point", SpinWait.SpinUntil(() => player.Position >= 30, 3000));
+        }
+        var audioBefore = System.Text.Json.JsonSerializer.Serialize(host.Settings.Audio);
+        var originalTrack = player.Current;
+        var position = player.Position;
+        foreach (var name in new[] { "LOW", "MEDIUM", "HIGH", "CYBERPSYCHO", "Custom", "LOW" })
         {
             host.ApplyProfile(host.Profiles.Find(name)!);
             Pump();
+            if (checkPlayback)
+            {
+                Thread.Sleep(100);
+                profileOk &= player.IsPlaying && ReferenceEquals(originalTrack, player.Current) && player.Position >= position && position >= 29;
+                position = player.Position;
+            }
+            profileOk &= System.Text.Json.JsonSerializer.Serialize(host.Settings.Audio) == audioBefore;
             profileOk &= host.Settings.Audio.Enabled && host.Settings.Audio.Mode == Core.Model.AudioMode.Hybrid
                 && Math.Abs(host.Settings.Audio.Mix.MusicVolume - 0.70) < 1e-9 && Math.Abs(host.Settings.Audio.Mix.AmbientVolume - 0.35) < 1e-9
                 && Math.Abs(host.Settings.Audio.Distortion.Frequency - 0.60) < 1e-9 && ReferenceEquals(playerPrefs, host.Settings.Audio.Player)
                 && audio.MusicVolume == 70 && audio.SelectedMode.Value == Core.Model.AudioMode.Hybrid;
         }
-        Check("LOW → HIGH → CYBERPSYCHO → MEDIUM keeps music 70 %, ambience 35 %, distortion frequency 60 %, HYBRID, player state", profileOk);
+        Check("LOW → MEDIUM → HIGH → CYBERPSYCHO → Custom → LOW keeps music 70 %, ambience 35 %, distortion frequency 60 %, HYBRID, player state", profileOk);
+        if (checkPlayback)
+        {
+            Check("imported song advanced across all profile switches", player.Position > 30 && profileOk);
+            host.Audio.ReopenAsync().GetAwaiter().GetResult();
+            var reopenPosition = player.Position;
+            Check("audio output reopens and continues the same song", player.IsPlaying && ReferenceEquals(originalTrack, player.Current)
+                && SpinWait.SpinUntil(() => player.Position > reopenPosition, 3000));
+            player.Stop();
+        }
         Check("audio edits never mark the visual profile modified", !host.Settings.ProfileModified);
         host.Settings.ApplyVisualProfile(qaProfName, qaProfExp);   // back to the selftest's own profile state
         host.OnExperienceChanged(markModified: qaProfModified);
@@ -467,7 +512,7 @@ public static class QaTools
         sv.ToggleEndsEarly = !sv.ToggleEndsEarly;
         Check("sandevistan page: toggle-ends-early reaches the controller", host.Sandevistan.ToggleEndsEarly == host.Settings.Global.Sandevistan.ToggleEndsEarly);
         sv.ToggleEndsEarly = !sv.ToggleEndsEarly;
-        Check("navigation: 13 pages, Ctrl+1..9 shortcuts", vm.Nav.Count == 13 && vm.Nav.Take(9).All(n => n.Shortcut.Length > 0));
+        Check("navigation: six primary sections, thirteen destinations, Ctrl+1..9 shortcuts", vm.Sections.Count == 6 && vm.Nav.Count == 13 && vm.Nav.Take(9).All(n => n.Shortcut.Length > 0));
         vm.NavigateIndexCommand.Execute("3");
         Check("navigation: Ctrl+3 opens Profiles", vm.SelectedNav.Key == "profiles");
         vm.NavigateIndexCommand.Execute("1");

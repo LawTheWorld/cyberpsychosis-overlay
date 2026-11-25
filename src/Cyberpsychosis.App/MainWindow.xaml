@@ -131,7 +131,7 @@
                             <TextBlock Text="{Binding ModeText}" Style="{StaticResource T.Mono}" FontSize="9" Foreground="{StaticResource B.TextFaint}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}" ItemContainerStyle="{StaticResource NavListItem}" DisplayMemberPath="Label"
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Sections}" SelectedItem="{Binding ActiveSection}" ItemContainerStyle="{StaticResource NavListItem}" DisplayMemberPath="Label"
                              KeyboardNavigation.DirectionalNavigation="Cycle"/>
                     <StackPanel Grid.Row="2" Margin="16,0,16,18">
                         <Button Command="{Binding ToggleSessionCommand}" Height="58" Cursor="Hand">
@@ -172,12 +172,18 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <StackPanel Margin="32,22,32,16" DataContext="{Binding CurrentPage}">
-                        <TextBlock Text="{Binding Title}" Style="{StaticResource T.PageTitle}"/>
-                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource T.Body}" Margin="0,2,0,0"/>
-                        <Rectangle Height="1" Fill="{StaticResource B.CrimsonGlow}" Margin="0,14,0,0" HorizontalAlignment="Stretch"/>
+                    <StackPanel Margin="20,14,20,10">
+                        <TextBlock Text="{Binding CurrentPage.Title}" Style="{StaticResource T.PageTitle}"/>
+                        <TextBlock Text="{Binding CurrentPage.Subtitle}" Style="{StaticResource T.Body}" Margin="0,2,0,0"/>
+                        <ItemsControl ItemsSource="{Binding SectionPages}" Visibility="{Binding HasSubpages, Converter={StaticResource BoolVis}}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate>
+                                <Button Content="{Binding Page.Title}" Margin="0,5,5,0" Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Key}"/>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Rectangle Height="1" Fill="{StaticResource B.CrimsonGlow}" Margin="0,8,0,0" HorizontalAlignment="Stretch"/>
                     </StackPanel>
-                    <ScrollViewer x:Name="PageScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="32,0,22,28">
+                    <ScrollViewer x:Name="PageScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="20,0,14,20">
                         <ContentControl Content="{Binding CurrentPage}" Focusable="False"/>
                     </ScrollViewer>
                 </Grid>

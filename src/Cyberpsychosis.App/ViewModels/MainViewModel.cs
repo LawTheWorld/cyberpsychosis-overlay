@@ -30,7 +30,7 @@ public sealed partial class MainViewModel : ObservableObject
             new("dashboard", "DASHBOARD", Dashboard) { Group = "// CONTROL" },
             new("effects", "EFFECTS", Effects),
             new("profiles", "PROFILES", new ProfilesViewModel(host)),
-            new("timeline", "INTENSITY TIMELINE", new TimelineViewModel(host)) { Group = "// STUDIO" },
+            new("timeline", "STUDIO", new TimelineViewModel(host)) { Group = "// STUDIO" },
             new("episodes", "EPISODE STUDIO", new EpisodeEditorViewModel(host)),
             new("sandevistan", "SANDEVISTAN", new SandevistanViewModel(host, Effects)),
             new("instability", "INSTABILITY", new InstabilityViewModel(host)),
@@ -52,12 +52,26 @@ public sealed partial class MainViewModel : ObservableObject
 
     public DashboardViewModel Dashboard { get; }
     public EffectsViewModel Effects { get; }
-    public static readonly IReadOnlySet<string> SimpleKeys = new HashSet<string> { "dashboard", "profiles", "audio", "settings" };
+    public static readonly IReadOnlySet<string> SimpleKeys = new HashSet<string> { "dashboard", "effects", "profiles", "timeline", "audio", "settings" };
     private readonly List<NavEntry> _allNav;
     private IReadOnlyList<NavEntry> _nav;
 
     /// <summary>Visible pages: all of them in Advanced Settings, the Simple Mode subset otherwise.</summary>
     public IReadOnlyList<NavEntry> Nav => _nav;
+    public IReadOnlyList<NavEntry> Sections => Nav.Where(n => SimpleKeys.Contains(n.Key)).ToList();
+    private static string SectionOf(string key) => key switch
+    {
+        "episodes" or "sandevistan" or "instability" => "timeline",
+        "graphics" or "performance" or "gaming" or "displays" => "settings",
+        _ => key
+    };
+    public NavEntry ActiveSection
+    {
+        get => Sections.First(n => n.Key == SectionOf(SelectedNav.Key));
+        set { if (value is not null && value.Key != SectionOf(SelectedNav.Key)) Navigate(value.Key); }
+    }
+    public IReadOnlyList<NavEntry> SectionPages => Nav.Where(n => SectionOf(n.Key) == SectionOf(SelectedNav.Key)).ToList();
+    public bool HasSubpages => SectionPages.Count > 1;
     public IReadOnlyList<NavEntry> AllNav => _allNav;
 
     private List<NavEntry> BuildNav()
@@ -81,9 +95,12 @@ public sealed partial class MainViewModel : ObservableObject
             var key = SelectedNav.Key;
             _nav = BuildNav();
             OnPropertyChanged(nameof(Nav));
+            OnPropertyChanged(nameof(Sections));
             SelectedNav = _nav.FirstOrDefault(n => n.Key == key) ?? _nav[0];
             OnPropertyChanged(nameof(AdvancedMode));
             OnPropertyChanged(nameof(ModeText));
+            OnPropertyChanged(nameof(SectionPages));
+            OnPropertyChanged(nameof(HasSubpages));
             foreach (var n in _allNav) n.Page.OnModeChanged();
         }
     }
@@ -98,6 +115,9 @@ public sealed partial class MainViewModel : ObservableObject
         oldValue?.Page.OnNavigatedFrom();
         newValue.Page.OnNavigatedTo();
         OnPropertyChanged(nameof(CurrentPage));
+        OnPropertyChanged(nameof(ActiveSection));
+        OnPropertyChanged(nameof(SectionPages));
+        OnPropertyChanged(nameof(HasSubpages));
     }
 
     public bool IsActive => _host.SessionRequested;

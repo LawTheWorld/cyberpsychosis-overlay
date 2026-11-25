@@ -807,6 +807,19 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     private GlobalSettings G => Host.Settings.Global;
 
+    public IReadOnlyList<string> LegacyAudioNames => Host.LegacyAudioProfiles().Select(p => p.Name).ToArray();
+    [ObservableProperty] private string? _selectedLegacyAudio;
+    [RelayCommand] private void AdoptAudio()
+    {
+        if (SelectedLegacyAudio is { } name && Host.AdoptLegacyAudio(name)) Status = $"Global audio now uses the preferences from {name}.";
+    }
+    public string? MigrationReport => Host.MigrationReportPath;
+    [RelayCommand] private void OpenMigrationReport()
+    {
+        if (MigrationReport is { } path && System.IO.File.Exists(path))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
     public bool LaunchAtStartup
     {
         get => G.General.LaunchAtStartup;
