@@ -642,6 +642,33 @@ public class AudioCoordinatorTests
     }
 
     [Fact]
+    public void FourHourSessionRecoversAfterRepeatedEpisodesAndTakeovers()
+    {
+        var rng = new Random(27);
+        var c = new AudioCoordinator(_clock, _ => { }, _ => { }, rng.NextDouble);
+        c.Apply(new(), AudioMode.Hybrid);
+        c.ApplyAutomation(new(), new(), new());
+        c.MusicPlaying = true;
+        for (var tick = 0; tick < 4 * 3600 * 20; tick++)
+        {
+            _clock.Now = tick * 0.05;
+            if (tick % 1200 == 0) c.OnEpisodeStarted(4);
+            if (tick % 1200 == 180) c.OnEpisodeEnded();
+            if (tick % 17 == 0) c.OnEffect("scanlines");
+            c.Tick();
+            Assert.InRange(c.AmbientGain, 0f, 1f);
+            Assert.InRange(c.MusicGain, 0.24f, 1.07f);
+        }
+        Assert.True(c.Takeovers > 100);
+        Assert.True(c.EffectEvents > 100);
+        c.RecoverAll(0.5f);
+        _clock.Now += 10;
+        c.Tick();
+        Assert.Equal(1f, c.AmbientGain);
+        Assert.Equal(1f, c.MusicGain);
+    }
+
+    [Fact]
     public void FrequencyChangesEventCountForTheSameEventStream()
     {
         int Count(double frequency)

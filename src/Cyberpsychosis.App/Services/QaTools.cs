@@ -537,7 +537,8 @@ public static class QaTools
     private static void Save(FrameworkElement el, string path)
     {
         var dpi = VisualTreeHelper.GetDpi(el);
-        var bmp = new RenderTargetBitmap((int)Math.Ceiling(el.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(el.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        var bounds = el.LayoutTransform.TransformBounds(new Rect(el.RenderSize));
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(bounds.Width * dpi.DpiScaleX), (int)Math.Ceiling(bounds.Height * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
         bmp.Render(el);
         Write(bmp, path);
     }
