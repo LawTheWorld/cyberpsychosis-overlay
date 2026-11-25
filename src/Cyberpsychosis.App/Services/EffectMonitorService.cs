@@ -127,7 +127,7 @@ public sealed class EffectMonitorService : IDisposable
                 _engine.Render(Surface, batch);
                 var buf = _buffers[write];
                 var fs = _frameSource;
-                var pic = fs.Mode == FrameSourceMode.CustomImage ? _picture : null;
+                var pic = fs.Needs(FrameSourceMode.CustomImage) ? _picture : null; // the monitor never captures the desktop
                 if (!ReferenceEquals(pictureTexture?.Picture, pic))
                 {
                     pictureTexture?.Dispose();
@@ -136,9 +136,9 @@ public sealed class EffectMonitorService : IDisposable
                     catch (Exception ex) { Log.Warn($"Monitor image texture failed: {ex.Message}"); }
                 }
                 var source = pictureTexture is not null
-                    ? FrameSourceConstants.From(fs) with { Kind = FrameSourceKind.Picture, PictureAspect = pictureTexture.Picture.Aspect }
+                    ? FrameSourceConstants.From(fs) with { PictureReady = true, PictureAspect = pictureTexture.Picture.Aspect }
                     : FrameSourceConstants.Procedural;
-                target!.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(1920, 1080), (float)now, buf, q, (uint)(now * 60), source, pictureTexture?.View);
+                target!.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(1920, 1080), (float)now, buf, q, (uint)(now * 60), source, null, pictureTexture?.View);
                 if (Interlocked.Exchange(ref _pendingFrame, write) == -1)
                     _ui.BeginInvoke(Present, DispatcherPriority.Render);
                 write ^= 1;

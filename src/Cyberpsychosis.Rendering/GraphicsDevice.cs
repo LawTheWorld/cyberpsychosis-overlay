@@ -35,13 +35,16 @@ public struct FrameConstants
     public float HistoryCount;
     public float HistoryIntervalMs;
     public float LiveRegion;
-    public Vector2 SourcePad;
+    public float PictureReady;
+    public float LiveAspect;
     public const int SizeInBytes = 112;
 
-    /// <summary>Copies a resolved frame-source binding into the constants (Procedural when <paramref name="source"/> is null).</summary>
+    /// <summary>Copies a resolved frame-source binding into the constants.</summary>
     public void Apply(in FrameSourceConstants source)
     {
-        SourceKind = (float)source.Kind;
+        SourceKind = (float)source.Live;
+        PictureReady = source.PictureReady ? 1 : 0;
+        LiveAspect = source.LiveAspect;
         SourceFit = (float)source.Fit;
         PictureAspect = source.PictureAspect;
         SourceOpacity = source.Opacity;
@@ -178,9 +181,13 @@ public sealed class GraphicsDevice : IDisposable
         _instanceCapacity = cap;
     }
 
-    /// <summary>Draws the quads into <paramref name="rtv"/> (cleared to transparent first).</summary>
+    /// <summary>
+    /// Draws the quads into <paramref name="rtv"/> (cleared to transparent first). <paramref name="live"/> is the live
+    /// capture history (t1), <paramref name="picture"/> the custom image (t2); a missing view forces its flag off, so
+    /// effects asking for that source draw procedural imagery.
+    /// </summary>
     public unsafe void Draw(ID3D11RenderTargetView rtv, int targetWidth, int targetHeight, ReadOnlySpan<QuadInstance> quads, in FrameConstants frame,
-                            ID3D11ShaderResourceView? source = null)
+                            ID3D11ShaderResourceView? live = null, ID3D11ShaderResourceView? picture = null)
     {
         var ctx = Context;
         ctx.ClearRenderTargetView(rtv, new Vortice.Mathematics.Color4(0, 0, 0, 0));
@@ -194,7 +201,8 @@ public sealed class GraphicsDevice : IDisposable
 
         var cb = ctx.Map(FrameBuffer, MapMode.WriteDiscard, Vortice.Direct3D11.MapFlags.None);
         *(FrameConstants*)cb.DataPointer = frame;
-        if (source is null) ((FrameConstants*)cb.DataPointer)->SourceKind = 0; // nothing bound: procedural
+        if (live is null) ((FrameConstants*)cb.DataPointer)->SourceKind = 0;      // nothing bound: procedural
+        if (picture is null) ((FrameConstants*)cb.DataPointer)->PictureReady = 0;
         ctx.Unmap(FrameBuffer);
 
         ctx.OMSetRenderTargets(rtv, null);
@@ -209,7 +217,8 @@ public sealed class GraphicsDevice : IDisposable
         ctx.PSSetConstantBuffer(0, FrameBuffer);
         ctx.VSSetShaderResource(0, _instanceSrv!);
         ctx.PSSetShaderResource(0, _instanceSrv!);
-        ctx.PSSetShaderResource(1, source!); // null unbinds a stale view
+        ctx.PSSetShaderResource(1, live!);    // null unbinds a stale view
+        ctx.PSSetShaderResource(2, picture!);
         ctx.PSSetSampler(0, SourceSampler);
         ctx.DrawInstanced(4, (uint)quads.Length, 0, 0);
     }

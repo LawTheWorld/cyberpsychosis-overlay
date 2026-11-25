@@ -16,9 +16,10 @@ public sealed record FrameSourceStatus(FrameSourceMode Mode, bool Active, string
 
 /// <summary>
 /// Owns the frame-source GPU resources on the render thread: the custom picture texture and the live captures
-/// (one per display, or one for a window/display picked in the system picker). Decides per display what a draw
-/// samples. Live capture runs only with consent and only after every overlay window is excluded from capture;
-/// otherwise effects fall back to procedural imagery and the status says why.
+/// (one per display, or one for a window/display picked in the system picker). Each is kept only while the global
+/// source or a per-effect override uses it, so both can be bound at once. Live capture runs only with consent and
+/// only after every overlay window is excluded from capture; otherwise effects asking for it draw procedural
+/// imagery and the status says why.
 /// </summary>
 internal sealed class FrameSourceRuntime : IDisposable
 {
@@ -31,8 +32,19 @@ internal sealed class FrameSourceRuntime : IDisposable
     private FrameSourceSettings _settings = new();
     private int _syncedTargets = -1;             // target-list version the live captures were built for
     private (string?, int, int) _liveStatusKey;  // avoids formatting a status string every frame
+    private FrameSourceStatus _pictureStatus = new(FrameSourceMode.CustomImage, false, "No image chosen yet.");
+    private FrameSourceStatus _liveStatus = new(FrameSourceMode.LiveScreen, false, "Live screen is not running.");
 
+    /// <summary>Status of the global source (what frame effects without an override show).</summary>
     public FrameSourceStatus Status { get; private set; } = FrameSourceStatus.Idle;
+
+    /// <summary>Status of a specific source (used for per-effect overrides).</summary>
+    public FrameSourceStatus StatusFor(FrameSourceMode mode) => mode switch
+    {
+        FrameSourceMode.CustomImage => _pictureStatus,
+        FrameSourceMode.LiveScreen => _liveStatus,
+        _ => FrameSourceStatus.Idle,
+    };
 
     // ---- Diagnostics (no pixels: counts and sizes only)
     public long FramesCopied { get; private set; }
@@ -50,48 +62,39 @@ internal sealed class FrameSourceRuntime : IDisposable
                      GraphicsCaptureItem? picked, string? pictureProblem, bool drawing, double now)
     {
         _settings = settings;
-        switch (settings.Mode)
+        if (settings.Needs(FrameSourceMode.CustomImage)) SyncPicture(gd, picture, pictureProblem);
+        else ReleasePicture();
+        if (settings.Needs(FrameSourceMode.LiveScreen)) SyncLive(gd, targets, targetsVersion, settings, picked, drawing, now);
+        else ReleaseCaptures(targets);
+        var global = StatusFor(settings.Mode);
+        if (!ReferenceEquals(Status, global)) Status = global;
+    }
+
+    private void SyncPicture(GraphicsDevice gd, PictureData? picture, string? pictureProblem)
+    {
+        if (picture is null)
         {
-            case FrameSourceMode.CustomImage:
-                ReleaseCaptures(targets);
-                if (picture is null)
-                {
-                    ReleasePicture();
-                    var text = pictureProblem ?? "No image chosen yet. Frame effects use procedural imagery until you choose one.";
-                    if (Status.Mode != FrameSourceMode.CustomImage || Status.Active || Status.Text != text) Status = new(FrameSourceMode.CustomImage, false, text);
-                    return;
-                }
-                if (!ReferenceEquals(_picture?.Picture, picture) || Status.Mode != FrameSourceMode.CustomImage)
-                {
-                    ReleasePicture();
-                    try { _picture = new PictureTexture(gd, picture); }
-                    catch (Exception ex)
-                    {
-                        Log.Warn($"Custom image texture failed: {ex.Message}");
-                        Status = new(FrameSourceMode.CustomImage, false, "The image could not be loaded on the GPU. Frame effects use procedural imagery.");
-                        return;
-                    }
-                    Status = new(FrameSourceMode.CustomImage, true, $"Custom image: {Path.GetFileName(picture.SourcePath)} ({picture.Width} × {picture.Height}).");
-                }
-                return;
-
-            case FrameSourceMode.LiveScreen:
-                ReleasePicture();
-                SyncLive(gd, targets, targetsVersion, settings, picked, drawing, now);
-                return;
-
-            default:
-                ReleasePicture();
-                ReleaseCaptures(targets);
-                if (!ReferenceEquals(Status, FrameSourceStatus.Idle)) Status = FrameSourceStatus.Idle;
-                return;
+            ReleasePicture();
+            var text = pictureProblem ?? "No image chosen yet. Choose Global Image; until then these effects show procedural imagery.";
+            if (_pictureStatus.Active || _pictureStatus.Text != text) _pictureStatus = new(FrameSourceMode.CustomImage, false, text);
+            return;
         }
+        if (ReferenceEquals(_picture?.Picture, picture)) return;
+        ReleasePicture();
+        try { _picture = new PictureTexture(gd, picture); }
+        catch (Exception ex)
+        {
+            Log.Warn($"Custom image texture failed: {ex.Message}");
+            _pictureStatus = new(FrameSourceMode.CustomImage, false, "The image could not be loaded on the GPU. These effects show procedural imagery instead.");
+            return;
+        }
+        _pictureStatus = new(FrameSourceMode.CustomImage, true, $"Custom image: {Path.GetFileName(picture.SourcePath)} ({picture.Width} × {picture.Height}).");
     }
 
     private void SetStatus(bool active, string text)
     {
-        if (Status.Mode == FrameSourceMode.LiveScreen && Status.Active == active && Status.Text == text) return;
-        Status = new(FrameSourceMode.LiveScreen, active, text);
+        if (_liveStatus.Active == active && _liveStatus.Text == text) return;
+        _liveStatus = new(FrameSourceMode.LiveScreen, active, text);
     }
 
     private void SyncLive(GraphicsDevice gd, IReadOnlyList<TargetInfo> targets, int targetsVersion, FrameSourceSettings s, GraphicsCaptureItem? picked, bool drawing, double now)
@@ -99,13 +102,13 @@ internal sealed class FrameSourceRuntime : IDisposable
         if (!s.LiveConsent)
         {
             ReleaseCaptures(targets);
-            SetStatus(false, "Live screen is off until you allow it. Frame effects use procedural imagery.");
+            SetStatus(false, "Live screen is waiting for your permission (Effects › Frame source). Until you allow it, these effects show procedural imagery.");
             return;
         }
         if (!ScreenCapture.IsSupported)
         {
             ReleaseCaptures(targets);
-            SetStatus(false, "Live screen needs Windows 10 version 1903 or later with Windows Graphics Capture. Using procedural imagery.");
+            SetStatus(false, "Live screen needs Windows 10 version 1903 or later with Windows Graphics Capture. These effects show procedural imagery; choose Custom image or Procedural.");
             return;
         }
         // Never capture ourselves: every overlay window must be excluded first, or no capture runs at all.
@@ -116,7 +119,7 @@ internal sealed class FrameSourceRuntime : IDisposable
             {
                 ReleaseCaptures(targets);
                 SetStatus(false,
-                    "Live screen is unavailable: the overlay cannot be excluded from capture on this Windows version (needs Windows 10 2004+). Using procedural imagery so the effect never captures itself.");
+                    "Live screen is unavailable: the overlay cannot be excluded from capture on this Windows version (needs Windows 10 2004+). These effects show procedural imagery so they never capture themselves.");
                 return;
             }
             _excluded.Add(t.Window.Handle);
@@ -156,7 +159,7 @@ internal sealed class FrameSourceRuntime : IDisposable
             Log.Warn($"Live capture could not start: {ex.Message}");
             ReleaseCaptures(targets);
             _syncedTargets = targetsVersion; // no retry every frame; a source or display change retries
-            SetStatus(false, "Live capture could not start on this system. Using procedural imagery.");
+            SetStatus(false, "Live capture could not start on this system. These effects show procedural imagery; choose Custom image or Procedural.");
             return;
         }
 
@@ -178,43 +181,44 @@ internal sealed class FrameSourceRuntime : IDisposable
             }
         }
         var key = (_picked?.Description, _screens.Count, s.CaptureFps);
-        if (key == _liveStatusKey && Status.Mode == FrameSourceMode.LiveScreen && Status.Active) return;
+        if (key == _liveStatusKey && _liveStatus.Active) return;
         _liveStatusKey = key;
         SetStatus(true, _picked is not null
             ? $"Live: {(_picked.Description.Length > 0 ? _picked.Description : "picked source")} at {s.CaptureFps} fps. Overlays are excluded from capture; frames stay in GPU memory."
             : $"Live: {_screens.Count} display(s) at {s.CaptureFps} fps. Overlays are excluded from capture; frames stay in GPU memory.");
     }
 
-    /// <summary>What a draw on <paramref name="display"/> samples (procedural when nothing usable is ready).</summary>
-    public (FrameSourceConstants Constants, ID3D11ShaderResourceView? View) Resolve(DisplaySurface display)
+    /// <summary>
+    /// What a draw on <paramref name="display"/> can sample: the live capture and/or the custom image. A view is null
+    /// when that source is not ready; effects asking for it then draw procedural imagery.
+    /// </summary>
+    public (FrameSourceConstants Constants, ID3D11ShaderResourceView? Live, ID3D11ShaderResourceView? Picture) Resolve(DisplaySurface display)
     {
-        var s = _settings;
-        var resolved = ResolveCore(display, s);
-        if (resolved.Constants.Kind == FrameSourceKind.Screen) ScreenDraws++;
-        else if (resolved.Constants.Kind == FrameSourceKind.Picture) PictureDraws++;
-        else ProceduralDraws++;
-        return resolved;
-    }
-
-    private (FrameSourceConstants Constants, ID3D11ShaderResourceView? View) ResolveCore(DisplaySurface display, FrameSourceSettings s)
-    {
-        if (s.Mode == FrameSourceMode.CustomImage && _picture is not null)
-            return (FrameSourceConstants.From(s) with { Kind = FrameSourceKind.Picture, PictureAspect = _picture.Picture.Aspect }, _picture.View);
-        if (s.Mode == FrameSourceMode.LiveScreen)
+        var c = FrameSourceConstants.From(_settings);
+        ID3D11ShaderResourceView? live = null, pictureView = null;
+        if (_picture is not null)
         {
-            if (_picked is { Filled: > 0, View: { } pv })
-                return (FrameSourceConstants.From(s) with
-                {
-                    Kind = FrameSourceKind.Picture, PictureAspect = _picked.Aspect, HistoryHead = _picked.Head,
-                    HistoryCount = _picked.Filled, HistoryIntervalMs = (float)_picked.IntervalMs,
-                }, pv);
-            if (_screens.TryGetValue(display.DeviceName, out var c) && c is { Filled: > 0, View: { } sv })
-                return (FrameSourceConstants.From(s) with
-                {
-                    Kind = FrameSourceKind.Screen, HistoryHead = c.Head, HistoryCount = c.Filled, HistoryIntervalMs = (float)c.IntervalMs,
-                }, sv);
+            c = c with { PictureReady = true, PictureAspect = _picture.Picture.Aspect };
+            pictureView = _picture.View;
         }
-        return (FrameSourceConstants.Procedural, null);
+        if (_picked is { Filled: > 0, View: { } pv })
+        {
+            c = c with
+            {
+                Live = FrameSourceKind.Picture, LiveAspect = _picked.Aspect, HistoryHead = _picked.Head,
+                HistoryCount = _picked.Filled, HistoryIntervalMs = (float)_picked.IntervalMs,
+            };
+            live = pv;
+        }
+        else if (_screens.TryGetValue(display.DeviceName, out var cap) && cap is { Filled: > 0, View: { } sv })
+        {
+            c = c with { Live = FrameSourceKind.Screen, HistoryHead = cap.Head, HistoryCount = cap.Filled, HistoryIntervalMs = (float)cap.IntervalMs };
+            live = sv;
+        }
+        if (live is not null) ScreenDraws++;
+        if (pictureView is not null) PictureDraws++;
+        if (live is null && pictureView is null) ProceduralDraws++;
+        return (c, live, pictureView);
     }
 
     public int ActiveCaptures => _screens.Count + (_picked is null ? 0 : 1);

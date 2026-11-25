@@ -27,9 +27,9 @@ cbuffer Frame : register(b0)
     float  EdgeAa;      // 0 or 1: analytic edge coverage on every quad
     float  FrameIndex;  // changes every frame (temporal dither)
     // ---- Frame source (Core/Rendering/FrameSourceMath.cs is the reference for these formulas)
-    float  SourceKind;       // 0 procedural, 1 picture (custom image / picked window), 2 captured display
+    float  SourceKind;       // live capture bound at t1: 0 none, 1 picked window/display (fitted), 2 captured display
     float  SourceFit;        // picture: 0 fit, 1 fill, 2 stretch
-    float  PictureAspect;    // picture width / height
+    float  PictureAspect;    // custom image width / height
     float  SourceOpacity;    // picture opacity multiplier
     float4 SourceCrop;       // picture crop, or the fixed screen region (normalised)
     float  SourceScale;      // picture zoom inside each copy
@@ -38,7 +38,8 @@ cbuffer Frame : register(b0)
     float  HistoryCount;     // valid history slices (1..4)
     float  HistoryIntervalMs;// time between history slices
     float  LiveRegion;       // screen: 0 = under the effect (Color2 / Rect), 1 = fixed region (SourceCrop)
-    float2 SourcePad;
+    float  PictureReady;     // 1 when the custom image is bound at t2
+    float  LiveAspect;       // picked capture source width / height
 };
 
 struct Instance
@@ -51,8 +52,9 @@ struct Instance
 };
 
 StructuredBuffer<Instance> Instances : register(t0);
-// Frame source: a captured display (with history slices) or a picture (one slice). Bound only when SourceKind > 0.
-Texture2DArray<float4> SourceTex : register(t1);
+// Frame sources. Both may be bound at once, because effects can override the global source individually.
+Texture2DArray<float4> SourceTex : register(t1);   // live capture history slices (bound when SourceKind > 0)
+Texture2DArray<float4> PictureTex : register(t2);  // custom image, one slice (bound when PictureReady > 0)
 SamplerState SourceSampler : register(s0);
 
 struct VSOut
@@ -161,10 +163,24 @@ static float g_srcAlpha = 1.0;
 // Picture fit/zoom as a per-axis scale around the centre, computed once per pixel in ShadeRegion (it depends only
 // on the copy's aspect and the constants), so the many inlined FrameSource calls stay small and compile quickly.
 static float2 g_pictureScale = float2(1, 1);
+// The source this quad samples (0 procedural, 1 custom image, 2 live), resolved once per pixel in ShadeRegion.
+static int g_src = 0;
 
-float2 PictureScale(float2 size)
+// P.w carries the effect's source (2 procedural, 3 custom image, 4 live screen; below 1.5 = whatever is bound,
+// live first). A source that is not bound (no consent, no image, capture failed) falls back to procedural imagery;
+// the app's frame-source status says why.
+int SourceOf(Instance it)
 {
-    float cropAspect = PictureAspect * SourceCrop.z / max(SourceCrop.w, 1e-4);
+    float w = it.P.w;
+    if (w > 3.5) return SourceKind > 0.5 ? 2 : 0;
+    if (w > 2.5) return PictureReady > 0.5 ? 1 : 0;
+    if (w > 1.5) return 0;
+    return SourceKind > 0.5 ? 2 : (PictureReady > 0.5 ? 1 : 0);
+}
+
+float2 PictureScale(float2 size, float aspect)
+{
+    float cropAspect = aspect * SourceCrop.z / max(SourceCrop.w, 1e-4);
     float ratio = (size.x / max(size.y, 1e-4)) / max(cropAspect, 1e-4);
     float2 k = float2(1, 1);
     if (SourceFit < 0.5)      k = ratio > 1 ? float2(ratio, 1) : float2(1, 1 / ratio); // fit: whole picture visible
@@ -173,16 +189,14 @@ float2 PictureScale(float2 size)
 }
 
 // The frame source for frame-based effects. uv runs 0..1 across the copy; lagMs selects older capture history.
-// P.w > 1.5 means "this effect is set to Procedural". Never samples the overlay itself: overlay windows are
-// excluded from capture (or live capture is refused). Mirrors Core/Rendering/FrameSourceMath.cs.
+// Never samples the overlay itself: overlay windows are excluded from capture (or live capture is refused).
+// Mirrors Core/Rendering/FrameSourceMath.cs.
 float3 FrameSource(Instance it, float2 uv, float2 size, float seed, float t, float detail, float lagMs)
 {
-    [branch] if (SourceKind < 0.5 || it.P.w > 1.5) return SyntheticFrame(uv, seed, t, detail);
-    float back = clamp(round(lagMs / max(HistoryIntervalMs, 1.0)), 0, max(HistoryCount - 1, 0));
-    float slice = fmod(HistoryHead - back + HistoryCount * 4.0, max(HistoryCount, 1.0));
+    [branch] if (g_src == 0) return SyntheticFrame(uv, seed, t, detail);
     float2 tuv;
     float inside = 1;
-    [branch] if (SourceKind > 1.5)
+    [branch] if (g_src == 2 && SourceKind > 1.5)
     {
         float4 src = it.Color2.z > 0.0 ? it.Color2 : it.Rect;
         tuv = LiveRegion > 0.5 ? SourceCrop.xy + saturate(uv) * SourceCrop.zw : saturate((src.xy + uv * src.zw - Origin) / Viewport);
@@ -193,22 +207,29 @@ float3 FrameSource(Instance it, float2 uv, float2 size, float seed, float t, flo
         inside = all(q >= 0.0) && all(q <= 1.0) ? 1 : 0;
         tuv = SourceCrop.xy + saturate(q) * SourceCrop.zw;
     }
-    float4 c = SourceTex.SampleLevel(SourceSampler, float3(tuv, slice), 0);
-    if (SourceKind < 1.5)
+    if (inside < 0.5)
     {
-        // Picture alpha (min across taps; some modes sample several times). Outside a Fit picture: band.
-        float alpha = inside > 0.5 ? c.a * SourceOpacity : (SourceBackground > 0.5 ? SourceOpacity : 0);
-        g_srcAlpha = min(g_srcAlpha, alpha);
-        return inside > 0.5 && c.a > 1e-4 ? c.rgb : float3(0, 0, 0);
+        // Outside a Fit picture (or picked window): transparent or black band. Alpha is the min across taps.
+        g_srcAlpha = min(g_srcAlpha, SourceBackground > 0.5 ? SourceOpacity : 0);
+        return float3(0, 0, 0);
     }
-    return c.rgb;
+    [branch] if (g_src == 2)
+    {
+        float back = clamp(round(lagMs / max(HistoryIntervalMs, 1.0)), 0, max(HistoryCount - 1, 0));
+        float slice = fmod(HistoryHead - back + HistoryCount * 4.0, max(HistoryCount, 1.0));
+        return SourceTex.SampleLevel(SourceSampler, float3(tuv, slice), 0).rgb;
+    }
+    float4 c = PictureTex.SampleLevel(SourceSampler, float3(tuv, 0), 0);
+    g_srcAlpha = min(g_srcAlpha, c.a * SourceOpacity); // picture transparency is kept
+    return c.a > 1e-4 ? c.rgb : float3(0, 0, 0);
 }
 
 // Pattern for one sample position. Returns straight colour + coverage alpha.
 float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
 {
     g_srcAlpha = 1.0;
-    g_pictureScale = PictureScale(size);
+    g_src = SourceOf(it);
+    g_pictureScale = PictureScale(size, g_src == 2 ? LiveAspect : PictureAspect);
     float seed = it.P2.y;
     float t = it.P2.w;
     float2 uv = lp / size;
@@ -229,7 +250,7 @@ float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
             p = inset;
         }
         col = FrameSource(it, p, size, seed, t - lag, it.P.y, (lag / 0.12) * HistoryIntervalMs);
-        if ((SourceKind < 0.5 || it.P.w > 1.5) && p.y < 0.075) col = lerp(float3(0.08,0.18,0.22), float3(0.48,0.93,0.85), step(p.x,0.09));
+        if (g_src == 0 && p.y < 0.075) col = lerp(float3(0.08,0.18,0.22), float3(0.48,0.93,0.85), step(p.x,0.09));
         break;
     }
     case 15: // Vertical Slice Conveyor

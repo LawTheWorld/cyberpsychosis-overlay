@@ -136,6 +136,7 @@ var batch = new QuadBatch(4096);
 // Frame source for stills (see the usage above).
 var sourceConstants = FrameSourceConstants.Procedural;
 PictureTexture? sourceTexture = null;
+var pictureMode = false;
 if (Arg("--image") is { } imagePath)
 {
     using var bmp = new Bitmap(imagePath);
@@ -145,13 +146,14 @@ if (Arg("--image") is { } imagePath)
     bmp.UnlockBits(data);
     var picture = new PictureData(bmp.Width, bmp.Height, bytes, imagePath);
     sourceTexture = new PictureTexture(gd, picture);
-    sourceConstants = FrameSourceConstants.From(new FrameSourceSettings()) with { Kind = FrameSourceKind.Picture, PictureAspect = picture.Aspect };
+    sourceConstants = FrameSourceConstants.From(new FrameSourceSettings()) with { PictureReady = true, PictureAspect = picture.Aspect };
+    pictureMode = true;
     settings.Global.FrameSource.Mode = FrameSourceMode.CustomImage;
 }
 else if (args.Contains("--screen-backdrop"))
 {
     sourceTexture = new PictureTexture(gd, new PictureData(w, h, backdrop, "backdrop"));
-    sourceConstants = FrameSourceConstants.From(new FrameSourceSettings()) with { Kind = FrameSourceKind.Screen };
+    sourceConstants = FrameSourceConstants.From(new FrameSourceSettings()) with { Live = FrameSourceKind.Screen };
     settings.Global.FrameSource.Mode = FrameSourceMode.LiveScreen;
 }
 
@@ -172,7 +174,8 @@ foreach (var group in groups)
         batch.Clear();
         var quads = engine.Render(surface, batch);
         // Stills always render at native resolution (render scale is not simulated here).
-        target.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(w, h), (float)t, pixels, rq, (uint)(t * 60), sourceConstants, sourceTexture?.View);
+        target.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(w, h), (float)t, pixels, rq, (uint)(t * 60), sourceConstants,
+            pictureMode ? null : sourceTexture?.View, pictureMode ? sourceTexture?.View : null);
         var name = $"{(combined ? "combined" : group[0])}_t{at.ToString("0.00", inv)}";
         var img = Composite(backdrop, pixels, w, h);
         Save(img, w, h, Path.Combine(outDir, name + ".png"));

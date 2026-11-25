@@ -48,13 +48,14 @@ public sealed class OffscreenTarget : IDisposable
     /// <summary>Renders the quads (logical coordinate space <paramref name="logicalSize"/>) and copies pixels into <paramref name="destination"/>.</summary>
     public unsafe void RenderAndRead(ReadOnlySpan<QuadInstance> quads, Vector2 origin, Vector2 logicalSize, float time, Span<byte> destination,
                                      RenderQuality? quality = null, uint frameIndex = 0,
-                                     in FrameSourceConstants source = default, ID3D11ShaderResourceView? sourceView = null)
+                                     in FrameSourceConstants source = default, ID3D11ShaderResourceView? liveView = null,
+                                     ID3D11ShaderResourceView? pictureView = null)
     {
         if (destination.Length < Stride * Height) throw new ArgumentException("Destination buffer too small.", nameof(destination));
         var frame = new FrameConstants { Origin = origin, Viewport = logicalSize, GlobalTime = time, GlobalAlpha = 1 };
         frame.Apply(quality ?? RenderQuality.FromSlider(70), Width / logicalSize.X, frameIndex);
         frame.Apply(source);
-        _gd.Draw(_rtv, Width, Height, quads, frame, sourceView);
+        _gd.Draw(_rtv, Width, Height, quads, frame, liveView, pictureView);
         var ctx = _gd.Context;
         ctx.CopyResource(_staging, _texture);
         var mapped = ctx.Map(_staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);

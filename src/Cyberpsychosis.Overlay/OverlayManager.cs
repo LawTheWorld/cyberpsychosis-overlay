@@ -70,6 +70,7 @@ public sealed class OverlayManager : IDisposable
     private volatile string? _pictureProblem;
     private volatile Windows.Graphics.Capture.GraphicsCaptureItem? _pickedItem;
     private volatile FrameSourceStatus _frameSourceStatus = FrameSourceStatus.Idle;
+    private volatile FrameSourceStatus? _pictureStatus, _liveStatus;
 
     /// <summary>The decoded custom image (null = none). The renderer uploads it to the GPU on its next frame.</summary>
     public void SetPicture(PictureData? picture, string? problem = null) { _picture = picture; _pictureProblem = problem; _wake.Set(); }
@@ -82,6 +83,14 @@ public sealed class OverlayManager : IDisposable
 
     /// <summary>What frame-based effects currently show and why (updated by the render thread).</summary>
     public FrameSourceStatus FrameSourceStatus => _frameSourceStatus;
+
+    /// <summary>Status of one source (for per-effect overrides); null until the overlay has used that source.</summary>
+    public FrameSourceStatus? FrameSourceStatusFor(FrameSourceMode mode) => mode switch
+    {
+        FrameSourceMode.CustomImage => _pictureStatus,
+        FrameSourceMode.LiveScreen => _liveStatus,
+        _ => FrameSourceStatus.Idle,
+    };
 
     /// <summary>Frame-source counters for diagnostics and QA (no pixel data).</summary>
     public sealed record FrameSourceStats(long FramesCopied, long ScreenDraws, long PictureDraws, long ProceduralDraws, int ExcludedWindows,
@@ -255,6 +264,8 @@ public sealed class OverlayManager : IDisposable
                     frameSource.Release();
                 }
                 if (!ReferenceEquals(_frameSourceStatus, frameSource.Status)) _frameSourceStatus = frameSource.Status;
+                if (!ReferenceEquals(_pictureStatus, frameSource.StatusFor(FrameSourceMode.CustomImage))) _pictureStatus = frameSource.StatusFor(FrameSourceMode.CustomImage);
+                if (!ReferenceEquals(_liveStatus, frameSource.StatusFor(FrameSourceMode.LiveScreen))) _liveStatus = frameSource.StatusFor(FrameSourceMode.LiveScreen);
                 statsTimer += dt;
                 if (statsTimer >= 0.5)
                 {
@@ -274,9 +285,9 @@ public sealed class OverlayManager : IDisposable
                         {
                             batch.Clear();
                             if (hasContent) quads += _engine.Render(t.Display, batch);
-                            var (sourceConstants, sourceView) = frameSource.Resolve(t.Display);
+                            var (sourceConstants, liveView, pictureView) = frameSource.Resolve(t.Display);
                             var r = t.Surface.RenderAndPresent(batch.AsSpan(), new Vector2(t.Display.Bounds.X, t.Display.Bounds.Y), (float)now, quality, frameIndex,
-                                1f, sourceConstants, sourceView);
+                                1f, sourceConstants, liveView, pictureView);
                             if (r.Failure)
                             {
                                 if (GraphicsDevice.IsDeviceLost(r)) throw new DeviceLostException(r);
@@ -359,6 +370,8 @@ public sealed class OverlayManager : IDisposable
         {
             try { frameSource.Release(); } catch (Exception ex) { Log.Warn($"Frame source release failed: {ex.Message}"); }
             _frameSourceStatus = FrameSourceStatus.Idle;
+            _pictureStatus = null;
+            _liveStatus = null;
             Teardown(targets, surfaces);
             try { gd?.Dispose(); } catch (Exception ex) { Log.Warn($"Device dispose failed: {ex.Message}"); }
             _perf = PerformanceSnapshot.Empty;
