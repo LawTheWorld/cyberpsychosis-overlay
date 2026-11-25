@@ -82,7 +82,7 @@ own single-instance lock, so QA runs work while the user's copy is open.
 
 ## Release
 
-- Version lives in `Directory.Build.props` (`0.11.0-beta.1`). Package: `./scripts/publish.ps1` → `artifacts/release`
+- Version lives in `Directory.Build.props` (`0.11.0-beta.2`). Package: `./scripts/publish.ps1` → `artifacts/release`
   (single-file exe + `audio/` folder, zipped, SHA-256). Verify a package with `--selftest` and, with approval
   (draws on screen ~1.5 min), `--release-check` — both need `CYBERPSYCHOSIS_HOME` set.
 - UI modes: `GlobalSettings.General.AdvancedMode` only changes visibility (`PageViewModel.IsAdvanced`,

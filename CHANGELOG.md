@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.11.0-beta.2 — Session playback and breakdown mixing
+
+Start Effects plays the selected song in music-enabled modes. Pause holds the position, and Stop Effects holds music unless independent playback is enabled. Audio previews share one cancellable transport. Dynamic mixing can bring the ambience forward during major breakdowns and restore the saved mix. Profiles now has independent scrollable library and details panes.
+
 ## v0.11.0-beta.1 — Global audio
 
 Visual profile changes retain the player, playlist and mix. Frequency sets the chance and minimum spacing of visual distortion events. Strength sets processor depth. Music and ambience gain envelopes recover after episodes, Sandevistan and the three takeover styles. Audio now has a takeover preview and separate saved and live music levels.

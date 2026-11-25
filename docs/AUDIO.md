@@ -5,10 +5,11 @@ Windows or device volume and never opens a device in exclusive mode.
 
 ## Listening review
 
-1. Open Audio, enable audio, select Hybrid, then load a local playlist and play a familiar song. Start with music at 70%, ambience at 35% and distortion frequency at 60%.
-2. Preview an approved ambient band. Select Cinematic and press Preview Takeover. Listen for a smooth fade to the song, then the return of the ambience. The song position should keep advancing.
+1. Open Audio, enable audio, select Hybrid, load a local playlist and select a familiar song. Press Start Effects to check session-linked playback, or use Preview Takeover to audition off-session. Start with music at 70%, ambience at 35% and distortion frequency at 60%.
+2. Choose Dynamic mixing focus. Select Cinematic and press Preview Takeover. Listen for a smooth fade to the song, then the return of the ambience. The song position should keep advancing.
 3. Repeat with Glitch Cut and Total Breakdown. Listen for the short stutter in Glitch Cut and the deeper level changes in Total Breakdown. Check for clicks at the transitions and confirm the saved sliders stay fixed.
-4. Under Advanced, preview individual processors. During a visual session, compare low and high frequency at the same strength, then compare strength levels at the same frequency. Report the track time, style and settings for anything too subtle, harsh or abrupt.
+4. Use Stop Preview mid-transition. Try Preview Breakdown at 0%, 25% and 100% dominance shift. Switch profiles during playback and check that the song clock advances. Pause and resume the session, then stop it. Advanced settings include an option to keep music playing independently.
+5. Under Advanced, preview individual processors. During a visual session, compare low and high frequency at the same strength, then compare strength levels at the same frequency. Report the track time, style and settings for anything too subtle, harsh or abrupt.
 
 ## Architecture
 
@@ -41,7 +42,7 @@ the overlay teardown); profile change → player and audio preferences retained.
 | Music player | `App/Services/MusicPlayer.cs`, `Core/Music/Playlist.cs` | Playlists of file references in `%APPDATA%\Cyberpsychosis\playlists`; shuffle/repeat queue; missing files skipped; music never starts on its own (`ResumeOnStartup` off). |
 
 Lifecycle additions: Pause freezes every bus and recovers distortion; Stop fades the ambience out and recovers
-distortion (your song keeps playing — it is your player); **Emergency stop silences effects, ambience and music in the
+distortion and holds music at its position unless independent playback is enabled; **Emergency stop silences effects, ambience and music in the
 next block and unloads the song.** Output device and buffer are machine settings (`Audio.Output`); a chosen
 device that disappears falls back to the Windows default.
 

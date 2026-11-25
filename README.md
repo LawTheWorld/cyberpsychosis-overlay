@@ -16,7 +16,7 @@ Stop it (or close it) and every trace disappears instantly.
 
 ## Status
 
-**v0.11.0-beta.1 release candidate.** Audio settings apply to all visual profiles. The Audio page includes reactive volume and previews for Cinematic, Glitch Cut and Total Breakdown. See [the listening walkthrough](docs/AUDIO.md#listening-review).
+**v0.11.0-beta.2 release candidate.** Audio settings apply to all visual profiles. The Audio page includes reactive volume and previews for Cinematic, Glitch Cut and Total Breakdown. See [the listening walkthrough](docs/AUDIO.md#listening-review).
 
 **v0.10.0-beta.1 — adaptive audio draft.** Adds adaptive audio: an intensity-following ambient soundtrack, your own music with
 real-time distortion synced to the visuals, a Hybrid mix, and automatic Sandevistan activation. Tested on Windows 11
