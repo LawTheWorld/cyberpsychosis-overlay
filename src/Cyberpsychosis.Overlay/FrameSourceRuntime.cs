@@ -34,6 +34,15 @@ internal sealed class FrameSourceRuntime : IDisposable
 
     public FrameSourceStatus Status { get; private set; } = FrameSourceStatus.Idle;
 
+    // ---- Diagnostics (no pixels: counts and sizes only)
+    public long FramesCopied { get; private set; }
+    public long ScreenDraws { get; private set; }
+    public long PictureDraws { get; private set; }
+    public long ProceduralDraws { get; private set; }
+    public int ExcludedWindows => _excluded.Count;
+    public int CaptureWidth { get; private set; }
+    public int CaptureHeight { get; private set; }
+
     public sealed record TargetInfo(OverlayWindow Window, DisplaySurface Display);
 
     /// <summary>Brings resources in line with the settings. Call once per frame before drawing.</summary>
@@ -158,8 +167,10 @@ internal sealed class FrameSourceRuntime : IDisposable
             if (_wasIdle) { _picked?.Invalidate(); foreach (var c in _screens.Values) c.Invalidate(); _wasIdle = false; }
             try
             {
-                _picked?.Poll(now, s.CaptureFps);
-                foreach (var c in _screens.Values) c.Poll(now, s.CaptureFps);
+                long copied = 0;
+                if (_picked is not null) { _picked.Poll(now, s.CaptureFps); copied += _picked.FramesCopied; CaptureWidth = _picked.Width; CaptureHeight = _picked.Height; }
+                foreach (var c in _screens.Values) { c.Poll(now, s.CaptureFps); copied += c.FramesCopied; CaptureWidth = c.Width; CaptureHeight = c.Height; }
+                FramesCopied = Math.Max(FramesCopied, copied);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -178,6 +189,15 @@ internal sealed class FrameSourceRuntime : IDisposable
     public (FrameSourceConstants Constants, ID3D11ShaderResourceView? View) Resolve(DisplaySurface display)
     {
         var s = _settings;
+        var resolved = ResolveCore(display, s);
+        if (resolved.Constants.Kind == FrameSourceKind.Screen) ScreenDraws++;
+        else if (resolved.Constants.Kind == FrameSourceKind.Picture) PictureDraws++;
+        else ProceduralDraws++;
+        return resolved;
+    }
+
+    private (FrameSourceConstants Constants, ID3D11ShaderResourceView? View) ResolveCore(DisplaySurface display, FrameSourceSettings s)
+    {
         if (s.Mode == FrameSourceMode.CustomImage && _picture is not null)
             return (FrameSourceConstants.From(s) with { Kind = FrameSourceKind.Picture, PictureAspect = _picture.Picture.Aspect }, _picture.View);
         if (s.Mode == FrameSourceMode.LiveScreen)

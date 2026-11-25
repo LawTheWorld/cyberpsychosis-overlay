@@ -83,6 +83,12 @@ public sealed class OverlayManager : IDisposable
     /// <summary>What frame-based effects currently show and why (updated by the render thread).</summary>
     public FrameSourceStatus FrameSourceStatus => _frameSourceStatus;
 
+    /// <summary>Frame-source counters for diagnostics and QA (no pixel data).</summary>
+    public sealed record FrameSourceStats(long FramesCopied, long ScreenDraws, long PictureDraws, long ProceduralDraws, int ExcludedWindows,
+                                          int CaptureWidth, int CaptureHeight, int ActiveCaptures);
+    private volatile FrameSourceStats _frameSourceStats = new(0, 0, 0, 0, 0, 0, 0, 0);
+    public FrameSourceStats FrameSourceCounters => _frameSourceStats;
+
     public OverlayState State => _state;
     public PerformanceSnapshot Performance => _perf;
     public bool IsRunning => _state is OverlayState.Running or OverlayState.Starting;
@@ -182,6 +188,7 @@ public sealed class OverlayManager : IDisposable
             var yielding = false;
             var idleSeconds = 0.0;
             var windowTimer = 1.0;
+            var statsTimer = 0.0;
             var tracker = new WindowTracker();
             var needsClear = true;
             var consecutiveErrors = 0;
@@ -248,6 +255,13 @@ public sealed class OverlayManager : IDisposable
                     frameSource.Release();
                 }
                 if (!ReferenceEquals(_frameSourceStatus, frameSource.Status)) _frameSourceStatus = frameSource.Status;
+                statsTimer += dt;
+                if (statsTimer >= 0.5)
+                {
+                    statsTimer = 0;
+                    _frameSourceStats = new FrameSourceStats(frameSource.FramesCopied, frameSource.ScreenDraws, frameSource.PictureDraws, frameSource.ProceduralDraws,
+                        frameSource.ExcludedWindows, frameSource.CaptureWidth, frameSource.CaptureHeight, frameSource.ActiveCaptures);
+                }
 
                 if (hasContent || needsClear)
                 {

@@ -158,49 +158,57 @@ float3 SyntheticFrame(float2 uv, float seed, float t, float detail)
 
 // Alpha contributed by the frame source for the current sample (pictures with transparency, Fit bands).
 static float g_srcAlpha = 1.0;
+// Picture fit/zoom as a per-axis scale around the centre, computed once per pixel in ShadeRegion (it depends only
+// on the copy's aspect and the constants), so the many inlined FrameSource calls stay small and compile quickly.
+static float2 g_pictureScale = float2(1, 1);
+
+float2 PictureScale(float2 size)
+{
+    float cropAspect = PictureAspect * SourceCrop.z / max(SourceCrop.w, 1e-4);
+    float ratio = (size.x / max(size.y, 1e-4)) / max(cropAspect, 1e-4);
+    float2 k = float2(1, 1);
+    if (SourceFit < 0.5)      k = ratio > 1 ? float2(ratio, 1) : float2(1, 1 / ratio); // fit: whole picture visible
+    else if (SourceFit < 1.5) k = ratio > 1 ? float2(1, 1 / ratio) : float2(ratio, 1); // fill: no empty bands
+    return k / max(SourceScale, 0.01);
+}
 
 // The frame source for frame-based effects. uv runs 0..1 across the copy; lagMs selects older capture history.
 // P.w > 1.5 means "this effect is set to Procedural". Never samples the overlay itself: overlay windows are
-// excluded from capture (or live capture is refused).
+// excluded from capture (or live capture is refused). Mirrors Core/Rendering/FrameSourceMath.cs.
 float3 FrameSource(Instance it, float2 uv, float2 size, float seed, float t, float detail, float lagMs)
 {
-    if (SourceKind < 0.5 || it.P.w > 1.5) return SyntheticFrame(uv, seed, t, detail);
+    [branch] if (SourceKind < 0.5 || it.P.w > 1.5) return SyntheticFrame(uv, seed, t, detail);
     float back = clamp(round(lagMs / max(HistoryIntervalMs, 1.0)), 0, max(HistoryCount - 1, 0));
     float slice = fmod(HistoryHead - back + HistoryCount * 4.0, max(HistoryCount, 1.0));
-    if (SourceKind > 1.5)
+    float2 tuv;
+    float inside = 1;
+    [branch] if (SourceKind > 1.5)
     {
-        float2 tuv;
-        if (LiveRegion > 0.5) tuv = SourceCrop.xy + saturate(uv) * SourceCrop.zw;
-        else
-        {
-            float4 src = it.Color2.z > 0.0 ? it.Color2 : it.Rect;
-            tuv = saturate((src.xy + uv * src.zw - Origin) / Viewport);
-        }
-        return SourceTex.SampleLevel(SourceSampler, float3(tuv, slice), 0).rgb;
+        float4 src = it.Color2.z > 0.0 ? it.Color2 : it.Rect;
+        tuv = LiveRegion > 0.5 ? SourceCrop.xy + saturate(uv) * SourceCrop.zw : saturate((src.xy + uv * src.zw - Origin) / Viewport);
     }
-    // Picture: fit / fill / stretch, crop and zoom.
-    float2 p = uv;
-    float cropAspect = PictureAspect * SourceCrop.z / max(SourceCrop.w, 1e-4);
-    float ratio = (size.x / max(size.y, 1e-4)) / max(cropAspect, 1e-4);
-    if (SourceFit < 0.5)      { if (ratio > 1) p.x = (p.x - 0.5) * ratio + 0.5; else p.y = (p.y - 0.5) / ratio + 0.5; }
-    else if (SourceFit < 1.5) { if (ratio > 1) p.y = (p.y - 0.5) / ratio + 0.5; else p.x = (p.x - 0.5) * ratio + 0.5; }
-    p = (p - 0.5) / max(SourceScale, 0.01) + 0.5;
-    bool inside = all(p >= 0.0) && all(p <= 1.0);
-    if (!inside)
+    else
     {
-        if (SourceBackground > 0.5) { g_srcAlpha = min(g_srcAlpha, SourceOpacity); return float3(0, 0, 0); }
-        g_srcAlpha = 0;
-        return float3(0, 0, 0);
+        float2 q = (uv - 0.5) * g_pictureScale + 0.5;
+        inside = all(q >= 0.0) && all(q <= 1.0) ? 1 : 0;
+        tuv = SourceCrop.xy + saturate(q) * SourceCrop.zw;
     }
-    float4 c = SourceTex.SampleLevel(SourceSampler, float3(SourceCrop.xy + p * SourceCrop.zw, slice), 0);
-    g_srcAlpha = min(g_srcAlpha, c.a * SourceOpacity); // min, not product: some modes take several taps
-    return c.a > 1e-4 ? c.rgb : float3(0, 0, 0);
+    float4 c = SourceTex.SampleLevel(SourceSampler, float3(tuv, slice), 0);
+    if (SourceKind < 1.5)
+    {
+        // Picture alpha (min across taps; some modes sample several times). Outside a Fit picture: band.
+        float alpha = inside > 0.5 ? c.a * SourceOpacity : (SourceBackground > 0.5 ? SourceOpacity : 0);
+        g_srcAlpha = min(g_srcAlpha, alpha);
+        return inside > 0.5 && c.a > 1e-4 ? c.rgb : float3(0, 0, 0);
+    }
+    return c.rgb;
 }
 
 // Pattern for one sample position. Returns straight colour + coverage alpha.
 float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
 {
     g_srcAlpha = 1.0;
+    g_pictureScale = PictureScale(size);
     float seed = it.P2.y;
     float t = it.P2.w;
     float2 uv = lp / size;
@@ -338,7 +346,7 @@ float4 ShadeRegion(Instance it, int mode, float2 lp, float2 size)
         float r = length(d);
         float shift = (0.004+0.018*abs(sin(t*2.1)))*it.P.x;
         float3 focus = FrameSource(it, uv, size, seed, t, it.P.y, 0)*0.2;
-        [unroll] for (int k=0; k<4; k++)
+        [loop] for (int k=0; k<4; k++)
         {
             float2 dp = float2(cos(k*1.5708),sin(k*1.5708))*shift;
             focus += FrameSource(it, uv+dp, size, seed, t, it.P.y, 0)*0.2;

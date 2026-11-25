@@ -101,6 +101,8 @@ public sealed class ScreenCapture : IDisposable
     public int Height => _size.Height;
     public float Aspect => _size.Height > 0 ? (float)_size.Width / _size.Height : 1;
     public double IntervalMs { get; private set; } = 33;
+    /// <summary>Frames copied into the history since creation (diagnostics).</summary>
+    public long FramesCopied { get; private set; }
     public bool Closed { get; private set; }
 
     /// <summary>Forget the history (after an idle period) so stale pixels are never shown.</summary>
@@ -134,6 +136,7 @@ public sealed class ScreenCapture : IDisposable
             new Vortice.Mathematics.Box(0, 0, 0, _size.Width, _size.Height, 1));
         Head = next;
         Filled = Math.Min(_historyCount, Filled + 1);
+        FramesCopied++;
         if (!double.IsNegativeInfinity(_lastCopy)) IntervalMs = Math.Clamp((now - _lastCopy) * 1000, 5, 250);
         _lastCopy = now;
     }

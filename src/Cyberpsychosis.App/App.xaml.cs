@@ -123,6 +123,18 @@ public partial class App : Application
             });
             return;
         }
+        var liveIdx = Array.IndexOf(e.Args, "--live-check");
+        if (liveIdx >= 0 && liveIdx + 1 < e.Args.Length)
+        {
+            var file = e.Args[liveIdx + 1];
+            Dispatcher.BeginInvoke(async () =>
+            {
+                try { System.IO.File.WriteAllText(file, await LiveCaptureCheck.RunAsync(_host, vm)); }
+                catch (Exception ex) { System.IO.File.WriteAllText(file, "LIVE CHECK CRASHED: " + ex); }
+                ExitApplication();
+            });
+            return;
+        }
         var releaseIdx = Array.IndexOf(e.Args, "--release-check");
         if (releaseIdx >= 0 && releaseIdx + 1 < e.Args.Length)
         {
