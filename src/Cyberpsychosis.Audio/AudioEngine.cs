@@ -63,7 +63,8 @@ public sealed class AudioEngine
             if (imported is not null) _imported = imported;
             if (packChanged && _atmosphereHandle != 0) { Mixer.Stop(_atmosphereHandle, 300); _atmosphereHandle = 0; } // re-armed below with the new pack's bed
             var quiet = _settings.QuietMode ? 0.25f : 1f;
-            Mixer.MasterGain = _settings.Enabled ? (float)_settings.MasterVolume * quiet : 0f;
+            Mixer.MasterGain = _settings.Enabled && _settings.Mode != AudioMode.Muted ? (float)_settings.MasterVolume * quiet : 0f;
+            Mixer.EffectsGain = _settings.Mode == AudioMode.Muted ? 0f : (float)_settings.Mix.EffectsVolume;
             Mixer.MaxVoices = _settings.QuietMode ? Math.Min(4, _settings.MaxVoices) : _settings.MaxVoices;
             foreach (var c in Enum.GetValues<AudioCategory>())
                 Mixer.SetCategoryGain(c, (float)(_settings.CategoryVolumes.TryGetValue(c.ToString(), out var v) ? v : 1));
@@ -140,7 +141,8 @@ public sealed class AudioEngine
 
     private void UpdateAtmosphere()
     {
-        var want = _settings.Enabled && _settings.Atmosphere && !_paused && _session;
+        // The legacy atmosphere bed steps aside when the adaptive ambient soundtrack is in the mix.
+        var want = _settings.Enabled && _settings.Atmosphere && !_settings.Mode.HasAmbience() && _settings.Mode != AudioMode.Muted && !_paused && _session;
         if (want && _atmosphereHandle == 0
             && (_families.TryGetValue(AudioCueMap.For(_settings.SoundPack).Atmosphere, out var fam) || _families.TryGetValue("atmosphere", out fam)))
         {
