@@ -34,7 +34,7 @@ public class ReleasePrepTests
         Assert.Equal(33, s.Global.Performance.VisualQuality);
         Assert.Equal(0.61, s.Experience.MasterIntensity, 6);
         Assert.Equal("HIGH", s.ActiveProfile);
-        Assert.Equal(3, s.SchemaVersion);
+        Assert.Equal(AppSettings.CurrentSchemaVersion, s.SchemaVersion);
     }
 
     [Fact]
