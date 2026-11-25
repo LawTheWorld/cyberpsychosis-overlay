@@ -148,9 +148,25 @@ public static class BuiltInPresets
         tweak(e);
         AdvancedPresetValues.Apply(name, e);              // Sandevistan + X1–X12 per tier
         e.Episodes = AdvancedPresetValues.EpisodesFor(name);
+        e.SandevistanAuto = SandevistanAutoFor(name);
         foreach (var def in registry.All) def.Metadata.Normalize(e.Effects[def.Metadata.Id]); // clamp tweaks
         return new Profile { Name = name, Description = description, Experience = e, Kind = ProfileKind.Official };
     }
+
+    /// <summary>
+    /// Automatic Sandevistan per tier. LOW stays manual (its Sandevistan card is off anyway); MEDIUM is rare, HIGH
+    /// normal and CYBERPSYCHO frequent — still separated by minimum gaps and capped per session, never continuous.
+    /// </summary>
+    public static Core.Sandevistan.SandevistanAutoSettings SandevistanAutoFor(string tier) => tier switch
+    {
+        Medium => new() { Mode = Core.Sandevistan.SandevistanActivationMode.Hybrid, Frequency = Core.Sandevistan.SandevistanAutoFrequency.Rare,
+                          MinCooldownSeconds = 90, MaxCooldownSeconds = 240, Probability = 0.6, DurationSeconds = 4, MaxPerSession = 8 },
+        High => new() { Mode = Core.Sandevistan.SandevistanActivationMode.Hybrid, Frequency = Core.Sandevistan.SandevistanAutoFrequency.Normal,
+                        MinCooldownSeconds = 60, MaxCooldownSeconds = 180, Probability = 0.7, DurationSeconds = 5, MaxPerSession = 12 },
+        Cyberpsycho => new() { Mode = Core.Sandevistan.SandevistanActivationMode.Hybrid, Frequency = Core.Sandevistan.SandevistanAutoFrequency.Frequent,
+                               MinCooldownSeconds = 40, MaxCooldownSeconds = 120, Probability = 0.8, DurationSeconds = 6, MaxPerSession = 20 },
+        _ => new() { Mode = Core.Sandevistan.SandevistanActivationMode.Manual },
+    };
 
     private static void Set(ExperienceSettings e, string id, bool enabled, double? strength = null, double? frequency = null,
                             double? duration = null, params (string Key, double Value)[] values)

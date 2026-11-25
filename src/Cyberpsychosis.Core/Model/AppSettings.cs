@@ -7,7 +7,7 @@ namespace Cyberpsychosis.Core.Model;
 /// <summary>Root persisted settings document.</summary>
 public sealed class AppSettings
 {
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 4;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     /// <summary>Name of the profile the current experience was loaded from.</summary>
@@ -61,6 +61,9 @@ public sealed class ExperienceSettings
     /// <summary>Intensity automation (master / per-effect curves, Sandevistan, episodes, audio cues, recovery).</summary>
     public Timeline.IntensityTimeline Timeline { get; set; } = new();
 
+    /// <summary>Automatic Sandevistan scheduling (activation mode, frequency, cooldowns). Missing in old JSON → Manual.</summary>
+    public SandevistanAutoSettings SandevistanAuto { get; set; } = new();
+
     public ExperienceSettings Clone() => new()
     {
         MasterIntensity = MasterIntensity,
@@ -74,6 +77,7 @@ public sealed class ExperienceSettings
         Coverage = Coverage,
         Episodes = (Episodes ?? new EpisodeSettings()).Clone(),
         Timeline = (Timeline ?? new Timeline.IntensityTimeline()).Clone(),
+        SandevistanAuto = (SandevistanAuto ?? new()).Clone(),
     };
 }
 
@@ -128,7 +132,6 @@ public sealed class EffectSettings
     };
 }
 
-/// <summary>Persisted audio preferences. The audio engine itself is a Phase 8 item and is not implemented yet.</summary>
 /// <summary>
 /// Per-profile audio preferences. Off by default; conservative volume; a limiter keeps output below −1 dBFS.
 /// Windows' own volume is never changed — all gain is applied inside the app's mixer.
@@ -157,11 +160,20 @@ public sealed class AudioSettings
     public Dictionary<string, double> EffectVolumes { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Cue id → imported clip id (replaces the generated sound for that cue).</summary>
     public Dictionary<string, string> CueAssignments { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Which sources play (effects only / adaptive ambience / custom music / hybrid / muted).</summary>
+    public AudioMode Mode { get; set; } = AudioMode.EffectsOnly;
+    /// <summary>Bus levels and ducking for the hybrid mixer.</summary>
+    public AudioMixSettings Mix { get; set; } = new();
+    /// <summary>Adaptive ambient soundtrack behaviour.</summary>
+    public AmbientSettings Ambient { get; set; } = new();
+    /// <summary>Real-time music distortion synchronised with the visuals.</summary>
+    public MusicDistortionSettings Distortion { get; set; } = new();
 
     public AudioSettings Clone() => new()
     {
         Enabled = Enabled, MasterVolume = MasterVolume, QuietMode = QuietMode, MaxVoices = MaxVoices, CooldownMs = CooldownMs,
-        Variation = Variation, Atmosphere = Atmosphere, SoundPack = SoundPack,
+        Variation = Variation, Atmosphere = Atmosphere, SoundPack = SoundPack, Mode = Mode,
+        Mix = (Mix ?? new()).Clone(), Ambient = (Ambient ?? new()).Clone(), Distortion = (Distortion ?? new()).Clone(),
         CategoryVolumes = new(CategoryVolumes ?? new(), StringComparer.Ordinal),
         EffectVolumes = new(EffectVolumes ?? new(), StringComparer.Ordinal),
         CueAssignments = new(CueAssignments ?? new(), StringComparer.Ordinal),
@@ -178,6 +190,10 @@ public sealed class AudioSettings
         CategoryVolumes = new((CategoryVolumes ?? new()).Where(kv => kv.Key is not null).ToDictionary(kv => kv.Key, kv => C(kv.Value, 0, 1.5, 1)), StringComparer.Ordinal);
         EffectVolumes = new((EffectVolumes ?? new()).Where(kv => kv.Key is not null).ToDictionary(kv => kv.Key, kv => C(kv.Value, 0, 1.5, 1)), StringComparer.Ordinal);
         CueAssignments = new((CueAssignments ?? new()).Where(kv => kv.Key is not null && !string.IsNullOrWhiteSpace(kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal);
+        if (!Enum.IsDefined(Mode)) Mode = AudioMode.EffectsOnly;
+        Mix = (Mix ?? new()).Sanitize();
+        Ambient = (Ambient ?? new()).Sanitize();
+        Distortion = (Distortion ?? new()).Sanitize();
         return this;
     }
 }
@@ -195,6 +211,12 @@ public sealed class GlobalSettings
     public SandevistanSettings Sandevistan { get; set; } = new();
     /// <summary>Gaming Mode: automatic adjustments while a borderless-fullscreen app (typically a game) has focus.</summary>
     public GamingSettings Gaming { get; set; } = new();
+    /// <summary>Audio output device and buffer (machine level).</summary>
+    public AudioOutputSettings AudioOutput { get; set; } = new();
+    /// <summary>Music player state: last playlist/song, shuffle, repeat (machine level; file references only).</summary>
+    public MusicPlayerSettings Music { get; set; } = new();
+    /// <summary>Per-band ambient soundtrack replacements (machine level).</summary>
+    public AmbientTrackSettings AmbientTracks { get; set; } = new();
 }
 
 /// <summary>

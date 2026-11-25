@@ -10,7 +10,7 @@ public enum ProfileKind { Official, Creative, Custom }
 public sealed class Profile
 {
     /// <summary>Profile file format version. 1 = files written before the field existed.</summary>
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3; // 3: audio mode/mix/ambience/distortion + automatic Sandevistan (optional fields)
     public int SchemaVersion { get; set; } = 1;
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
@@ -230,7 +230,7 @@ public sealed class ProfileManager
                 ?? throw new ProfileException("Profile file is empty.");
         if (p.SchemaVersion > Profile.CurrentSchemaVersion)
             Diagnostics.Log.Warn($"Profile '{file}' was written by a newer version (schema {p.SchemaVersion}); unknown settings are ignored.");
-        p.SchemaVersion = Profile.CurrentSchemaVersion; // v1 -> v2 adds only optional fields; sanitising fills defaults
+        p.SchemaVersion = Profile.CurrentSchemaVersion; // v1 -> v2 -> v3 add only optional fields; sanitising fills defaults
         p.Kind = ProfileKind.Custom;
         p.Experience ??= new ExperienceSettings();
         SettingsStore.SanitizeExperience(p.Experience);

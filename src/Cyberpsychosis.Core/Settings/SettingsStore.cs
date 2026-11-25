@@ -131,6 +131,11 @@ public sealed class SettingsStore
         if (string.IsNullOrWhiteSpace(g.PauseHotkey.Key)) g.PauseHotkey = new HotkeySettings { Key = "F10" };
         g.Sandevistan = (g.Sandevistan ?? new()).Sanitize(g.EmergencyHotkey, g.PauseHotkey);
         g.Gaming = (g.Gaming ?? new()).Sanitize();
+        // Schema 3 → 4 (adaptive audio): new objects default when missing; existing profiles keep EffectsOnly audio
+        // and Manual Sandevistan, so nothing sounds or engages differently until the user opts in.
+        g.AudioOutput = (g.AudioOutput ?? new()).Sanitize();
+        g.Music = (g.Music ?? new()).Sanitize();
+        g.AmbientTracks = (g.AmbientTracks ?? new()).Sanitize();
         return s;
     }
 
@@ -184,6 +189,7 @@ public sealed class SettingsStore
         i.RandomChangeSeconds = Clamp(i.RandomChangeSeconds, 5, 3600, 45);
         i.TransitionSeconds = Clamp(i.TransitionSeconds, 0.5, 120, 6);
         e.Audio.Sanitize();
+        e.SandevistanAuto = (e.SandevistanAuto ?? new()).Sanitize();
         // Rebuild with an ordinal comparer in case the deserializer created a default dictionary.
         e.Effects = new Dictionary<string, EffectSettings>(
             e.Effects.Where(kv => kv.Value is not null), StringComparer.Ordinal);
