@@ -23,7 +23,9 @@ SETTINGS
 AUDIO (off by default — AUDIO page)
   - Modes: EFFECTS ONLY, ADAPTIVE AMBIENCE (soundtrack follows the intensity), CUSTOM MUSIC, HYBRID, MUTED.
   - Your own music (MP3, WAV, FLAC, OGG, M4A/AAC, WMA, AIFF) is played from where it is stored: never modified,
-    copied or uploaded. Music never starts by itself. The emergency stop silences everything immediately.
+    copied or uploaded. In Custom Music or Hybrid mode, Start Effects plays the selected song when audio
+    is enabled and the master volume is above zero. Changing visual profiles keeps the song playing.
+    The emergency stop silences everything immediately.
   - Music distortion follows the visual events (Sandevistan slows it down, glitches stutter or crush it).
 
 PHOTOSENSITIVITY
