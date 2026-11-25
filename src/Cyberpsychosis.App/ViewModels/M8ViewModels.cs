@@ -118,7 +118,7 @@ public sealed partial class SandevistanViewModel : PageViewModel
     }
 
     public override string Title => "SANDEVISTAN";
-    public override string Subtitle => "Manual time-dilation visual: engage it with the hotkey or here. Timing and look are saved with the profile; the hotkey is machine-wide.";
+    public override string Subtitle => "Time-dilation visual + audio: engage it by hotkey or here, or let the scheduler trigger it. Timing, look and activation are saved with the profile; the hotkey is machine-wide.";
 
     public EffectCardViewModel? Card => _effects.Cards.FirstOrDefault(c => c.Id == SandevistanEffect.Id);
 
@@ -167,7 +167,7 @@ public sealed partial class SandevistanViewModel : PageViewModel
     {
         var before = Snap.Phase;
         Host.ActivateSandevistan();
-        Status = before == SandevistanPhase.Cooldown ? "Still recharging — try again when the cooldown ends." : "";
+        Status = Host.LastSandevistanMessage ?? (before == SandevistanPhase.Cooldown ? "Still recharging — try again when the cooldown ends." : "");
         Refresh();
     }
 
@@ -195,6 +195,7 @@ public sealed partial class SandevistanViewModel : PageViewModel
         foreach (var p in new[] { nameof(PhaseText), nameof(IsEngaged), nameof(LevelValue), nameof(TimeText), nameof(TimeScaleText), nameof(HotkeyText), nameof(CardStateText) })
             OnPropertyChanged(p);
         Card?.RefreshAll();
+        RefreshAuto();
     }
 }
 

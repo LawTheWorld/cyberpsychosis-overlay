@@ -93,16 +93,17 @@ public sealed partial class AudioViewModel : PageViewModel
             .Select(d => new EffectVolumeRow(this, d.Metadata.Id, d.Metadata.Name))
             .OrderBy(r => r.Name));
         RebuildSources();
+        BuildAdaptiveRows();
     }
 
     public override string Title => "AUDIO STUDIO";
-    public override string Subtitle => "Original sound design synchronised with the visuals. Off by default; saved per profile; never changes Windows volume.";
+    public override string Subtitle => "Adaptive ambience, your own music and effect sounds as one mix that malfunctions with the visuals. Off by default; saved per profile; never changes Windows volume.";
 
     internal new ApplicationHost Host => base.Host;
     internal AudioSettings S => Host.Settings.Experience.Audio;
     internal void Changed() { Host.OnExperienceChanged(); OnPropertyChanged(nameof(StatusText)); }
 
-    public bool Enabled { get => S.Enabled; set { S.Enabled = value; Changed(); OnPropertyChanged(); OnPropertyChanged(nameof(PreviewHint)); } }
+    public bool Enabled { get => S.Enabled; set { S.Enabled = value; Changed(); OnPropertyChanged(); OnPropertyChanged(nameof(PreviewHint)); OnPropertyChanged(nameof(ModeDescription)); } }
     public double MasterVolume { get => S.MasterVolume * 100; set { S.MasterVolume = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }
     public bool QuietMode { get => S.QuietMode; set { S.QuietMode = value; Changed(); OnPropertyChanged(); } }
     public bool Atmosphere { get => S.Atmosphere; set { S.Atmosphere = value; Changed(); OnPropertyChanged(); } }
@@ -248,11 +249,13 @@ public sealed partial class AudioViewModel : PageViewModel
         OnPropertyChanged(nameof(CuesText));
         RebuildCues();
         foreach (var e in EffectVolumes) e.RefreshCue();
+        RefreshAdaptiveAll();
     }
 
     public override void Refresh()
     {
         EnsureCues();
+        RefreshAdaptive();
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(VoicesText));
         OnPropertyChanged(nameof(PeakValue));

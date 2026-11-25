@@ -1167,6 +1167,8 @@
                         <TextBlock Text="{Binding TimeText}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.Cyan}"/>
                         <TextBlock Text="{Binding TimeScaleText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}"
                                    Visibility="{Binding IsEngaged, Converter={StaticResource BoolVis}}"/>
+                        <TextBlock Text="{Binding SourceText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Amber}"
+                                   Visibility="{Binding SourceText, Converter={StaticResource StrVis}}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" MinWidth="170" VerticalAlignment="Center">
                         <TextBlock Text="TIME-DILATION LEVEL" Style="{StaticResource T.Section}" Margin="0"/>
@@ -1189,7 +1191,51 @@
                     <TextBlock Text="// TIMING &amp; LOOK (SAVED WITH THE PROFILE)" Style="{StaticResource T.Section}" Margin="2,0,0,6"/>
                     <ContentControl Content="{Binding Card}" Focusable="False"/>
                 </StackPanel>
-                <c:ChamferBorder Grid.Column="2" Style="{StaticResource Panel}" VerticalAlignment="Top">
+                <StackPanel Grid.Column="2">
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="// ACTIVATION (SAVED WITH THE PROFILE)" Style="{StaticResource T.Section}"/>
+                        <CheckBox Content="Sandevistan on" IsChecked="{Binding SandevistanOn}" Margin="0,0,0,6" AutomationProperties.Name="Sandevistan on"
+                                  ToolTip="The Sandevistan effect card's switch. Off = nothing engages it."/>
+                        <CheckBox Content="Automatic activation" IsChecked="{Binding AutoEnabled}" Margin="0,0,0,6" AutomationProperties.Name="Automatic activation"
+                                  ToolTip="Lets the scheduler engage it during a running session (manual engage keeps working: HYBRID)."/>
+                        <TextBlock Text="FREQUENCY" Style="{StaticResource T.Label}" Margin="0,4,0,2"/>
+                        <ComboBox ItemsSource="{Binding Frequencies}" SelectedItem="{Binding Frequency}" DisplayMemberPath="Label" HorizontalAlignment="Left" MinWidth="200"
+                                  AutomationProperties.Name="Automatic frequency"/>
+                        <TextBlock Text="{Binding AutoStatusText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Cyan}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}" Margin="0,10,0,0">
+                            <TextBlock Text="ACTIVATION MODE" Style="{StaticResource T.Label}" Margin="0,0,0,2"/>
+                            <ComboBox ItemsSource="{Binding ActivationModes}" SelectedItem="{Binding ActivationMode}" DisplayMemberPath="Label" HorizontalAlignment="Left" MinWidth="200"
+                                      AutomationProperties.Name="Activation mode"/>
+                            <TextBlock Text="{Binding ModeDescription}" Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                            <c:SliderRow Label="MIN GAP" Value="{Binding MinCooldown}" Minimum="10" Maximum="900" Step="5" Unit=" s" LabelWidth="120"
+                                         Hint="Shortest time between two automatic engagements (any engagement restarts it)."/>
+                            <c:SliderRow Label="MAX GAP" Value="{Binding MaxCooldown}" Minimum="10" Maximum="1800" Step="5" Unit=" s" LabelWidth="120"
+                                         Hint="Longest planned gap at NORMAL frequency; RARE doubles it, FREQUENT halves it (never below the minimum)."/>
+                            <c:SliderRow Label="PROBABILITY" Value="{Binding Probability}" Minimum="5" Maximum="100" Unit=" %" LabelWidth="120"
+                                         Hint="Chance a planned attempt actually engages; a failed roll retries a little later."/>
+                            <c:SliderRow Label="DURATION" Value="{Binding AutoDuration}" Minimum="1" Maximum="30" Step="0.5" Format="0.0" Unit=" s" LabelWidth="120"
+                                         Hint="Engaged time of an automatic activation (never longer than the card's own duration)."/>
+                            <c:SliderRow Label="PER SESSION" Value="{Binding MaxPerSession}" Minimum="0" Maximum="100" LabelWidth="120"
+                                         Hint="Automatic engagements per session; 0 = no limit."/>
+                            <CheckBox Content="Allow during episodes and director events" IsChecked="{Binding DuringEpisodes}" Margin="0,6,0,4"/>
+                            <CheckBox Content="Allow while a custom intensity timeline plays" IsChecked="{Binding DuringTimelines}" Margin="0,0,0,6"/>
+                            <StackPanel Visibility="{Binding IsCustomFrequency, Converter={StaticResource BoolVis}}">
+                                <TextBlock Text="RATE PER INTENSITY BAND (CUSTOM)" Style="{StaticResource T.Label}" Margin="0,4,0,2"/>
+                                <c:SliderRow Label="0–20 %" Value="{Binding Weight1}" Minimum="0" Maximum="200" Unit=" %" LabelWidth="120" Hint="0 = never at this intensity."/>
+                                <c:SliderRow Label="&gt;20–40 %" Value="{Binding Weight2}" Minimum="0" Maximum="200" Unit=" %" LabelWidth="120"/>
+                                <c:SliderRow Label="&gt;40–60 %" Value="{Binding Weight3}" Minimum="0" Maximum="200" Unit=" %" LabelWidth="120"/>
+                                <c:SliderRow Label="&gt;60–80 %" Value="{Binding Weight4}" Minimum="0" Maximum="200" Unit=" %" LabelWidth="120"/>
+                                <c:SliderRow Label="&gt;80–100 %" Value="{Binding Weight5}" Minimum="0" Maximum="200" Unit=" %" LabelWidth="120"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <Button Content="TEST ACTIVATION" Command="{Binding TestActivationCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                ToolTip="Engages once through the full lifecycle — visual, sound cue, music time dilation and recovery — whatever the mode (cooldown applies)."/>
+                        <TextBlock Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="Automatic activations only happen while effects run (never paused or stopped), never restart a running engagement, and give way to timeline keyframes and episodes."/>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Panel}" VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Text="// ACTIVATION HOTKEY" Style="{StaticResource T.Section}"/>
                         <CheckBox Content="Global hotkey enabled" IsChecked="{Binding HotkeyEnabled}" Margin="0,0,0,8"
@@ -1203,6 +1249,7 @@
                                    Text="Purely visual: other effects slow down on screen; no application or game is slowed or touched."/>
                     </StackPanel>
                 </c:ChamferBorder>
+                </StackPanel>
             </Grid>
         </StackPanel>
     </DataTemplate>
@@ -1429,6 +1476,119 @@
                         <c:SegmentMeter Value="{Binding PeakValue}" Height="8" Margin="0,6,0,0" ToolTip="Output peak after the limiter"/>
                     </StackPanel>
                 </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="// AUDIO MODE &amp; MIX" Style="{StaticResource T.Section}"/>
+                        <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" DisplayMemberPath="Label"
+                                  HorizontalAlignment="Left" MinWidth="260" Margin="0,0,0,4" AutomationProperties.Name="Audio mode"
+                                  ToolTip="Switches live, no restart. Saved with the profile."/>
+                        <TextBlock Text="{Binding ModeDescription}" Style="{StaticResource T.Body}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <c:SliderRow Label="MUSIC" Value="{Binding MusicVolume}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="150"
+                                     Hint="Your songs (CUSTOM MUSIC / HYBRID)."/>
+                        <c:SliderRow Label="AMBIENCE" Value="{Binding AmbientVolume}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="150"
+                                     Hint="The adaptive ambient soundtrack (ADAPTIVE AMBIENCE / HYBRID). Sits under loud music automatically (ducking)."/>
+                        <c:SliderRow Label="EFFECT SOUNDS" Value="{Binding EffectsVolume}" Minimum="0" Maximum="150" Unit=" %" LabelWidth="150"
+                                     Hint="The individual sounds of the visual effects (every mode except MUTED)."/>
+                        <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                            <c:SliderRow Label="DUCKING" Value="{Binding Ducking}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="150"
+                                         Hint="How far the ambience drops under loud music (100 % ≈ −12 dB at full music level)."/>
+                            <c:SliderRow Label="EPISODE LIFT" Value="{Binding EpisodeBoostDb}" Minimum="0" Maximum="6" Step="0.5" Format="0.0" Unit=" dB" LabelWidth="150"
+                                         Hint="Temporary ambience boost during cyberpsychosis episodes and director events; returns smoothly afterwards."/>
+                        </StackPanel>
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="INTENSITY (AUTHORITATIVE)" Style="{StaticResource T.Label}"/>
+                                <TextBlock Text="{Binding IntensityText}" Style="{StaticResource T.Readout}" FontSize="18"/>
+                                <c:SegmentMeter Value="{Binding IntensityValue}" Height="8" Margin="0,4,0,0"
+                                                ToolTip="Timeline master curve while one drives the intensity, otherwise the instability level (manual, preset, progressive or randomized)."/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="AMBIENT SOUNDTRACK" Style="{StaticResource T.Label}"/>
+                                <TextBlock Text="{Binding BandText}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.Cyan}" TextWrapping="Wrap"/>
+                                <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}" Margin="0,4,0,0"><Run Text="PROFILE "/><Run Text="{Binding ProfileText, Mode=OneWay}" Foreground="{StaticResource B.Text}"/></TextBlock>
+                            </StackPanel>
+                        </Grid>
+                        <CheckBox Content="Music distortion — the song malfunctions with the visuals" IsChecked="{Binding DistortionEnabled}" Margin="0,12,0,4"
+                                  AutomationProperties.Name="Music distortion"
+                                  ToolTip="Real-time and reversible: your files are never changed."/>
+                        <c:SliderRow Label="DISTORTION" Value="{Binding DistortionStrength}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="150"
+                                     Hint="Depth of every processor (time dilation, pitch, stutter, bitcrush, dropout, stereo, saturation, echo)."/>
+                        <CheckBox Content="Automatic Sandevistan (profile) — details on the SANDEVISTAN page" IsChecked="{Binding SandevistanAuto}" Margin="0,6,0,0"
+                                  AutomationProperties.Name="Automatic Sandevistan"/>
+                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}" Margin="0,8,0,0" TextWrapping="Wrap"><Run Text="DSP "/><Run Text="{Binding DistortionLive, Mode=OneWay}" Foreground="{StaticResource B.Cyan}"/><Run Text="  ·  "/><Run Text="{Binding CoordinatorText, Mode=OneWay}"/></TextBlock>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12" c:FileDrop.Command="{Binding Music.ImportDroppedCommand}">
+                    <StackPanel DataContext="{Binding Music}">
+                        <Grid>
+                            <TextBlock Text="// CUSTOM MUSIC" Style="{StaticResource T.Section}"/>
+                            <TextBlock Text="{Binding PlaylistName}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.TextMuted}" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <TextBlock Text="{Binding ModeHint}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Amber}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                   Visibility="{Binding ModeHint, Converter={StaticResource StrVis}}"/>
+                        <TextBlock Text="{Binding NowPlaying}" Style="{StaticResource T.Readout}" FontSize="18" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}"><Run Text="{Binding StateText, Mode=OneWay}" Foreground="{StaticResource B.Cyan}"/><Run Text="  "/><Run Text="{Binding TimeText, Mode=OneWay}"/></TextBlock>
+                        <Slider Value="{Binding Position}" Minimum="0" Maximum="{Binding Duration}" Margin="0,6,0,6" AutomationProperties.Name="Seek" ToolTip="Seek"/>
+                        <WrapPanel>
+                            <Button Content="⏮" Command="{Binding PreviousCommand}" MinWidth="40" Margin="0,0,6,6" ToolTip="Previous (restarts the song after 3 s)" AutomationProperties.Name="Previous"/>
+                            <Button Content="{Binding PlayGlyph}" Style="{StaticResource Btn.Cyan}" Command="{Binding PlayPauseCommand}" MinWidth="56" Margin="0,0,6,6" AutomationProperties.Name="{Binding PlayName}"/>
+                            <Button Content="■" Command="{Binding StopCommand}" MinWidth="40" Margin="0,0,6,6" ToolTip="Stop" AutomationProperties.Name="Stop music"/>
+                            <Button Content="⏭" Command="{Binding NextCommand}" MinWidth="40" Margin="0,0,12,6" ToolTip="Next" AutomationProperties.Name="Next"/>
+                            <CheckBox Content="Shuffle" IsChecked="{Binding Shuffle}" VerticalAlignment="Center" Margin="0,0,12,6"/>
+                            <ComboBox ItemsSource="{Binding RepeatModes}" SelectedItem="{Binding Repeat}" DisplayMemberPath="Label" MinWidth="160" Margin="0,0,0,6" AutomationProperties.Name="Repeat"/>
+                        </WrapPanel>
+                        <c:SliderRow Label="MUSIC VOLUME" Value="{Binding DataContext.MusicVolume, RelativeSource={RelativeSource AncestorType=c:ChamferBorder}}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="150"/>
+                        <TextBlock Text="DROP MUSIC FILES OR FOLDERS HERE — OR USE IMPORT" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.TextMuted}"
+                                   HorizontalAlignment="Center" Margin="0,10,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolVis}}"/>
+                        <ListBox ItemsSource="{Binding Tracks}" SelectedItem="{Binding SelectedTrack}" MinHeight="70" MaxHeight="230" Margin="0,6,0,8"
+                                 ItemContainerStyle="{StaticResource ListItem}" AutomationProperties.Name="Playlist"
+                                 ToolTip="Drop music files or folders here. Double-check: files are only referenced, never copied or changed.">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="30"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="48"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Number}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.TextMuted}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource T.Base}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Flag}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Amber}" Margin="6,0"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Duration}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.TextMuted}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <WrapPanel>
+                            <Button Content="IMPORT SONGS…" Style="{StaticResource Btn.Cyan}" Command="{Binding ImportCommand}" Margin="0,0,6,6"/>
+                            <Button Content="IMPORT FOLDER…" Command="{Binding ImportFolderCommand}" Margin="0,0,6,6"/>
+                            <Button Content="PLAY SELECTED" Command="{Binding PlaySelectedCommand}" Margin="0,0,6,6"/>
+                            <Button Content="REMOVE" Command="{Binding RemoveCommand}" Margin="0,0,6,6"/>
+                            <Button Content="CLEAR" Style="{StaticResource Btn.Ghost}" Command="{Binding ClearCommand}" Margin="0,0,0,6"/>
+                        </WrapPanel>
+                        <TextBlock Text="PLAYLISTS" Style="{StaticResource T.Label}" Margin="0,6,0,2"/>
+                        <WrapPanel>
+                            <TextBox Text="{Binding NewPlaylistName, UpdateSourceTrigger=PropertyChanged}" MinWidth="170" Margin="0,0,6,6" AutomationProperties.Name="Playlist name"
+                                     ToolTip="Name for NEW or SAVE AS"/>
+                            <Button Content="NEW" Command="{Binding NewPlaylistCommand}" Margin="0,0,6,6"/>
+                            <Button Content="SAVE AS" Command="{Binding SaveAsCommand}" Margin="0,0,6,6"/>
+                        </WrapPanel>
+                        <WrapPanel>
+                            <ComboBox ItemsSource="{Binding SavedPlaylists}" SelectedItem="{Binding SelectedPlaylist}" MinWidth="170" Margin="0,0,6,6" AutomationProperties.Name="Saved playlists"/>
+                            <Button Content="LOAD" Command="{Binding LoadPlaylistCommand}" Margin="0,0,6,6"/>
+                            <Button Content="DELETE" Style="{StaticResource Btn.Ghost}" Command="{Binding DeletePlaylistCommand}" Margin="0,0,0,6"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Error}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Amber}" TextWrapping="Wrap"
+                                   Visibility="{Binding Error, Converter={StaticResource StrVis}}"/>
+                        <TextBlock Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="MP3, WAV, FLAC, OGG, M4A/AAC, WMA, AIFF. Songs stay where they are: only their location is saved. They are played offline, never modified, copied or uploaded. Moved files are marked MISSING and skipped."/>
+                    </StackPanel>
+                </c:ChamferBorder>
                 <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                     <StackPanel>
                         <Grid>
@@ -1466,14 +1626,150 @@
                     </StackPanel>
                 </c:ChamferBorder>
             </StackPanel>
-            <c:ChamferBorder Grid.Column="2" Style="{StaticResource Panel}" VerticalAlignment="Top" Visibility="{Binding IsSimple, Converter={StaticResource BoolVis}}">
-                <StackPanel>
-                    <TextBlock Text="// MORE SOUND CONTROL" Style="{StaticResource T.Section}"/>
-                    <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap"
-                               Text="Turn on ADVANCED SETTINGS for category and per-effect volumes, voice limits, cooldowns, previewing every cue and assigning your own clips. Your choices here are kept either way."/>
-                </StackPanel>
-            </c:ChamferBorder>
-            <StackPanel Grid.Column="2" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+            <StackPanel Grid.Column="2">
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="// ADAPTIVE AMBIENT SOUNDTRACK" Style="{StaticResource T.Section}"/>
+                        <TextBlock Text="{Binding AmbientPackText}" Style="{StaticResource T.Body}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <ItemsControl ItemsSource="{Binding AmbientBands}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource B.Line}" BorderThickness="0,0,0,1" Padding="0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource T.Base}" FontFamily="{StaticResource F.Display}" FontSize="14"/>
+                                                    <TextBlock Text="{Binding LiveText}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.Cyan}" Margin="10,2,0,0"/>
+                                                </StackPanel>
+                                                <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}" TextWrapping="Wrap"><Run Text="{Binding Range, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding StatusText, Mode=OneWay}" Foreground="{StaticResource B.Amber}"/><Run Text=" · "/><Run Text="{Binding Soundtrack, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding DurationText, Mode=OneWay}"/></TextBlock>
+                                                <StackPanel Visibility="{Binding DataContext.IsAdvanced, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolVis}}" Margin="0,4,0,0">
+                                                    <c:SliderRow Label="LEVEL" Value="{Binding Volume}" Minimum="0" Maximum="150" Unit=" %" LabelWidth="90"/>
+                                                    <WrapPanel>
+                                                        <CheckBox Content="Loop" IsChecked="{Binding Loop}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                                  ToolTip="Off = play once, then silence until the band changes."/>
+                                                        <Button Content="REPLACE…" Command="{Binding ReplaceCommand}" Margin="0,0,6,0"
+                                                                ToolTip="Use your own file for this band (referenced on this PC, never copied or uploaded)."/>
+                                                        <Button Content="USE BUNDLED" Style="{StaticResource Btn.Ghost}" Command="{Binding ResetReplacementCommand}"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="▶ PREVIEW" Command="{Binding PreviewCommand}" VerticalAlignment="Top" Margin="8,0,0,0"
+                                                    ToolTip="Plays this band for up to 60 s without starting the overlay. Press again to stop."
+                                                    AutomationProperties.Name="{Binding Title}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}" Margin="0,8,0,0">
+                            <c:SliderRow Label="CROSSFADE" Value="{Binding CrossfadeSeconds}" Minimum="1" Maximum="30" Step="0.5" Format="0.0" Unit=" s" LabelWidth="150"
+                                         Hint="Length of the blend when the intensity band changes."/>
+                            <c:SliderRow Label="HYSTERESIS" Value="{Binding HysteresisPercent}" Minimum="0" Maximum="15" Unit=" pts" LabelWidth="150"
+                                         Hint="Intensity must pass a band boundary by this margin before a change is considered."/>
+                            <c:SliderRow Label="HOLD" Value="{Binding HoldSeconds}" Minimum="0" Maximum="30" Step="0.5" Format="0.0" Unit=" s" LabelWidth="150"
+                                         Hint="…and stay past it this long. Stops the soundtrack flipping when intensity hovers at a threshold."/>
+                            <TextBlock Text="TRANSITION CURVE" Style="{StaticResource T.Label}" Margin="0,6,0,2"/>
+                            <ComboBox ItemsSource="{Binding Curves}" SelectedItem="{Binding Curve}" DisplayMemberPath="Label" HorizontalAlignment="Left" MinWidth="260" AutomationProperties.Name="Crossfade curve"/>
+                            <CheckBox Content="Glitch transitions — a short stutter/dropout as the band changes" IsChecked="{Binding GlitchTransitions}" Margin="0,8,0,0"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}" Margin="0,8,0,0"><Run Text="AMBIENCE LEVEL "/><Run Text="{Binding AmbientMeter, Mode=OneWay, StringFormat=0}"/><Run Text=" %   MUSIC LEVEL "/><Run Text="{Binding MusicMeter, Mode=OneWay, StringFormat=0}"/><Run Text=" %"/></TextBlock>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="// MUSIC DISTORTION" Style="{StaticResource T.Section}"/>
+                        <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                   Text="Driven by the visual events (not a random timer): Sandevistan slows the music, Frame Collapse stutters it, Signal Decay crushes it, episodes break it down in stages — then everything recovers. Preview a processor on whatever is playing."/>
+                        <c:SliderRow Label="ON AMBIENCE" Value="{Binding AmbientDistortion}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="150"
+                                     Hint="How much of each compatible event reaches the ambient soundtrack (0 = ambience never distorted)."/>
+                        <ItemsControl ItemsSource="{Binding Processors}" Margin="0,6,0,0" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox IsChecked="{Binding Enabled}" ToolTip="{Binding Description}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}">
+                                            <TextBlock><Run Text="{Binding Label, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding Description, Mode=OneWay}" Foreground="{StaticResource B.TextMuted}" FontSize="11"/></TextBlock>
+                                        </CheckBox>
+                                        <Button Grid.Column="1" Content="▶" Command="{Binding PreviewCommand}" MinWidth="34" Margin="8,0,0,0" ToolTip="Preview" AutomationProperties.Name="{Binding Label}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}" Margin="0,10,0,0">
+                            <TextBlock Text="TIME DILATION" Style="{StaticResource T.Label}" Margin="0,0,0,2"/>
+                            <ComboBox ItemsSource="{Binding DilationModes}" SelectedItem="{Binding DilationMode}" DisplayMemberPath="Label" HorizontalAlignment="Left" MinWidth="300" Margin="0,0,0,6"
+                                      AutomationProperties.Name="Time dilation mode"/>
+                            <c:SliderRow Label="SLOWDOWN SPEED" Value="{Binding SlowdownPercent}" Minimum="35" Maximum="95" Unit=" %" LabelWidth="170" Hint="Playback speed at full time dilation."/>
+                            <c:SliderRow Label="TRANSITION" Value="{Binding TransitionSeconds}" Minimum="0.05" Maximum="3" Step="0.05" Format="0.00" Unit=" s" LabelWidth="170" Hint="Ramp into time/pitch effects."/>
+                            <c:SliderRow Label="RECOVERY" Value="{Binding RecoverySeconds}" Minimum="0.1" Maximum="4" Step="0.05" Format="0.00" Unit=" s" LabelWidth="170" Hint="Coordinated return to normal tempo, pitch, stereo and tone."/>
+                            <c:SliderRow Label="MAX EFFECT TIME" Value="{Binding MaxEffectSeconds}" Minimum="1" Maximum="20" Unit=" s" LabelWidth="170" Hint="Longest any single distortion may hold."/>
+                            <c:SliderRow Label="PITCH LIMIT" Value="{Binding MaxPitch}" Minimum="0" Maximum="7" Step="0.5" Format="0.0" Unit=" st" LabelWidth="170" Hint="Largest pitch movement in semitones (3 by default: noticeable, not uncomfortable)."/>
+                            <c:SliderRow Label="STUTTER LENGTH" Value="{Binding StutterLength}" Minimum="20" Maximum="400" Step="5" Unit=" ms" LabelWidth="170"/>
+                            <c:SliderRow Label="STUTTER REPEATS" Value="{Binding StutterRepeats}" Minimum="1" Maximum="16" LabelWidth="170"/>
+                            <c:SliderRow Label="STUTTER DENSITY" Value="{Binding StutterDensity}" Minimum="10" Maximum="100" Unit=" %" LabelWidth="170" Hint="Chance per window that a repeat happens (pattern variation)."/>
+                            <c:SliderRow Label="BIT DEPTH" Value="{Binding BitDepth}" Minimum="3" Maximum="12" Unit=" bit" LabelWidth="170"/>
+                            <c:SliderRow Label="DOWNSAMPLE" Value="{Binding Downsample}" Minimum="1" Maximum="16" Unit=" ×" LabelWidth="170"/>
+                            <c:SliderRow Label="DROPOUT LENGTH" Value="{Binding DropoutMs}" Minimum="20" Maximum="600" Step="5" Unit=" ms" LabelWidth="170"/>
+                            <c:SliderRow Label="STEREO DELAY" Value="{Binding StereoDelayMs}" Minimum="0" Maximum="25" Unit=" ms" LabelWidth="170"/>
+                            <c:SliderRow Label="DRIVE" Value="{Binding DriveDb}" Minimum="0" Maximum="18" Unit=" dB" LabelWidth="170" Hint="Saturation drive; output is level-compensated and limited."/>
+                            <c:SliderRow Label="MAX SIMULTANEOUS" Value="{Binding MaxConcurrent}" Minimum="1" Maximum="6" LabelWidth="170" Hint="Processors running at once; lower-priority requests are dropped, never queued."/>
+                            <c:SliderRow Label="EVENT COOLDOWN" Value="{Binding DistortionCooldown}" Minimum="0" Maximum="30" Step="0.1" Format="0.0" Unit=" s" LabelWidth="170" Hint="Minimum gap between ordinary effect-driven distortions."/>
+                        </StackPanel>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Text="// EFFECT → AUDIO MAPPINGS" Style="{StaticResource T.Section}"/>
+                            <Button Content="RESET MAPPINGS" Style="{StaticResource Btn.Ghost}" HorizontalAlignment="Right" Command="{Binding ResetMappingsCommand}" Margin="0,-6,0,0"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
+                                   Text="Priority when processors conflict: Sandevistan &gt; episodes &gt; director events &gt; single effects. Time and pitch share one engine with a single owner."/>
+                        <ItemsControl ItemsSource="{Binding Mappings}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="150"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource T.Mono}" FontSize="11" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding Choices}" SelectedItem="{Binding First}" DisplayMemberPath="Label" Margin="4,0" AutomationProperties.Name="{Binding Label}"/>
+                                        <ComboBox Grid.Column="2" ItemsSource="{Binding Choices}" SelectedItem="{Binding Second}" DisplayMemberPath="Label" AutomationProperties.Name="{Binding Label}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Text="// OUTPUT DEVICE" Style="{StaticResource T.Section}"/>
+                            <Button Content="REFRESH" Style="{StaticResource Btn.Ghost}" HorizontalAlignment="Right" Command="{Binding RefreshDevicesCommand}" Margin="0,-6,0,0"/>
+                        </Grid>
+                        <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" DisplayMemberPath="Name" Margin="0,0,0,6" AutomationProperties.Name="Output device"
+                                  ToolTip="Shared mode only — other apps keep playing; Windows volume is never changed."/>
+                        <c:SliderRow Label="BUFFER" Value="{Binding BufferMs}" Minimum="20" Maximum="200" Step="10" Unit=" ms" LabelWidth="150"
+                                     Hint="Larger = fewer dropouts on slow devices, more latency between visuals and sound."/>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12" VerticalAlignment="Top" Visibility="{Binding IsSimple, Converter={StaticResource BoolVis}}">
+                    <StackPanel>
+                        <TextBlock Text="// MORE SOUND CONTROL" Style="{StaticResource T.Section}"/>
+                        <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap"
+                                   Text="Turn on ADVANCED SETTINGS for crossfade and hysteresis, per-band levels and replacements, every DSP limit, effect-to-audio mappings, the output device, category and per-effect volumes, cue previews and your own clips. Your choices here are kept either way."/>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                 <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12">
                     <StackPanel>
                         <TextBlock Text="// CUES" Style="{StaticResource T.Section}"/>
@@ -1519,6 +1815,7 @@
                                    Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
                     </StackPanel>
                 </c:ChamferBorder>
+                </StackPanel>
             </StackPanel>
         </Grid>
     </DataTemplate>

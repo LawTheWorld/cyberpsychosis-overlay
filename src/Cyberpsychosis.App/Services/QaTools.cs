@@ -326,6 +326,73 @@ public static class QaTools
         audio.ResetLevelsCommand.Execute(null);
         Check("reset levels", host.Settings.Experience.Audio.CategoryVolumes.Count == 0);
 
+        // Adaptive audio: modes, buses, ambience, distortion, mappings (no session, no song, no preview: nothing plays).
+        var savedAudio = host.Settings.Experience.Audio.Clone();
+        audio.Enabled = true;
+        audio.SelectedMode = audio.Modes.First(m => m.Value == Core.Model.AudioMode.Muted);
+        Check("MUTED mode silences the master", host.Audio.Engine.Mixer.MasterGain == 0);
+        audio.SelectedMode = audio.Modes.First(m => m.Value == Core.Model.AudioMode.Hybrid);
+        Check("HYBRID mode reaches the engine", host.Audio.Engine.Mixer.MasterGain > 0 && host.Settings.Experience.Audio.Mode == Core.Model.AudioMode.Hybrid);
+        audio.EffectsVolume = 50;
+        Check("effect-sound bus volume reaches the mixer", Math.Abs(host.Audio.Engine.Mixer.EffectsGain - 0.5f) < 1e-4);
+        audio.MusicVolume = 40;
+        audio.AmbientVolume = 30;
+        Check("music and ambience volumes are independent", host.Settings.Experience.Audio.Mix.MusicVolume == 0.4 && host.Settings.Experience.Audio.Mix.AmbientVolume == 0.3);
+        Check("five ambient bands and twelve processors listed", audio.AmbientBands.Count == 5 && audio.Processors.Count == 12);
+        audio.Processors.First(x => x.Kind == Core.Model.DistortionKind.Stutter).Enabled = false;
+        Check("a processor can be switched off", host.Settings.Experience.Audio.Distortion.Disabled.Contains(Core.Model.DistortionKind.Stutter));
+        audio.Processors.First(x => x.Kind == Core.Model.DistortionKind.Stutter).Enabled = true;
+        var fc = audio.Mappings.First(m => m.Source == "frame-collapse");
+        fc.First = fc.Choices.First(c => c.Value == Core.Model.DistortionKind.Echo);
+        Check("effect-to-audio mapping reaches the coordinator", host.Audio.Coordinator.MappingFor("frame-collapse")[0] == Core.Model.DistortionKind.Echo);
+        audio.ResetMappingsCommand.Execute(null);
+        Check("mappings reset to defaults", host.Audio.Coordinator.MappingFor("frame-collapse")[0] == Core.Model.DistortionKind.Stutter);
+        Check("no ambience without a session or preview", host.Audio.AmbientTargetBand == -1);
+        var approvedBands = Enumerable.Range(0, 5).Where(b => host.Audio.Catalog.ApprovedPath(b) is not null).ToList();
+        var decodable = approvedBands.All(b =>
+        {
+            try { using var d = new FileAudioDecoder(host.Audio.Catalog.ApprovedPath(b)!); var buf = new float[4096]; return d.LengthSeconds > 10 && d.Read(buf, 0, buf.Length) > 0; }
+            catch (Exception ex) { Log.Warn($"Ambient band {b + 1}: {ex.Message}"); return false; }
+        });
+        Check($"approved ambient tracks bundled and decodable ({approvedBands.Count}/5)", approvedBands.Count > 0 && decodable && host.Audio.Catalog.Problems.Count == 0);
+        if (approvedBands.Count > 0)
+        {
+            // Streams a real bundled band through the production deck path (no device, nothing audible).
+            using var feeder = new Audio.Streaming.StreamFeeder(background: false);
+            var deck = new Audio.Streaming.StreamDeck("qa", 48000);
+            feeder.Register(deck);
+            deck.Load(new FileAudioDecoder(host.Audio.Catalog.ApprovedPath(approvedBands[^1])!), loop: true);
+            feeder.FeedNow();
+            deck.ReadFrame(out _, out _); // the audio thread acknowledges the load …
+            feeder.FeedNow();             // … then the feeder fills the ring
+            var underrunsBefore = deck.Underruns;
+            double energy = 0;
+            for (var k = 0; k < 10; k++)
+            {
+                feeder.FeedNow();
+                for (var i = 0; i < 4800; i++) { deck.ReadFrame(out var l, out var r); energy += l * l + r * r; }
+            }
+            deck.Unload();
+            feeder.FeedNow();
+            Check("a bundled ambient band streams through the deck (1 s, not silent, no underruns)", energy > 1 && deck.Underruns == underrunsBefore);
+        }
+        Check("music player idle at start-up", !host.Audio.Player.IsPlaying);
+        host.Settings.Experience.Audio = savedAudio;
+        host.OnExperienceChanged();
+
+        // Sandevistan activation modes (no session: nothing engages).
+        var svPage = vm.Nav.Select(n => n.Page).OfType<SandevistanViewModel>().Single();
+        var savedAuto = host.Settings.Experience.SandevistanAuto.Clone();
+        svPage.AutoEnabled = true;
+        svPage.Frequency = svPage.Frequencies.First(f => f.Value == Core.Sandevistan.SandevistanAutoFrequency.Frequent);
+        var builtCfg = Effects.Engine.EngineConfig.Build(host.Settings, host.Registry);
+        Check("automatic Sandevistan reaches the engine config", builtCfg.SandevistanAuto.AutoAllowed && builtCfg.SandevistanAuto.Frequency == Core.Sandevistan.SandevistanAutoFrequency.Frequent);
+        svPage.ActivationMode = svPage.ActivationModes.First(m => m.Value == Core.Sandevistan.SandevistanActivationMode.Automatic);
+        host.ActivateSandevistan();
+        Check("AUTOMATIC mode refuses manual engage", host.LastSandevistanMessage is not null && host.Sandevistan.Snapshot.Phase == Effects.Sandevistan.SandevistanPhase.Idle);
+        host.Settings.Experience.SandevistanAuto = savedAuto;
+        host.OnExperienceChanged();
+
         // Episode Studio: create → engine library → lane → delete. (No episode is run; nothing is drawn.)
         var studio = vm.Nav.Select(n => n.Page).OfType<EpisodeEditorViewModel>().Single();
         var before = host.Settings.CustomEpisodes.Count;

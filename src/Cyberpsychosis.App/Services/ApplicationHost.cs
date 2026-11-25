@@ -104,7 +104,12 @@ public sealed class ApplicationHost : IDisposable
         Sandevistan.ToggleEndsEarly = Settings.Global.Sandevistan.ToggleEndsEarly;
         Engine.AttachSandevistan(Sandevistan);
         Audio = new AudioService();
+        Audio.IntensitySource = () => Engine.LiveIntensity; // the engine's authoritative intensity drives the ambience
+        Audio.ApplyGlobal(Settings.Global.AudioOutput, Settings.Global.AmbientTracks);
         Audio.Apply(Settings.Experience.Audio);
+        Audio.Player.PreferencesChanged += () => _ui.BeginInvoke(ScheduleSave);
+        Audio.Player.Initialize(Settings.Global.Music);
+        SettingsReplaced += () => Audio.Player.Initialize(Settings.Global.Music);
         Engine.Audio = Audio;
         Overlay = new OverlayManager(Engine, OverlayOptions.From(Settings.Global));
         Overlay.StateChanged += OnOverlayStateChanged;
@@ -217,6 +222,16 @@ public sealed class ApplicationHost : IDisposable
     public void ActivateSandevistan()
     {
         if (IsShuttingDown) return;
+        var mode = Settings.Experience.SandevistanAuto.Mode;
+        if (mode is Core.Sandevistan.SandevistanActivationMode.Automatic or Core.Sandevistan.SandevistanActivationMode.Disabled)
+        {
+            LastSandevistanMessage = mode == Core.Sandevistan.SandevistanActivationMode.Disabled
+                ? "Sandevistan activation is DISABLED in this profile."
+                : "Activation mode is AUTOMATIC — manual engage is off. Choose HYBRID to allow both.";
+            Log.Info($"Manual Sandevistan request ignored ({mode}).");
+            return;
+        }
+        LastSandevistanMessage = null;
         var r = Sandevistan.RequestActivate();
         if (r == SandevistanRequestResult.Activated)
         {
@@ -227,6 +242,9 @@ public sealed class ApplicationHost : IDisposable
     }
 
     public void DeactivateSandevistan() => Sandevistan.RequestDeactivate();
+
+    /// <summary>Why the last manual activation was refused by the activation mode (null = it was not).</summary>
+    public string? LastSandevistanMessage { get; private set; }
 
     private void RegisterSandevistanHotkey()
     {
@@ -505,6 +523,7 @@ public sealed class ApplicationHost : IDisposable
 
     public void OnGlobalChanged()
     {
+        Audio?.ApplyGlobal(Settings.Global.AudioOutput, Settings.Global.AmbientTracks);
         Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive));
         PublishConfig();
         ScheduleSave();
