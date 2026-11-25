@@ -42,9 +42,10 @@ public partial class MainWindow : Window
     private void UpdateStatusVisuals()
     {
         var active = _vm.IsActive;
-        StatusDot.Fill = (Brush)FindResource(active ? "B.Crimson" : "B.TextFaint");
-        StatusPill.BorderBrush = (Brush)FindResource(active ? "B.Crimson" : "B.LineBright");
-        if (active)
+        var paused = _vm.IsPaused;
+        StatusDot.Fill = (Brush)FindResource(!active ? "B.TextFaint" : paused ? "B.Amber" : "B.Crimson");
+        StatusPill.BorderBrush = (Brush)FindResource(!active ? "B.LineBright" : paused ? "B.Amber" : "B.CrimsonDim");
+        if (active && !paused)
         {
             var pulse = new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
             if (!_vm.ReducedMotion) StatusDot.BeginAnimation(OpacityProperty, pulse);

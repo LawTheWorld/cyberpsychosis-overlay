@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -148,15 +148,25 @@ public static class QaTools
         // ---- Simple / Advanced mode (UI visibility only)
         var savedAdvanced = vm.AdvancedMode;
         vm.AdvancedMode = false;
-        Check("simple mode: only essential pages", vm.Nav.Select(n => n.Key).OrderBy(k => k).SequenceEqual(MainViewModel.SimpleKeys.OrderBy(k => k)));
+        Check("simple mode: every destination stays reachable", vm.Nav.Count == vm.AllNav.Count && vm.Sections.Count == 6);
+        Check("simple mode: only Advanced-only tabs carry the ADV tag",
+            vm.Nav.Where(n => n.ShowsAdvancedTag).Select(n => n.Key).OrderBy(k => k).SequenceEqual(vm.AllNav.Select(n => n.Key).Where(k => !MainViewModel.SimpleKeys.Contains(k)).OrderBy(k => k)));
         Check("simple mode: dashboard reports simple", vm.Dashboard.IsSimple && !vm.Dashboard.IsAdvanced);
         var strengthBefore = host.Settings.Experience.MasterIntensity;
         vm.AdvancedMode = true;
-        Check("advanced mode: every page visible", vm.Nav.Count == vm.AllNav.Count);
+        Check("advanced mode: every page shows its own controls", vm.Nav.Count == vm.AllNav.Count && vm.Nav.All(n => !n.ShowsAdvancedTag));
         vm.AdvancedMode = false;
         Check("mode toggle keeps settings", host.Settings.Experience.MasterIntensity == strengthBefore && host.Settings.Global.General.AdvancedMode == false);
         vm.NavigateCommand.Execute("episodes");
-        Check("opening Episode Studio selects the Studio section in Advanced", vm.AdvancedMode && vm.SelectedNav.Key == "episodes" && vm.ActiveSection.Key == "timeline");
+        Check("simple mode: opening Episodes keeps Simple Mode and shows the Advanced placeholder",
+            !vm.AdvancedMode && vm.SelectedNav.Key == "episodes" && vm.ActiveSection.Key == "timeline" && vm.CurrentPage is AdvancedPlaceholderViewModel);
+        vm.Placeholder.EnableAdvancedCommand.Execute(null);
+        Check("placeholder: Switch to Advanced shows the real page in place", vm.AdvancedMode && vm.SelectedNav.Key == "episodes" && vm.CurrentPage is EpisodeEditorViewModel
+            && host.Settings.Experience.MasterIntensity == strengthBefore);
+        vm.AdvancedMode = false;
+        vm.NavigateIndexCommand.Execute("1");
+        vm.NavigateIndexCommand.Execute("4");
+        Check("navigation: returning to a section reopens its last tab", vm.SelectedNav.Key == "episodes");
         vm.AdvancedMode = true; // the rest of the self-test drives every page
 
         // ---- Session duration
@@ -622,7 +632,14 @@ public static class QaTools
         sv.ToggleEndsEarly = !sv.ToggleEndsEarly;
         Check("sandevistan page: toggle-ends-early reaches the controller", host.Sandevistan.ToggleEndsEarly == host.Settings.Global.Sandevistan.ToggleEndsEarly);
         sv.ToggleEndsEarly = !sv.ToggleEndsEarly;
-        Check("navigation: six primary sections, thirteen destinations, Ctrl+1..9 shortcuts", vm.Sections.Count == 6 && vm.Nav.Count == 13 && vm.Nav.Take(9).All(n => n.Shortcut.Length > 0));
+        Check("navigation: six primary sections, thirteen destinations, Ctrl+1..6 on the sections",
+            vm.Sections.Count == 6 && vm.Nav.Count == 13 && vm.Sections.Select(n => n.Shortcut).SequenceEqual(Enumerable.Range(1, 6).Select(i => "Ctrl+" + i)));
+        Check("slider value box: typed numbers parse with a unit or a comma decimal",
+            Controls.SliderRow.TryParse("42 %", out var p1) && p1 == 42 && Controls.SliderRow.TryParse("1,5", out var p2) && p2 == 1.5
+            && Controls.SliderRow.TryParse("-3dB", out var p3) && p3 == -3 && !Controls.SliderRow.TryParse("abc", out _) && !Controls.SliderRow.TryParse("", out _));
+        Check("navigation: section order", vm.Sections.Select(n => n.Label).SequenceEqual(["Dashboard", "Effects", "Profiles", "Studio", "Audio", "Settings"]));
+        vm.NavigateCommand.Execute("graphics");
+        Check("navigation: a tab belongs to its section", vm.ActiveSection.Key == "settings" && vm.SectionPages.Count == 5 && vm.HasSubpages);
         vm.NavigateIndexCommand.Execute("3");
         Check("navigation: Ctrl+3 opens Profiles", vm.SelectedNav.Key == "profiles");
         vm.NavigateIndexCommand.Execute("1");

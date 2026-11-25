@@ -86,7 +86,9 @@ own single-instance lock, so QA runs work while the user's copy is open.
   (single-file exe + `audio/` folder, zipped, SHA-256). Verify a package with `--selftest` and, with approval
   (draws on screen ~1.5 min), `--release-check` — both need `CYBERPSYCHOSIS_HOME` set.
 - UI modes: `GlobalSettings.General.AdvancedMode` only changes visibility (`PageViewModel.IsAdvanced`,
-  `MainViewModel.SimpleKeys`). Never reset or ignore hidden settings.
+  `MainViewModel.SimpleKeys`). Never reset or ignore hidden settings. Navigation never flips the mode: Advanced-only
+  tabs show `AdvancedPlaceholderViewModel` in Simple Mode. Six sections + tabs; design tokens and components:
+  docs/UI_2_DESIGN_SYSTEM.md.
 - Session duration = `Safety.SessionLimitMinutes` (0 = unlimited) via `ApplicationHost.SessionDurationMinutes`;
   the engine counts `SessionTimerSeconds` (restartable), separate from `SessionSeconds` (instability).
 
