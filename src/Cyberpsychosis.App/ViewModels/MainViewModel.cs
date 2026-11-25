@@ -76,6 +76,7 @@ public sealed partial class MainViewModel : ObservableObject
         host.SessionStateChanged += OnSessionChanged;
         host.SettingsReplaced += () => { foreach (var n in _allNav) n.Page.OnSettingsReplaced(); OnPropertyChanged(string.Empty); };
         host.OverlayStateChanged += _ => OnPropertyChanged(nameof(OverlayText));
+        host.Saved += OnSaved;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick(), System.Windows.Application.Current.Dispatcher);
         _timer.Start();
     }
@@ -218,6 +219,13 @@ public sealed partial class MainViewModel : ObservableObject
     }
     public string PauseText => IsPaused ? "Resume" : "Pause";
 
+    // ---- Saved-state confirmation (status bar): a short "Saved" after each settings write, an error if it failed.
+    private DateTime _savedAt = DateTime.MinValue;
+    private bool _saveOk = true;
+    private void OnSaved(bool ok) { _savedAt = DateTime.UtcNow; _saveOk = ok; OnPropertyChanged(nameof(SaveText)); OnPropertyChanged(nameof(SaveFailed)); }
+    public string SaveText => !_saveOk ? "Not saved — see About › Diagnostics" : (DateTime.UtcNow - _savedAt).TotalSeconds < 2.5 ? "Saved" : "";
+    public bool SaveFailed => !_saveOk;
+
     public event Action? SessionChanged;
 
     private void OnSessionChanged()
@@ -248,6 +256,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(SessionText));
         OnPropertyChanged(nameof(FpsText));
         OnPropertyChanged(nameof(AudioText));
+        OnPropertyChanged(nameof(SaveText));
     }
 
     [RelayCommand] private void ToggleSession() => _host.ToggleEffects();

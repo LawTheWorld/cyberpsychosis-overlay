@@ -119,8 +119,8 @@
                                              AutomationProperties.Name="Advanced mode" ToolTip="Show every tab and detailed control. Switching back only hides them; nothing is reset."/>
                             </UniformGrid>
                         </Border>
-                        <TextBlock Text="{Binding ModeText}" Style="{StaticResource T.Caption}" Margin="2,6,0,16"/>
-                        <Button Command="{Binding ToggleSessionCommand}" Height="60" Style="{StaticResource Btn.RailEngage}"/>
+                        <TextBlock x:Name="ModeCaption" Text="{Binding ModeText}" Style="{StaticResource T.Caption}" Margin="2,6,0,16"/>
+                        <Button x:Name="RailEngage" Command="{Binding ToggleSessionCommand}" Height="60" Style="{StaticResource Btn.RailEngage}"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -148,6 +148,7 @@
                         </Grid>
                     </StackPanel>
                     <ScrollViewer x:Name="PageScroller" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" Padding="24,16,16,24" Focusable="False">
+                        <ScrollViewer.RenderTransform><TranslateTransform x:Name="PageShift"/></ScrollViewer.RenderTransform>
                         <ScrollViewer.Style><Style TargetType="ScrollViewer">
                             <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
                             <Style.Triggers>
@@ -195,6 +196,8 @@
                         </TextBlock>
                         <Rectangle Style="{StaticResource StatusSep}"/>
                         <TextBlock Text="{Binding AudioText}" Style="{StaticResource T.Label}" FontSize="12" VerticalAlignment="Center" ToolTip="Global audio (applies to every profile)"/>
+                        <TextBlock x:Name="SavedText" Text="{Binding SaveText}" FontSize="12" VerticalAlignment="Center" Margin="14,0,0,0" FontFamily="{StaticResource F.Ui}"
+                                   Foreground="{StaticResource B.Success}" AutomationProperties.LiveSetting="Polite" ToolTip="Settings are written automatically a moment after each change"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="{Binding PauseText}" Style="{StaticResource Btn.Ghost}" Command="{Binding TogglePauseCommand}" MinHeight="28" Padding="12,3" Margin="0,0,6,0"

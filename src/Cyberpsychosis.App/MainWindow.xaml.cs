@@ -24,7 +24,13 @@ public partial class MainWindow : Window
         _host = host;
         DataContext = vm;
         vm.SessionChanged += UpdateStatusVisuals;
-        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.CurrentPage)) PageScroller.ScrollToTop(); };
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.CurrentPage)) { PageScroller.ScrollToTop(); AnimatePageIn(); }
+            if (e.PropertyName == nameof(MainViewModel.SaveFailed))
+                SavedText.Foreground = (Brush)FindResource(_vm.SaveFailed ? "B.Amber" : "B.Success");
+        };
+        SizeChanged += (_, _) => UpdateCompactRail();
         IsVisibleChanged += (_, _) => vm.Effects.SetWindowVisible(IsVisible && WindowState != WindowState.Minimized);
         StateChanged += (_, _) =>
         {
@@ -37,6 +43,23 @@ public partial class MainWindow : Window
         _glitchTimer = new DispatcherTimer(TimeSpan.FromSeconds(6), DispatcherPriority.Background, (_, _) => Glitch(), Dispatcher);
         _glitchTimer.Start();
         UpdateStatusVisuals();
+    }
+
+    /// <summary>A quick fade and 6 px rise when a page opens (150 ms). Reduced motion: no animation at all.</summary>
+    private void AnimatePageIn()
+    {
+        if (_vm.ReducedMotion) { PageScroller.BeginAnimation(OpacityProperty, null); PageScroller.Opacity = 1; PageShift.BeginAnimation(TranslateTransform.YProperty, null); return; }
+        var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+        PageScroller.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });
+        PageShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(6, 0, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });
+    }
+
+    /// <summary>Short windows (or large text scaling): drop the mode caption and shrink START/STOP so the six sections stay visible.</summary>
+    private void UpdateCompactRail()
+    {
+        var compact = ActualHeight < 760;
+        ModeCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        RailEngage.Height = compact ? 46 : 60;
     }
 
     private void UpdateStatusVisuals()
