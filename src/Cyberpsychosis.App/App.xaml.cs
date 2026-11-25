@@ -160,6 +160,7 @@ public partial class App : Application
             return;
         }
 
+        _host.FrameSources.PromptForConsent = true; // interactive run: Live Screen asks before the first capture
         var minimized = e.Args.Contains("--minimized") || _host.Settings.Global.General.StartMinimized;
         if (!minimized) _window.Show();
         else _tray.Notify("CYBERPSYCHOSIS", "Running in the tray. Effects are off until you start them.");

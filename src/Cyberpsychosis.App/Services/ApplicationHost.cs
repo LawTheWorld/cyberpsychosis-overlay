@@ -167,6 +167,7 @@ public sealed class ApplicationHost : IDisposable
     public void StartEffects()
     {
         if (IsShuttingDown) return;
+        FrameSources?.EnsureLiveConsentForStart(); // asks first if an effect uses Live Screen; nothing is captured without it
         LastOverlayError = null;
         SessionRequested = true;
         _paused = false;
@@ -473,6 +474,7 @@ public sealed class ApplicationHost : IDisposable
     public void Preview(string effectId)
     {
         if (IsShuttingDown) return;
+        if (Registry.Find(effectId)?.Metadata.UsesFrameSource == true) FrameSources?.EnsureLiveConsentForStart();
         Engine.Enqueue(new EngineCommand(EngineCommandKind.Preview, effectId, PreviewDevice));
         Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive) with { DisabledMonitors = PreviewSafeDisabledMonitors() });
         Overlay.EnsureRunning();

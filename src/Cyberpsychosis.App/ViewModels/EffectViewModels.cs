@@ -174,9 +174,71 @@ public sealed partial class EffectCardViewModel : ObservableObject
     /// <summary>The effect's strength parameter (shown inline in the library row).</summary>
     public ParameterViewModel? StrengthParameter { get; }
     public bool HasStrength => StrengthParameter is not null;
-    /// <summary>Effects that show apparent screen imagery expose the shared frame source in their inspector.</summary>
+    /// <summary>Effects that show apparent screen imagery take the global frame source (or their own override).</summary>
     public bool SupportsFrameSource => FrameSourceParameter.Supports(Metadata);
-    public FrameSourceViewModel? FrameSource => SupportsFrameSource ? _page.FrameSource : null;
+
+    /// <summary>Per-effect source choices (Advanced Mode). "Use global source" = no override (the default).</summary>
+    public static IReadOnlyList<Option<FrameSourceMode?>> SourceChoices { get; } =
+    [
+        new(null, "Use global source", "Follows the Global Frame Source panel."),
+        new(FrameSourceMode.LiveScreen, "Live screen", "This effect always copies the screen (needs your permission)."),
+        new(FrameSourceMode.CustomImage, "Custom image", "This effect always shows the global image."),
+        new(FrameSourceMode.Procedural, "Procedural", "This effect always shows generated imagery."),
+    ];
+
+    private FrameSourceSettings Fs => _host.Settings.Global.FrameSource;
+    public bool HasSourceOverride => Fs.Overrides.ContainsKey(Id);
+
+    public Option<FrameSourceMode?> SelectedSource
+    {
+        get => SourceChoices.First(c => c.Value == (Fs.Overrides.TryGetValue(Id, out var m) ? m : null));
+        set
+        {
+            if (value is null || value.Value == (Fs.Overrides.TryGetValue(Id, out var cur) ? cur : null)) return;
+            if (value.Value == FrameSourceMode.LiveScreen && !Fs.LiveConsent && !_host.FrameSources.AskLiveConsent())
+            {
+                OnPropertyChanged(); // nothing is captured without consent: the choice snaps back
+                return;
+            }
+            Fs.SetOverride(Id, value.Value);
+            _host.OnGlobalChanged();
+            RefreshSource();
+            _page.FrameSource.NotifyOverridesChanged();
+        }
+    }
+
+    [RelayCommand]
+    private void UseGlobalSource()
+    {
+        Fs.SetOverride(Id, null);
+        _host.OnGlobalChanged();
+        RefreshSource();
+        _page.FrameSource.NotifyOverridesChanged();
+    }
+
+    /// <summary>Which source this effect uses and whether it is available right now (plain language).</summary>
+    public string SourceSummary
+    {
+        get
+        {
+            if (!SupportsFrameSource) return "";
+            var mode = Fs.Effective(Id);
+            var head = HasSourceOverride
+                ? $"Own source: {FrameSourceViewModel.Label(mode)} (overrides the global {FrameSourceViewModel.Label(Fs.Mode)})."
+                : $"Uses the global source: {FrameSourceViewModel.Label(mode)}.";
+            return _page.FrameSource.IsUnavailable(mode) ? head + " " + _page.FrameSource.StatusFor(mode) : head;
+        }
+    }
+    public bool SourceIsWarning => SupportsFrameSource && _page.FrameSource.IsUnavailable(Fs.Effective(Id));
+
+    public void RefreshSource()
+    {
+        if (!SupportsFrameSource) return;
+        OnPropertyChanged(nameof(SelectedSource));
+        OnPropertyChanged(nameof(HasSourceOverride));
+        OnPropertyChanged(nameof(SourceSummary));
+        OnPropertyChanged(nameof(SourceIsWarning));
+    }
     /// <summary>Simple Mode shows strength only; Advanced Mode every parameter (visibility only).</summary>
     public bool IsAdvanced => _host.Settings.Global.General.AdvancedMode;
     public void NotifyModeChanged() => OnPropertyChanged(nameof(IsAdvanced));
@@ -305,7 +367,8 @@ public sealed partial class EffectsViewModel : PageViewModel
         Monitor = new EffectMonitorService(System.Windows.Application.Current.Dispatcher, host.Registry, host.Engine.Config);
         host.Monitor = Monitor;
         Monitor.SetFrameSource(host.Settings.Global.FrameSource, host.FrameSources?.Picture);
-        FrameSource = new FrameSourceViewModel(host);
+        FrameSource = new FrameSourceViewModel(host, () => Selected?.Id);
+        FrameSource.GlobalChanged += () => { foreach (var c in Cards) c.RefreshSource(); };
         host.ConfigPublished += Monitor.Publish;
         Monitor.Quality = Cyberpsychosis.Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance);
         host.ConfigPublished += _ => Monitor.Quality = Cyberpsychosis.Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance);
@@ -315,7 +378,7 @@ public sealed partial class EffectsViewModel : PageViewModel
     }
 
     public EffectMonitorService Monitor { get; }
-    /// <summary>The shared frame source (global settings), shown in the inspector of frame-based effects.</summary>
+    /// <summary>The Global Frame Source panel (global settings shared by every frame effect).</summary>
     public FrameSourceViewModel FrameSource { get; }
     public System.Windows.Media.Imaging.WriteableBitmap MonitorBitmap => Monitor.Bitmap;
     public string MonitorTitle => Monitor.EffectId is { } id ? (Host.Registry.Find(id)?.Metadata.Name ?? id) : "—";
@@ -473,6 +536,7 @@ public sealed partial class EffectsViewModel : PageViewModel
         var st = Host.Engine.Stats;
         foreach (var c in Cards) c.IsPreviewing = st.PreviewActive && st.ActiveEffectIds.Contains(c.Id);
         FrameSource.Refresh();
+        Selected?.RefreshSource();
     }
 
     public override void OnNavigatedTo()

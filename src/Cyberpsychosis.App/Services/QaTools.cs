@@ -217,16 +217,43 @@ public static class QaTools
         panel.IsProcedural = true;
         Check("frame source: switching source keeps every audio setting and the profile",
             Core.Settings.SettingsStore.Serialize(new Core.Model.AppSettings { Audio = host.Settings.Audio }) == audioBefore && host.Settings.ProfileModified == modifiedBefore);
-        Check("frame source: the panel shows only for frame-based effects",
-            effects.Cards.First(c => c.Id == "frame-multiplication").FrameSource == panel && effects.Cards.First(c => c.Id == "hud-corruption").FrameSource is null);
+        var fmCard = effects.Cards.First(c => c.Id == "frame-multiplication");
+        var hudCard = effects.Cards.First(c => c.Id == "hud-corruption");
+        Check("frame source: one global panel; only frame effects show a source line",
+            fmCard.SupportsFrameSource && !hudCard.SupportsFrameSource && hudCard.SourceSummary.Length == 0
+            && effects.Cards.Count(c => c.SupportsFrameSource) == panel.CompatibleCount && panel.CompatibleCount == 10);
 
-        // Live capture never starts without consent; the status says so.
+        // Global inheritance and explicit per-effect overrides (Advanced Mode), stored globally, never in the profile.
+        fs.ApplyGlobalToAll();
+        panel.IsProcedural = true;
+        Check("frame source: effects inherit the global source by default",
+            fmCard.SelectedSource.Value is null && !fmCard.HasSourceOverride && fmCard.SourceSummary.StartsWith("Uses the global source: Procedural"));
+        var modifiedBeforeOverride = host.Settings.ProfileModified;
+        fmCard.SelectedSource = EffectCardViewModel.SourceChoices.First(c => c.Value == Core.Model.FrameSourceMode.CustomImage);
+        Check("frame source: an explicit override applies to that effect only",
+            fmCard.HasSourceOverride && fs.Effective("frame-multiplication") == Core.Model.FrameSourceMode.CustomImage
+            && fs.Effective("time-skip") == Core.Model.FrameSourceMode.Procedural && panel.HasOverrides
+            && Effects.Engine.EngineConfig.Build(host.Settings, host.Registry).Effects["frame-multiplication"].FrameSource == Core.Model.FrameSourceMode.CustomImage
+            && host.Settings.ProfileModified == modifiedBeforeOverride);
+        fmCard.UseGlobalSourceCommand.Execute(null);
+        Check("frame source: Use global removes the override", !fmCard.HasSourceOverride && !panel.HasOverrides);
+        panel.ApplyToAllCommand.Execute(null);   // no overrides: applies without asking
+        Check("frame source: Apply to All reports every frame effect", panel.ActionText.Contains("10 frame effects")
+            && effects.Cards.Where(c => c.SupportsFrameSource).All(c => !c.HasSourceOverride));
+
+        // Live capture never starts without consent; the status says so and offers the permission and other sources.
         fs.Mode = Core.Model.FrameSourceMode.LiveScreen;
         fs.LiveConsent = false;
-        panel.Refresh();
-        Check("frame source: live screen waits for explicit permission", panel.StatusText.Contains("until you allow") && panel.StatusIsWarning);
-        fs.Mode = savedSource.Mode; fs.LiveConsent = savedSource.LiveConsent; fs.ImagePath = savedSource.ImagePath; fs.ImageOpacity = savedSource.ImageOpacity;
         host.OnGlobalChanged();
+        panel.Refresh();
+        Check("frame source: live screen waits for explicit permission",
+            panel.StatusText.Contains("permission") && panel.StatusIsWarning && panel.NeedsLivePermission && !fs.WantsLiveCapture
+            && fmCard.SourceIsWarning && fmCard.SourceSummary.Contains("permission"));
+        Check("frame source: automated runs never show the consent dialog", !host.FrameSources.PromptForConsent);
+        fs.Mode = savedSource.Mode; fs.LiveConsent = savedSource.LiveConsent; fs.ImagePath = savedSource.ImagePath; fs.ImageOpacity = savedSource.ImageOpacity;
+        fs.Overrides = new(savedSource.Overrides, StringComparer.Ordinal);
+        host.OnGlobalChanged();
+        panel.NotifyOverridesChanged();
 
         // Overlay exclusion: on a window that is never shown (nothing is drawn on the desktop).
         try
@@ -250,6 +277,7 @@ public static class QaTools
             var surface = new Core.Rendering.DisplaySurface(0, "QA", new Core.Rendering.RectF(0, 0, 1920, 1080), true, 1f);
             var settings = new Core.Model.AppSettings { Experience = Effects.Presets.CreativeProfiles.FreshInstall(host.Registry) };
             settings.Experience.Effects["frame-multiplication"].Values["copies"] = 6;
+            settings.Global.FrameSource.Mode = Core.Model.FrameSourceMode.CustomImage;
             var engine = new Effects.Engine.EffectEngine(host.Registry, Effects.Engine.EngineConfig.Build(settings, host.Registry));
             engine.Enqueue(new Effects.Engine.EngineCommand(Effects.Engine.EngineCommandKind.Preview, "frame-multiplication", "QA"));
             for (var i = 0; i < 40; i++) engine.Update(1 / 60.0, [surface]);
@@ -259,12 +287,12 @@ public static class QaTools
             int RedPixels(Rendering.FrameSourceConstants c, Vortice.Direct3D11.ID3D11ShaderResourceView? v, int quality)
             {
                 target.RenderAndRead(batch.AsSpan(), System.Numerics.Vector2.Zero, new System.Numerics.Vector2(1920, 1080), 1, buf,
-                    Core.Rendering.RenderQuality.FromSlider(quality), 1, c, v);
+                    Core.Rendering.RenderQuality.FromSlider(quality), 1, c, null, v);
                 var n = 0;
                 for (var i = 0; i < buf.Length; i += 4) if (buf[i + 2] > 120 && buf[i + 1] < 40 && buf[i] < 40 && buf[i + 3] > 120) n++;
                 return n;
             }
-            var picture = Rendering.FrameSourceConstants.From(new Core.Model.FrameSourceSettings()) with { Kind = Core.Rendering.FrameSourceKind.Picture, PictureAspect = 1 };
+            var picture = Rendering.FrameSourceConstants.From(new Core.Model.FrameSourceSettings()) with { PictureReady = true, PictureAspect = 1 };
             var withImage = RedPixels(picture, texture.View, 70);
             var lowQuality = RedPixels(picture, texture.View, 10);
             var procedural = RedPixels(Rendering.FrameSourceConstants.Procedural, null, 70);
