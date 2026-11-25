@@ -56,6 +56,23 @@ public static class QaTools
             }
         }
         }
+        // Every Audio studio section (Advanced Mode), full height.
+        vm.AdvancedMode = true;
+        vm.NavigateCommand.Execute("audio");
+        var audioVm = (AudioViewModel)vm.CurrentPage;
+        foreach (var section in new[] { AudioViewModel.OverviewKey, AudioViewModel.MusicKey, AudioViewModel.AmbienceKey, AudioViewModel.ReactiveKey, AudioViewModel.AdvancedKey })
+        {
+            audioVm.Section = section;
+            await Idle(window, 300);
+            if (window.FindName("PageScroller") is System.Windows.Controls.ScrollViewer asv && asv.Content is FrameworkElement apage)
+            {
+                apage.Measure(new Size(asv.ViewportWidth, double.PositiveInfinity));
+                apage.Arrange(new Rect(apage.DesiredSize));
+                SaveWithBackground(apage, Path.Combine(dir, $"audio-{section}-full.png"));
+                asv.InvalidateMeasure();
+            }
+        }
+        audioVm.Section = AudioViewModel.OverviewKey;
         // Exercise constrained logical widths without changing the desktop's DPI.
         vm.AdvancedMode = false;
         window.Width = window.MinWidth;
@@ -676,6 +693,19 @@ public static class QaTools
             Controls.AdaptiveGrid.Resolve(1100, 5, 140, 16, "5,1") == 5 && Controls.AdaptiveGrid.Resolve(700, 5, 140, 16, "5,1") == 1
             && Controls.AdaptiveGrid.Resolve(1100, 3, 280, 16, "") == 3 && Controls.AdaptiveGrid.Resolve(764, 3, 280, 16, "") == 2
             && Controls.AdaptiveGrid.Resolve(300, 4, 112, 8, "4,2") == 2);
+        // ---- Audio studio sections (UI 2.0)
+        var audioPage = (AudioViewModel)vm.AllNav.First(n => n.Key == "audio").Page;
+        var modeBeforeSections = vm.AdvancedMode;
+        vm.AdvancedMode = true;
+        audioPage.Section = AudioViewModel.AdvancedKey;
+        Check("audio: Advanced section opens in Advanced Mode", audioPage.IsAdvancedSection && !audioPage.IsOverview);
+        vm.AdvancedMode = false;
+        Check("audio: Simple Mode falls back to Overview without touching audio settings", audioPage.IsOverview && !audioPage.IsAdvancedSection);
+        audioPage.IsReactive = true;
+        Check("audio: section switch is visibility only", audioPage.Section == AudioViewModel.ReactiveKey);
+        audioPage.Section = AudioViewModel.OverviewKey;
+        vm.AdvancedMode = modeBeforeSections;
+        Check("audio: mode labels are plain language", audioPage.Modes.Select(m => m.Label).SequenceEqual(["Hybrid", "Adaptive ambience", "Custom music", "Effects only", "Muted"]));
         Check("navigation: section order", vm.Sections.Select(n => n.Label).SequenceEqual(["Dashboard", "Effects", "Profiles", "Studio", "Audio", "Settings"]));
         vm.NavigateCommand.Execute("graphics");
         Check("navigation: a tab belongs to its section", vm.ActiveSection.Key == "settings" && vm.SectionPages.Count == 5 && vm.HasSubpages);

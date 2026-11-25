@@ -162,14 +162,14 @@ public sealed partial class MusicPlayerViewModel : ObservableObject
 
     public string PlaylistName => P.PlaylistName;
     public bool IsEmpty => Tracks.Count == 0;
-    public string NowPlaying => P.Current is { } t ? t.Title : "NO SONG LOADED";
-    public string StateText => P.IsPlaying ? "PLAYING" : P.PausedByMode ? "HELD — AUDIO MODE HAS NO MUSIC" : P.Position > 0 ? "PAUSED" : "STOPPED";
+    public string NowPlaying => P.Current is { } t ? t.Title : "No song loaded";
+    public string StateText => P.IsPlaying ? "Playing" : P.PausedByMode ? "Held: the audio mode has no music" : P.Position > 0 ? "Paused" : "Stopped";
     public string PlayGlyph => P.IsPlaying ? "❚❚" : "▶";
     public string PlayName => P.IsPlaying ? "Pause" : "Play";
     public string TimeText => $"{Fmt(P.Position)} / {Fmt(P.Duration)}";
     public double Duration => Math.Max(1, P.Duration);
     public string Error => P.LastError ?? "";
-    public string ModeHint => _owner.S.Mode.HasMusic() ? "" : "The current AUDIO MODE does not include music — choose CUSTOM MUSIC or HYBRID to hear it.";
+    public string ModeHint => _owner.S.Mode.HasMusic() ? "" : "The current audio mode has no music. Choose Custom music or Hybrid (Overview) to hear it.";
     public double Position
     {
         get => _lastPosition = P.Position;
@@ -178,7 +178,7 @@ public sealed partial class MusicPlayerViewModel : ObservableObject
     public bool Shuffle { get => P.Shuffle; set => P.SetShuffle(value); }
     public IReadOnlyList<Option<RepeatMode>> RepeatModes { get; } =
     [
-        new(RepeatMode.Off, "REPEAT OFF"), new(RepeatMode.Track, "REPEAT TRACK"), new(RepeatMode.Playlist, "REPEAT PLAYLIST"),
+        new(RepeatMode.Off, "Repeat off"), new(RepeatMode.Track, "Repeat track"), new(RepeatMode.Playlist, "Repeat playlist"),
     ];
     public Option<RepeatMode> Repeat { get => RepeatModes.First(r => r.Value == P.Repeat); set { if (value is not null) P.SetRepeat(value.Value); } }
 
@@ -311,11 +311,11 @@ public sealed partial class AudioViewModel
 
     public IReadOnlyList<Option<AudioMode>> Modes { get; } =
     [
-        new(AudioMode.Hybrid, "HYBRID", "Your music + adaptive ambience + effect sounds, mixed with ducking."),
-        new(AudioMode.AdaptiveAmbience, "ADAPTIVE AMBIENCE", "The intensity-following soundtrack + effect sounds."),
-        new(AudioMode.CustomMusic, "CUSTOM MUSIC", "Your music + effect sounds."),
-        new(AudioMode.EffectsOnly, "EFFECTS ONLY", "Only the individual effect sounds."),
-        new(AudioMode.Muted, "MUTED", "All application audio off."),
+        new(AudioMode.Hybrid, "Hybrid", "Your music + adaptive ambience + effect sounds, mixed with ducking."),
+        new(AudioMode.AdaptiveAmbience, "Adaptive ambience", "The intensity-following soundtrack + effect sounds."),
+        new(AudioMode.CustomMusic, "Custom music", "Your music + effect sounds."),
+        new(AudioMode.EffectsOnly, "Effects only", "Only the individual effect sounds."),
+        new(AudioMode.Muted, "Muted", "All application audio off."),
     ];
 
     public Option<AudioMode> SelectedMode
@@ -369,7 +369,7 @@ public sealed partial class AudioViewModel
     public bool GlitchTransitions { get => S.Ambient.GlitchTransitions; set { S.Ambient.GlitchTransitions = value; Changed(); OnPropertyChanged(); } }
     public IReadOnlyList<Option<CrossfadeCurve>> Curves { get; } =
     [
-        new(CrossfadeCurve.EqualPower, "EQUAL POWER (constant loudness)"), new(CrossfadeCurve.SCurve, "S-CURVE"), new(CrossfadeCurve.Linear, "LINEAR"),
+        new(CrossfadeCurve.EqualPower, "Equal power (constant loudness)"), new(CrossfadeCurve.SCurve, "S-curve"), new(CrossfadeCurve.Linear, "Linear"),
     ];
     public Option<CrossfadeCurve> Curve { get => Curves.First(c => c.Value == S.Ambient.Curve); set { if (value is null) return; S.Ambient.Curve = value.Value; Changed(); OnPropertyChanged(); } }
     public string AmbientPackText
@@ -465,8 +465,8 @@ public sealed partial class AudioViewModel
     public double AmbientDistortion { get => S.Distortion.AmbientAmount * 100; set { S.Distortion.AmbientAmount = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }
     public IReadOnlyList<Option<TimeDilationMode>> DilationModes { get; } =
     [
-        new(TimeDilationMode.Tape, "TAPE SLOWDOWN — speed and pitch drop together"),
-        new(TimeDilationMode.PitchPreserving, "TIME STRETCH — tempo slows, pitch held"),
+        new(TimeDilationMode.Tape, "Tape slowdown — speed and pitch drop together"),
+        new(TimeDilationMode.PitchPreserving, "Time stretch — tempo slows, pitch held"),
     ];
     public Option<TimeDilationMode> DilationMode { get => DilationModes.First(m => m.Value == S.Distortion.TimeDilation); set { if (value is null) return; S.Distortion.TimeDilation = value.Value; Changed(); OnPropertyChanged(); } }
     public double SlowdownPercent { get => S.Distortion.SlowdownFactor * 100; set { S.Distortion.SlowdownFactor = Math.Clamp(Math.Round(value) / 100, 0.35, 0.95); Changed(); OnPropertyChanged(); } }

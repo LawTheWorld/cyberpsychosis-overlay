@@ -191,7 +191,7 @@ public sealed partial class AudioViewModel : PageViewModel
     }
 
     public override string Title => "AUDIO STUDIO";
-    public override string Subtitle => "Adaptive ambience, your own music and effect sounds as one mix that malfunctions with the visuals. Off by default; global — the same for every visual profile; never changes Windows volume.";
+    public override string Subtitle => "Your music, the adaptive ambient soundtrack and effect sounds as one mix that reacts to the visuals. Off by default; never changes Windows volume.";
 
     internal new ApplicationHost Host => base.Host;
     internal GlobalAudioSettings S => Host.Settings.Audio;
