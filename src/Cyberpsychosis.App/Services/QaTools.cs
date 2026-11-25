@@ -508,7 +508,9 @@ public static class QaTools
         Check("effect-to-audio mapping reaches the coordinator", host.Audio.Coordinator.MappingFor("frame-collapse")[0] == Core.Model.DistortionKind.Echo);
         audio.ResetMappingsCommand.Execute(null);
         Check("mappings reset to defaults", host.Audio.Coordinator.MappingFor("frame-collapse")[0] == Core.Model.DistortionKind.Stutter);
-        Check("no ambience without a session or preview", host.Audio.AmbientTargetBand == -1);
+        // Session stop is consumed by the audio control timer.
+        Check("no ambience without a session or preview",
+            SpinWait.SpinUntil(() => host.Audio.AmbientTargetBand == -1, 1000));
         var approvedBands = Enumerable.Range(0, 5).Where(b => host.Audio.Catalog.ApprovedPath(b) is not null).ToList();
         var decodable = approvedBands.All(b =>
         {
