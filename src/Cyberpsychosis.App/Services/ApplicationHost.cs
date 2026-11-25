@@ -78,8 +78,9 @@ public sealed class ApplicationHost : IDisposable
         var firstRun = Settings.Global.General.FirstRun;
         if (firstRun || Settings.Experience.Effects.Count == 0)
         {
-            Settings.Experience = BuiltInPresets.DefaultExperience(Registry);
-            Settings.ActiveProfile = BuiltInPresets.Default;
+            // Fresh installs: every effect eligible (Full Spectrum = MEDIUM tuning, all effects on).
+            Settings.Experience = CreativeProfiles.FreshInstall(Registry);
+            Settings.ActiveProfile = CreativeProfiles.FullSpectrum;
             Settings.ProfileModified = false;
         }
         if (firstRun)
@@ -804,7 +805,7 @@ public sealed class ApplicationHost : IDisposable
     {
         var hotkey = Settings.Global.EmergencyHotkey;
         var startup = Settings.Global.General.LaunchAtStartup;
-        Settings = new AppSettings { Experience = BuiltInPresets.DefaultExperience(Registry), ActiveProfile = BuiltInPresets.Default };
+        Settings = new AppSettings { Experience = CreativeProfiles.FreshInstall(Registry), ActiveProfile = CreativeProfiles.FullSpectrum };
         Settings.Global.EmergencyHotkey = hotkey;           // keep a working emergency stop
         Settings.Global.General.LaunchAtStartup = startup;  // reflects the registry; changed only via its toggle
         Registry.NormalizeExperience(Settings.Experience);

@@ -15,7 +15,7 @@ public sealed class FrameMultiplicationEffect : EffectDefinition
     {
         Id = Id, Code = "X23", Name = "Frame Multiplication", Category = EffectCategory.ScreenDistortion,
         Description = "A generated skyline repeats in overlapping snapshots that grow into a chain and collapse.",
-        ScreenWide = true, DefaultEnabled = false, SupportsSoundReview = true,
+        ScreenWide = true, SupportsSoundReview = true,
         Parameters = [
             ParameterDescriptor.StrengthParam(), ParameterDescriptor.FrequencyParam(1),
             ParameterDescriptor.DurationParam(2.6, 0.8, 8), ParameterDescriptor.CooldownParam(8),

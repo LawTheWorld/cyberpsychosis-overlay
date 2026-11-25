@@ -21,12 +21,30 @@ public static class CreativeProfiles
     public const string BlackoutProtocol = "Blackout Protocol";
     public const string UnstableChrome = "Unstable Chrome";
     public const string Custom = "Custom";
+    /// <summary>Fresh-install starting point: MEDIUM's tuning with every registered effect eligible.</summary>
+    public const string FullSpectrum = "Full Spectrum";
 
     public static readonly IReadOnlyList<string> Names =
-        [NeuralBreakdown, SandevistanOverdrive, OpticalFailure, GhostProtocol, BlackoutProtocol, UnstableChrome, Custom];
+        [FullSpectrum, NeuralBreakdown, SandevistanOverdrive, OpticalFailure, GhostProtocol, BlackoutProtocol, UnstableChrome, Custom];
+
+    /// <summary>
+    /// The experience a fresh install (and "Reset everything") starts from: the official MEDIUM preset's strength,
+    /// frequency, timing and concurrency, with every registered effect enabled. MEDIUM itself is unchanged.
+    /// </summary>
+    public static ExperienceSettings FreshInstall(EffectRegistry registry)
+    {
+        var e = BuiltInPresets.DefaultExperience(registry);
+        foreach (var s in e.Effects.Values) s.Enabled = true;
+        return e;
+    }
 
     public static IReadOnlyList<Profile> Create(EffectRegistry registry) =>
     [
+        new Profile
+        {
+            SchemaVersion = Profile.CurrentSchemaVersion, Name = FullSpectrum, Kind = ProfileKind.Creative, Experience = FreshInstall(registry),
+            Description = "Every effect in the library is eligible, tuned like MEDIUM: noticeable, recurring instability. The scheduler still decides how often and how many appear. The starting point for new installs.",
+        },
         Make(registry, NeuralBreakdown,
             "Escalating interference that builds over minutes into full neural collapse, then snaps back to a calm, stable screen and starts again.",
             master: 0.85, freq: 1.4, maxSim: 9, coverage: 0.75,

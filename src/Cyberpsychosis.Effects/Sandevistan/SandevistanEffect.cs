@@ -40,7 +40,7 @@ public sealed class SandevistanEffect : EffectDefinition
                     + "Activated by its hotkey, a timeline or episode event, or — only if you enable it — the automatic scheduler. Visual only — nothing is actually slowed down.",
         Category = EffectCategory.ScreenDistortion,
         ScreenWide = true,
-        DefaultEnabled = false, // screen-wide: opt-in (presets MEDIUM+ enable it; LOW has no screen-wide effects)
+        // Eligible by default (all effects are); official presets still choose their own set (LOW has no screen-wide effects).
         Weight = 0,
         Parameters =
         [

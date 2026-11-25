@@ -26,7 +26,7 @@ public sealed class ChromaticShockwaveEffect : EffectDefinition
         Description = "An expanding red/cyan pressure front with widening dispersion, echo fronts and chromatic shards riding the wave.",
         Category = EffectCategory.ScreenDistortion,
         ScreenWide = true,
-        DefaultEnabled = false, // screen-wide: opt-in (presets MEDIUM+ enable it; LOW has no screen-wide effects)
+        // Eligible by default (all effects are); official presets still choose their own set (LOW has no screen-wide effects).
         MinInstability = 20,
         Weight = 0.6,
         Parameters =

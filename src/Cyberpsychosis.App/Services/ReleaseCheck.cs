@@ -43,6 +43,9 @@ public static class ReleaseCheck
         Check("sound library loaded from next to the exe", host.Audio.LibraryAvailable && host.Audio.LibraryProblems.Count == 0,
             $"{host.Audio.Engine?.Families.Count(f => AudioCueMap.IsLibraryCue(f.Id))} families");
         Check("starts in Simple Mode (new install)", !vm.AdvancedMode && vm.Sections.Count == 6 && vm.Nav.Any(n => n.ShowsAdvancedTag));
+        Check("fresh install: Full Spectrum with every effect eligible",
+            host.Settings.ActiveProfile == Effects.Presets.CreativeProfiles.FullSpectrum && host.Settings.Experience.Effects.Values.All(s => s.Enabled)
+            && host.Settings.Experience.Effects.Count == host.Registry.All.Count);
         Check("effects not auto-started", !host.SessionRequested && host.Overlay.State == OverlayState.Stopped);
 
         // Session setup through the same view-models the user touches.

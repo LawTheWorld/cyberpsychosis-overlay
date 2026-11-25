@@ -22,7 +22,7 @@ internal sealed class RegionSignalEffect : EffectDefinition
         Metadata = new()
         {
             Code = $"X{(int)mode + 10}", Id = id, Name = name, Category = category, Description = description,
-            DefaultEnabled = false, SupportsSoundReview = true, Parameters = [
+            SupportsSoundReview = true, Parameters = [
                 ParameterDescriptor.StrengthParam(), ParameterDescriptor.FrequencyParam(1),
                 ParameterDescriptor.DurationParam(2.2, 0.8, 6), ParameterDescriptor.CooldownParam(9),
                 ParameterDescriptor.OpacityParam(), ParameterDescriptor.SpeedParam(),

@@ -124,6 +124,11 @@ public sealed class EffectMetadata
     public required string Description { get; init; }
     public required EffectCategory Category { get; init; }
     public required IReadOnlyList<ParameterDescriptor> Parameters { get; init; }
+    /// <summary>
+    /// Eligibility for fresh configurations. Policy: every effect is eligible by default (enabled does not mean
+    /// continuously active — the scheduler decides frequency, timing and concurrency). Presets and saved profiles
+    /// set their own values; a saved choice is never overwritten by this default.
+    /// </summary>
     public bool DefaultEnabled { get; init; } = true;
     public bool SupportsSoundReview { get; init; }
     /// <summary>Covers a whole display; subject to the "allow screen-wide effects" safety switch.</summary>
