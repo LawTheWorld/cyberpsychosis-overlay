@@ -17,8 +17,9 @@ The owner's priorities, in order:
 
 ## 1. Repository state at handoff
 
-- Branch: **`feature/v0.11-global-audio`**, created locally from `feature/adaptive-audio` at `ad35139`. It has
-  **not been pushed** and **nothing is committed**. All work is uncommitted in the working tree.
+- Branch: **`feature/v0.11-global-audio`**, created locally from `feature/adaptive-audio` at `ad35139`. All work so
+  far is in one WIP commit, **`90d7180`**. It has **not been pushed**. Before pushing, split it into focused commits
+  (for example with a soft reset) or keep it and add focused commits on top.
 - An open PR (LawTheWorld/cyberpsychosis#1, `feature/adaptive-audio` → `main`) holds v0.10.0-beta.1. A draft
   prerelease `v0.10.0-beta.1` also exists. Don't merge or alter either one. Plan the v0.11 PR as a
   **stacked PR with base `feature/adaptive-audio`**, or explain to the owner why you chose otherwise.
