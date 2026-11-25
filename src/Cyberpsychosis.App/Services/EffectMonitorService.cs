@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Cyberpsychosis.Core.Diagnostics;
+using Cyberpsychosis.Core.Model;
 using Cyberpsychosis.Core.Rendering;
 using Cyberpsychosis.Effects.Drawing;
 using Cyberpsychosis.Effects.Engine;
@@ -55,6 +56,12 @@ public sealed class EffectMonitorService : IDisposable
 
     public void Publish(EngineConfig config) => _engine.Publish(config);
 
+    // ---- Frame source: the monitor shows a custom image exactly like the overlay. Live capture is not mirrored here
+    // (the monitor never captures the desktop); frame effects show procedural imagery in it while Live Screen is on.
+    private volatile FrameSourceSettings _frameSource = new();
+    private volatile PictureData? _picture;
+    public void SetFrameSource(FrameSourceSettings settings, PictureData? picture) { _frameSource = settings.Clone(); _picture = picture; _wake.Set(); }
+
     /// <summary>Rendering quality used by the monitor (same resolution as the overlay settings; thread-safe).</summary>
     public RenderQuality Quality { get => _quality; set => _quality = value ?? RenderQuality.FromSlider(70); }
     private volatile RenderQuality _quality = RenderQuality.FromSlider(70);
@@ -79,6 +86,7 @@ public sealed class EffectMonitorService : IDisposable
     {
         GraphicsDevice? gd = null;
         OffscreenTarget? target = null;
+        PictureTexture? pictureTexture = null;
         var batch = new QuadBatch(1024);
         var clock = Stopwatch.StartNew();
         var last = 0.0;
@@ -118,7 +126,19 @@ public sealed class EffectMonitorService : IDisposable
                 _engine.TemporalDetail = q.Temporal;
                 _engine.Render(Surface, batch);
                 var buf = _buffers[write];
-                target!.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(1920, 1080), (float)now, buf, q, (uint)(now * 60));
+                var fs = _frameSource;
+                var pic = fs.Mode == FrameSourceMode.CustomImage ? _picture : null;
+                if (!ReferenceEquals(pictureTexture?.Picture, pic))
+                {
+                    pictureTexture?.Dispose();
+                    pictureTexture = null;
+                    try { if (pic is not null) pictureTexture = new PictureTexture(gd, pic); }
+                    catch (Exception ex) { Log.Warn($"Monitor image texture failed: {ex.Message}"); }
+                }
+                var source = pictureTexture is not null
+                    ? FrameSourceConstants.From(fs) with { Kind = FrameSourceKind.Picture, PictureAspect = pictureTexture.Picture.Aspect }
+                    : FrameSourceConstants.Procedural;
+                target!.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(1920, 1080), (float)now, buf, q, (uint)(now * 60), source, pictureTexture?.View);
                 if (Interlocked.Exchange(ref _pendingFrame, write) == -1)
                     _ui.BeginInvoke(Present, DispatcherPriority.Render);
                 write ^= 1;
@@ -134,6 +154,7 @@ public sealed class EffectMonitorService : IDisposable
         }
         finally
         {
+            pictureTexture?.Dispose();
             target?.Dispose();
             gd?.Dispose();
         }

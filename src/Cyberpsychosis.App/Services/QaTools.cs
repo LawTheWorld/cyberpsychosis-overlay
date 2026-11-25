@@ -39,6 +39,7 @@ public static class QaTools
         {
             vm.SelectedNav = nav;
             if (nav.Page is EffectsViewModel e && expandFirstCard && e.Cards.Count > 0) e.Cards[0].IsExpanded = true;
+            if (nav.Page is EffectsViewModel fx) fx.Selected = fx.Cards.First(c => c.Id == "frame-multiplication"); // shows the Frame source panel
             // Show the episode editor with content — only in an isolated QA home, never in the user's real settings.
             if (nav.Page is EpisodeEditorViewModel ep && !ep.HasEpisode && Environment.GetEnvironmentVariable("CYBERPSYCHOSIS_HOME") is { Length: > 0 })
                 ep.NewCommand.Execute(null);
@@ -158,6 +159,124 @@ public static class QaTools
         }
         foreach (var row in added) profiles.Items.Remove(row);
         await Idle(window, 50);
+    }
+
+    /// <summary>Writes a small PNG (BGRA, straight alpha) for the frame-source checks. Test data only, in the QA folder.</summary>
+    private static string WriteTestPng(string dir, string name, int width, int height, Func<int, int, (byte B, byte G, byte R, byte A)> pixel)
+    {
+        Directory.CreateDirectory(dir);
+        var pixels = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                var (b, g, r, a) = pixel(x, y);
+                var i = (y * width + x) * 4;
+                pixels[i] = b; pixels[i + 1] = g; pixels[i + 2] = r; pixels[i + 3] = a;
+            }
+        var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+        var path = Path.Combine(dir, name);
+        using var fs = File.Create(path);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        enc.Save(fs);
+        return path;
+    }
+
+    private static void CheckFrameSource(ApplicationHost host, MainViewModel vm, Action<string, bool> Check)
+    {
+        var qa = Path.Combine(Core.Settings.AppPaths.Root, "qa-frame-source");
+        var imagesBefore = Directory.Exists(Core.Settings.AppPaths.Root)
+            ? Directory.EnumerateFiles(Core.Settings.AppPaths.Root, "*.*", SearchOption.TopDirectoryOnly).Count(f => f.EndsWith(".png") || f.EndsWith(".jpg") || f.EndsWith(".bmp"))
+            : 0;
+
+        // Decoding: transparency kept, straight alpha, failures reported in plain language, size bounded.
+        var alphaPng = WriteTestPng(qa, "alpha.png", 4, 2, (x, _) => x < 2 ? ((byte)0, (byte)0, (byte)255, (byte)255) : ((byte)0, (byte)255, (byte)0, (byte)0));
+        var (pic, problem) = FrameSourceService.Decode(alphaPng);
+        Check("frame source: PNG decodes with its transparency", pic is { Width: 4, Height: 2 } && problem is null && pic.Bgra[3] == 255 && pic.Bgra[2] == 255 && pic.Bgra[11] == 0);
+        var (missing, missingProblem) = FrameSourceService.Decode(Path.Combine(qa, "moved-or-deleted.png"));
+        Check("frame source: a missing image is reported, not replaced silently", missing is null && missingProblem?.Contains("not found") == true);
+        var corrupt = Path.Combine(qa, "damaged.png");
+        File.WriteAllBytes(corrupt, [1, 2, 3, 4, 5, 6, 7, 8]);
+        var (bad, badProblem) = FrameSourceService.Decode(corrupt);
+        Check("frame source: a damaged image is reported", bad is null && badProblem?.Contains("Could not read") == true);
+        var wide = WriteTestPng(qa, "wide.png", 5000, 2, (_, _) => (10, 20, 30, 255));
+        var (big, _) = FrameSourceService.Decode(wide);
+        Check("frame source: oversized images are bounded for GPU memory", big is not null && big.Width <= Core.Model.FrameSourceSettings.MaxImageDimension);
+        var originalBytes = File.ReadAllBytes(alphaPng);
+
+        // The source is global: switching it never touches audio or the visual profile.
+        var fs = host.Settings.Global.FrameSource;
+        var savedSource = fs.Clone();
+        var audioBefore = Core.Settings.SettingsStore.Serialize(new Core.Model.AppSettings { Audio = host.Settings.Audio });
+        var modifiedBefore = host.Settings.ProfileModified;
+        var effects = vm.Effects;
+        var panel = effects.FrameSource;
+        fs.ImagePath = alphaPng;                  // set first so selecting Custom image opens no file dialog
+        panel.IsImage = true;
+        panel.ImageOpacity = 80;
+        panel.IsProcedural = true;
+        Check("frame source: switching source keeps every audio setting and the profile",
+            Core.Settings.SettingsStore.Serialize(new Core.Model.AppSettings { Audio = host.Settings.Audio }) == audioBefore && host.Settings.ProfileModified == modifiedBefore);
+        Check("frame source: the panel shows only for frame-based effects",
+            effects.Cards.First(c => c.Id == "frame-multiplication").FrameSource == panel && effects.Cards.First(c => c.Id == "hud-corruption").FrameSource is null);
+
+        // Live capture never starts without consent; the status says so.
+        fs.Mode = Core.Model.FrameSourceMode.LiveScreen;
+        fs.LiveConsent = false;
+        panel.Refresh();
+        Check("frame source: live screen waits for explicit permission", panel.StatusText.Contains("until you allow") && panel.StatusIsWarning);
+        fs.Mode = savedSource.Mode; fs.LiveConsent = savedSource.LiveConsent; fs.ImagePath = savedSource.ImagePath; fs.ImageOpacity = savedSource.ImageOpacity;
+        host.OnGlobalChanged();
+
+        // Overlay exclusion: on a window that is never shown (nothing is drawn on the desktop).
+        try
+        {
+            var primary = Platform.Windows.Monitors.Enumerate().First(m => m.IsPrimary);
+            using var probe = new Platform.Windows.OverlayWindow(primary);
+            var excluded = probe.ExcludeFromCapture();
+            probe.IncludeInCapture();
+            Check("frame source: overlay windows can be excluded from capture (no self-capture)", excluded || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041));
+        }
+        catch (Exception ex) { Check("frame source: overlay exclusion probe ran — " + ex.Message, false); }
+
+        // GPU path, offscreen: Frame Multiplication copies must show the custom image (red), procedural must not.
+        try
+        {
+            var redPng = WriteTestPng(qa, "red.png", 16, 16, (_, _) => (0, 0, 255, 255));
+            var (red, _) = FrameSourceService.Decode(redPng);
+            using var gd = Rendering.GraphicsDevice.Create();
+            using var target = new Rendering.OffscreenTarget(gd, 480, 270);
+            using var texture = new Rendering.PictureTexture(gd, red!);
+            var surface = new Core.Rendering.DisplaySurface(0, "QA", new Core.Rendering.RectF(0, 0, 1920, 1080), true, 1f);
+            var settings = new Core.Model.AppSettings { Experience = Effects.Presets.CreativeProfiles.FreshInstall(host.Registry) };
+            settings.Experience.Effects["frame-multiplication"].Values["copies"] = 6;
+            var engine = new Effects.Engine.EffectEngine(host.Registry, Effects.Engine.EngineConfig.Build(settings, host.Registry));
+            engine.Enqueue(new Effects.Engine.EngineCommand(Effects.Engine.EngineCommandKind.Preview, "frame-multiplication", "QA"));
+            for (var i = 0; i < 40; i++) engine.Update(1 / 60.0, [surface]);
+            var batch = new Core.Rendering.QuadBatch();
+            engine.Render(surface, batch);
+            var buf = new byte[480 * 270 * 4];
+            int RedPixels(Rendering.FrameSourceConstants c, Vortice.Direct3D11.ID3D11ShaderResourceView? v, int quality)
+            {
+                target.RenderAndRead(batch.AsSpan(), System.Numerics.Vector2.Zero, new System.Numerics.Vector2(1920, 1080), 1, buf,
+                    Core.Rendering.RenderQuality.FromSlider(quality), 1, c, v);
+                var n = 0;
+                for (var i = 0; i < buf.Length; i += 4) if (buf[i + 2] > 120 && buf[i + 1] < 40 && buf[i] < 40 && buf[i + 3] > 120) n++;
+                return n;
+            }
+            var picture = Rendering.FrameSourceConstants.From(new Core.Model.FrameSourceSettings()) with { Kind = Core.Rendering.FrameSourceKind.Picture, PictureAspect = 1 };
+            var withImage = RedPixels(picture, texture.View, 70);
+            var lowQuality = RedPixels(picture, texture.View, 10);
+            var procedural = RedPixels(Rendering.FrameSourceConstants.Procedural, null, 70);
+            Check($"frame source: GPU frame copies show the custom image ({withImage} image pixels, procedural {procedural})", withImage > 2000 && procedural < withImage / 10);
+            Check("frame source: the image still renders at low visual quality", lowQuality > 1000);
+        }
+        catch (Exception ex) { Check("frame source: offscreen GPU check ran — " + ex.Message, false); }
+
+        Check("frame source: the test image file was never modified", File.ReadAllBytes(alphaPng).AsSpan().SequenceEqual(originalBytes));
+        var imagesAfter = Directory.EnumerateFiles(Core.Settings.AppPaths.Root, "*.*", SearchOption.TopDirectoryOnly).Count(f => f.EndsWith(".png") || f.EndsWith(".jpg") || f.EndsWith(".bmp"));
+        Check("frame source: nothing captured or rendered is stored in the data folder", imagesAfter == imagesBefore);
+        try { Directory.Delete(qa, true); } catch (IOException) { }
     }
 
     public static string RunSelfTest(ApplicationHost host, MainViewModel vm)
@@ -703,6 +822,9 @@ public static class QaTools
             host.Settings.Experience.Episodes is { Enabled: true, Frequency: 3, MaxComplexity: 3 } && host.Settings.ProfileModified);
         Check("episodes: profile scheduling reaches the engine config", Effects.Engine.EngineConfig.Build(host.Settings, host.Registry).Episodes.Enabled);
         host.Settings.Experience.Episodes = epBefore; host.OnExperienceChanged();
+
+        // ---- Frame source (custom image, live capture consent, offscreen GPU path)
+        CheckFrameSource(host, vm, Check);
 
         // ---- Audio studio sections (UI 2.0)
         var audioPage = (AudioViewModel)vm.AllNav.First(n => n.Key == "audio").Page;

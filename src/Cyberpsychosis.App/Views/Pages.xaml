@@ -171,6 +171,127 @@
         </Grid>
     </DataTemplate>
 
+    <!-- ===================================================== FRAME SOURCE (Effects inspector, frame-based effects) -->
+    <DataTemplate DataType="{x:Type vm:FrameSourceViewModel}">
+        <c:ChamferBorder Style="{StaticResource Card.Inset}" Padding="14,12">
+            <StackPanel>
+                <Grid Margin="0,0,0,8">
+                    <TextBlock Text="Frame source" Style="{StaticResource T.Subheading}" Margin="0"/>
+                    <Border Style="{StaticResource Badge.Cyan}" HorizontalAlignment="Right" ToolTip="Shared by every frame-based effect. A global setting: profiles and audio never change it.">
+                        <TextBlock Text="SHARED"/>
+                    </Border>
+                </Grid>
+                <Border Style="{StaticResource Segmented}" HorizontalAlignment="Left" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" Content="Live screen" IsChecked="{Binding IsLive}" GroupName="framesource" MinWidth="88"
+                                     ToolTip="Copies what is actually on screen (asks for your permission first)."/>
+                        <RadioButton Style="{StaticResource Segment}" Content="Custom image" IsChecked="{Binding IsImage}" GroupName="framesource" MinWidth="88"
+                                     ToolTip="Uses a picture you choose."/>
+                        <RadioButton Style="{StaticResource Segment}" Content="Procedural" IsChecked="{Binding IsProcedural}" GroupName="framesource" MinWidth="88"
+                                     ToolTip="Generated imagery (a synthetic skyline). Not your screen."/>
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="status" Text="{Binding StatusText}" Style="{StaticResource T.Caption}" Margin="0,0,0,8"/>
+
+                <!-- Custom image -->
+                <StackPanel Visibility="{Binding IsImage, Converter={StaticResource BoolVis}}">
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="96" Height="60" Background="{StaticResource B.Void}" BorderBrush="{StaticResource B.Line}" BorderThickness="1" Margin="0,0,10,0"
+                                ToolTip="Preview of the chosen image (transparency shows as dark)">
+                            <Image Source="{Binding Thumbnail}" Stretch="Uniform" AutomationProperties.Name="Chosen image preview"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ImageName}" Style="{StaticResource T.Base}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding ImagePath}"/>
+                            <WrapPanel Margin="0,6,0,0">
+                                <Button Content="Choose image…" Style="{StaticResource Btn.Cyan}" Command="{Binding ChooseImageCommand}" Margin="0,0,6,4"
+                                        ToolTip="PNG, JPG, WebP or BMP from anywhere on this PC. Only the location is saved; the file is never changed or copied."/>
+                                <Button Content="Remove" Style="{StaticResource Btn.Ghost}" Command="{Binding RemoveImageCommand}" Margin="0,0,0,4"
+                                        Visibility="{Binding HasImagePath, Converter={StaticResource BoolVis}}"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                        <Grid Margin="0,2,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Fit" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Fits}" SelectedItem="{Binding Fit}" DisplayMemberPath="Label" Margin="8,0,0,0" AutomationProperties.Name="Image fit"
+                                      ToolTip="{Binding Fit.Description}"/>
+                        </Grid>
+                        <CheckBox Content="Maintain aspect ratio" IsChecked="{Binding MaintainAspect}" Margin="0,4,0,4" ToolTip="Off: the image is stretched to each copy."/>
+                        <c:SliderRow Label="Image scale" Value="{Binding ImageScale}" Minimum="25" Maximum="400" Step="5" Unit="%" LabelWidth="110" Hint="Zoom inside each copy."/>
+                        <c:SliderRow Label="Opacity" Value="{Binding ImageOpacity}" Minimum="10" Maximum="100" Unit="%" LabelWidth="110"/>
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Background" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Backgrounds}" SelectedItem="{Binding Background}" DisplayMemberPath="Label" Margin="8,0,0,0" AutomationProperties.Name="Image background"/>
+                        </Grid>
+                        <TextBlock Text="Crop" Style="{StaticResource T.Label}" FontSize="12" Margin="0,6,0,0"/>
+                        <c:SliderRow Label="Left" Value="{Binding CropX}" Minimum="0" Maximum="95" Unit="%" LabelWidth="110"/>
+                        <c:SliderRow Label="Top" Value="{Binding CropY}" Minimum="0" Maximum="95" Unit="%" LabelWidth="110"/>
+                        <c:SliderRow Label="Width" Value="{Binding CropWidth}" Minimum="5" Maximum="100" Unit="%" LabelWidth="110"/>
+                        <c:SliderRow Label="Height" Value="{Binding CropHeight}" Minimum="5" Maximum="100" Unit="%" LabelWidth="110"/>
+                        <Button Content="Reset image settings" Style="{StaticResource Btn.Link}" Command="{Binding ResetImageSettingsCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Live screen -->
+                <StackPanel Visibility="{Binding IsLive, Converter={StaticResource BoolVis}}">
+                    <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Capture source" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding CaptureSourceText}" Style="{StaticResource T.Value}" FontSize="12" Margin="8,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </Grid>
+                        <WrapPanel Margin="110,0,0,6">
+                            <Button Content="Choose window or display…" Command="{Binding PickSourceCommand}" Margin="8,0,6,4"
+                                    ToolTip="Opens the Windows capture picker. The choice lasts for this session."/>
+                            <Button Content="Use displays" Style="{StaticResource Btn.Ghost}" Command="{Binding UseDisplaysCommand}" Margin="0,0,0,4"
+                                    Visibility="{Binding HasPickedSource, Converter={StaticResource BoolVis}}"/>
+                        </WrapPanel>
+                        <Grid Margin="0,2,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Source region" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Regions}" SelectedItem="{Binding Region}" DisplayMemberPath="Label" Margin="8,0,0,0" AutomationProperties.Name="Source region"
+                                      ToolTip="{Binding Region.Description}"/>
+                        </Grid>
+                        <c:SliderRow Label="Region left" Value="{Binding CropX}" Minimum="0" Maximum="95" Unit="%" LabelWidth="110" Hint="Fixed region only."/>
+                        <c:SliderRow Label="Region top" Value="{Binding CropY}" Minimum="0" Maximum="95" Unit="%" LabelWidth="110" Hint="Fixed region only."/>
+                        <c:SliderRow Label="Region width" Value="{Binding CropWidth}" Minimum="5" Maximum="100" Unit="%" LabelWidth="110" Hint="Fixed region only."/>
+                        <c:SliderRow Label="Region height" Value="{Binding CropHeight}" Minimum="5" Maximum="100" Unit="%" LabelWidth="110" Hint="Fixed region only."/>
+                        <c:SliderRow Label="Capture rate" Value="{Binding CaptureFps}" Minimum="5" Maximum="60" Unit="fps" LabelWidth="110"
+                                     Hint="How often a new screen frame is taken. Lower it while gaming to save GPU time."/>
+                        <c:SliderRow Label="Frame history" Value="{Binding HistoryFrames}" Minimum="1" Maximum="4" LabelWidth="110"
+                                     Hint="Native-resolution frames kept for temporal delay (each costs one screen-sized texture in GPU memory)."/>
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="0,4,0,0" Text="Texture quality: native resolution with linear filtering (copies stay sharp)."/>
+                    </StackPanel>
+                    <Button Content="Turn off live capture permission" Style="{StaticResource Btn.Link}" Command="{Binding RevokeLiveCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                            Visibility="{Binding LiveConsent, Converter={StaticResource BoolVis}}"/>
+                </StackPanel>
+            </StackPanel>
+        </c:ChamferBorder>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding StatusIsWarning}" Value="True">
+                <Setter TargetName="status" Property="Foreground" Value="{StaticResource B.Amber}"/>
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
     <!-- ===================================================== EFFECT CARD (detail inspector; also the Sandevistan tab) -->
     <Style x:Key="Toggle.Star" TargetType="ToggleButton">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
@@ -229,6 +350,9 @@
                 </StackPanel>
                 <TextBlock Text="{Binding EffectiveText}" Style="{StaticResource T.Meta}" Foreground="{StaticResource B.CyanDim}" Margin="0,0,0,10" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding Tags}" Style="{StaticResource T.Caption}" Margin="0,0,0,8"/>
+                <!-- Frame-based effects only: the shared frame source (live screen / custom image / procedural). -->
+                <ContentControl Content="{Binding FrameSource}" Focusable="False" Margin="0,0,0,12"
+                                Visibility="{Binding SupportsFrameSource, Converter={StaticResource BoolVis}}"/>
                 <Rectangle Height="1" Fill="{StaticResource B.Line}" Margin="0,0,0,10"/>
                 <!-- Simple Mode: strength only. Advanced Mode: every parameter. -->
                 <ContentControl x:Name="simpleStrength" Content="{Binding StrengthParameter}" Focusable="False"/>

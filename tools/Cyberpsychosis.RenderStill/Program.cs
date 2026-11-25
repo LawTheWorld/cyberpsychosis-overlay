@@ -8,6 +8,9 @@
 //   of the busiest area (<name>_zoom.png) for pixel-level inspection.
 //
 //        RenderStill --bench <frames> [--size WxH] [--quality N] [--preset CYBERPSYCHO]
+//   Frame source: [--image picture.png] uses that picture as the custom-image source; [--screen-backdrop] feeds the
+//   synthetic backdrop through the live-screen shader path (Screen kind), showing how copies duplicate what is
+//   under them. Nothing is captured from the real desktop.
 //   off-screen benchmark: (1) a real session on the preset (scheduler, director, episodes) and (2) every
 //   effect previewed at once. Reports quads, CPU ms (engine update + render) and GPU ms (draw + copy +
 //   readback, minus the cost of reading back an empty frame). Nothing is drawn on screen.
@@ -130,6 +133,28 @@ var pixels = new byte[w * h * 4];
 var backdrop = Backdrop(w, h);
 var batch = new QuadBatch(4096);
 
+// Frame source for stills (see the usage above).
+var sourceConstants = FrameSourceConstants.Procedural;
+PictureTexture? sourceTexture = null;
+if (Arg("--image") is { } imagePath)
+{
+    using var bmp = new Bitmap(imagePath);
+    var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+    var bytes = new byte[bmp.Width * bmp.Height * 4];
+    for (var y = 0; y < bmp.Height; y++) Marshal.Copy(data.Scan0 + y * data.Stride, bytes, y * bmp.Width * 4, bmp.Width * 4);
+    bmp.UnlockBits(data);
+    var picture = new PictureData(bmp.Width, bmp.Height, bytes, imagePath);
+    sourceTexture = new PictureTexture(gd, picture);
+    sourceConstants = FrameSourceConstants.From(new FrameSourceSettings()) with { Kind = FrameSourceKind.Picture, PictureAspect = picture.Aspect };
+    settings.Global.FrameSource.Mode = FrameSourceMode.CustomImage;
+}
+else if (args.Contains("--screen-backdrop"))
+{
+    sourceTexture = new PictureTexture(gd, new PictureData(w, h, backdrop, "backdrop"));
+    sourceConstants = FrameSourceConstants.From(new FrameSourceSettings()) with { Kind = FrameSourceKind.Screen };
+    settings.Global.FrameSource.Mode = FrameSourceMode.LiveScreen;
+}
+
 var groups = combined ? [ids] : ids.Select(i => new[] { i }).ToArray();
 foreach (var group in groups)
 {
@@ -147,7 +172,7 @@ foreach (var group in groups)
         batch.Clear();
         var quads = engine.Render(surface, batch);
         // Stills always render at native resolution (render scale is not simulated here).
-        target.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(w, h), (float)t, pixels, rq, (uint)(t * 60));
+        target.RenderAndRead(batch.AsSpan(), Vector2.Zero, new Vector2(w, h), (float)t, pixels, rq, (uint)(t * 60), sourceConstants, sourceTexture?.View);
         var name = $"{(combined ? "combined" : group[0])}_t{at.ToString("0.00", inv)}";
         var img = Composite(backdrop, pixels, w, h);
         Save(img, w, h, Path.Combine(outDir, name + ".png"));

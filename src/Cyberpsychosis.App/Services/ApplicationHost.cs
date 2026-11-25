@@ -50,6 +50,10 @@ public sealed class ApplicationHost : IDisposable
     public SandevistanController Sandevistan { get; } = new();
     /// <summary>Audio engine + device output (off unless enabled in the profile).</summary>
     public AudioService Audio { get; private set; } = null!;
+    /// <summary>Custom image + live capture consent for frame-based effects (global, independent of profiles and audio).</summary>
+    public FrameSourceService FrameSources { get; private set; } = null!;
+    /// <summary>The in-app effect monitor (created by the Effects page); receives the custom image too.</summary>
+    public EffectMonitorService? Monitor { get; set; }
     public HotkeySettings? ActiveSandevistanHotkey => _sandevistanHotkey?.Active;
     public HotkeySettings? ActiveHotkey => _hotkeys?.Active;
     public HotkeySettings? ActivePauseHotkey => _pauseHotkey?.Active;
@@ -115,6 +119,9 @@ public sealed class ApplicationHost : IDisposable
         ReportAudioMigration();
         Overlay = new OverlayManager(Engine, OverlayOptions.From(Settings.Global));
         Overlay.StateChanged += OnOverlayStateChanged;
+        FrameSources = new FrameSourceService(this);
+        _ = FrameSources.ReloadAsync();
+        SettingsReplaced += () => _ = FrameSources.ReloadAsync(); // import / reset may change the image path
 
         _hotkeys = new GlobalHotkeyService();
         _hotkeys.Pressed += () => EmergencyStop("hotkey");
@@ -526,6 +533,7 @@ public sealed class ApplicationHost : IDisposable
     public void OnGlobalChanged()
     {
         Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive));
+        FrameSources?.SettingsChanged();
         PublishConfig();
         ScheduleSave();
     }

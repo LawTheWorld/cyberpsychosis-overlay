@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Cyberpsychosis.App.Services;
 using Cyberpsychosis.Core.Effects;
 using Cyberpsychosis.Core.Model;
+using Cyberpsychosis.Effects.Engine;
 using Cyberpsychosis.Effects.Library;
 using Cyberpsychosis.Platform.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -173,6 +174,9 @@ public sealed partial class EffectCardViewModel : ObservableObject
     /// <summary>The effect's strength parameter (shown inline in the library row).</summary>
     public ParameterViewModel? StrengthParameter { get; }
     public bool HasStrength => StrengthParameter is not null;
+    /// <summary>Effects that show apparent screen imagery expose the shared frame source in their inspector.</summary>
+    public bool SupportsFrameSource => FrameSourceParameter.Supports(Metadata);
+    public FrameSourceViewModel? FrameSource => SupportsFrameSource ? _page.FrameSource : null;
     /// <summary>Simple Mode shows strength only; Advanced Mode every parameter (visibility only).</summary>
     public bool IsAdvanced => _host.Settings.Global.General.AdvancedMode;
     public void NotifyModeChanged() => OnPropertyChanged(nameof(IsAdvanced));
@@ -299,6 +303,9 @@ public sealed partial class EffectsViewModel : PageViewModel
         _selectedStatus = StatusOptions[0];
         RefreshMonitors();
         Monitor = new EffectMonitorService(System.Windows.Application.Current.Dispatcher, host.Registry, host.Engine.Config);
+        host.Monitor = Monitor;
+        Monitor.SetFrameSource(host.Settings.Global.FrameSource, host.FrameSources?.Picture);
+        FrameSource = new FrameSourceViewModel(host);
         host.ConfigPublished += Monitor.Publish;
         Monitor.Quality = Cyberpsychosis.Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance);
         host.ConfigPublished += _ => Monitor.Quality = Cyberpsychosis.Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance);
@@ -308,6 +315,8 @@ public sealed partial class EffectsViewModel : PageViewModel
     }
 
     public EffectMonitorService Monitor { get; }
+    /// <summary>The shared frame source (global settings), shown in the inspector of frame-based effects.</summary>
+    public FrameSourceViewModel FrameSource { get; }
     public System.Windows.Media.Imaging.WriteableBitmap MonitorBitmap => Monitor.Bitmap;
     public string MonitorTitle => Monitor.EffectId is { } id ? (Host.Registry.Find(id)?.Metadata.Name ?? id) : "—";
     public string? MonitorError => Monitor.Error;
@@ -463,6 +472,7 @@ public sealed partial class EffectsViewModel : PageViewModel
     {
         var st = Host.Engine.Stats;
         foreach (var c in Cards) c.IsPreviewing = st.PreviewActive && st.ActiveEffectIds.Contains(c.Id);
+        FrameSource.Refresh();
     }
 
     public override void OnNavigatedTo()
@@ -484,5 +494,6 @@ public sealed partial class EffectsViewModel : PageViewModel
     {
         base.OnModeChanged();
         foreach (var c in Cards) c.NotifyModeChanged();
+        FrameSource.NotifyMode();
     }
 }
