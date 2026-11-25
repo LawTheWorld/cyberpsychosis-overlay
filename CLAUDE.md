@@ -27,6 +27,7 @@ src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe 
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --export-sounds .\snd   # sound pack as WAV
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --selftest out.txt     # GUI → engine checks
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --render-pages .\pages # off-screen UI PNGs
+src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --live-check live.txt # ON SCREEN ~20 s, live capture; approval only
 ```
 
 If the user's copy of the app is running from `bin\Debug`, the App build cannot overwrite the exe: build QA copies
@@ -84,7 +85,8 @@ own single-instance lock, so QA runs work while the user's copy is open.
 - Unit tests cover Core + Effects; the generic `SafetyRenderTests` run every registered effect.
 - Visual checks: `--render-pages` (UI) and the OverlaySmoke screenshot (overlay). On-screen tests draw over
   whatever the user is doing — keep them short.
-- Not yet verified: live screen capture on a real desktop (needs owner approval), multi-monitor, mixed DPI, real device removal, WARP, long sessions, game compatibility and borderless-fullscreen
+- Live capture verified once on a single 1920×1080 display (`--live-check`). Not yet verified: multi-monitor capture,
+  the window picker, multi-monitor, mixed DPI, real device removal, WARP, long sessions, game compatibility and borderless-fullscreen
   detection against real games, window tracking edge cases (UWP, elevated windows).
 
 ## Release

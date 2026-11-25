@@ -31,9 +31,15 @@
 ### Notes
 - Windows projects now target `net10.0-windows10.0.22621.0` (Windows SDK projection for Windows Graphics Capture);
   minimum Windows 10 1809, live capture needs 1903, overlay exclusion 2004.
-- **Live screen capture has not been verified on a real desktop yet.** Verified: the screen shader path with a
-  synthetic backdrop, overlay exclusion on a hidden window, the custom-image GPU path (offscreen), decoding and
-  error handling. Custom image and Procedural are fully verified offscreen.
+- **Live screen capture was verified on a real desktop** (owner-approved `--live-check`, one 1920×1080 display, a
+  game running): 351 captured frames in 16 s at native resolution, all frame copies sampled the live screen, the
+  overlay stayed excluded, ~2.7 ms CPU per overlay frame, capture released on switching source, emergency stop in
+  60 ms, nothing written to disk. Multi-monitor and the window picker are not verified yet.
+- New `--live-check <file>` QA command (isolated `CYBERPSYCHOSIS_HOME` only; draws on screen ~20 s, so run it only
+  with approval). It verifies capture through renderer counters, never pixels.
+- The frame-source shader path was trimmed (fit/zoom computed once per pixel; Phantom Focus loops instead of
+  unrolling). A cold shader cache still compiles for 30–50 s on a loaded machine (it was already ~28 s before this
+  release); the app warms the cache in the background at launch.
 
 ## v0.12.0-beta.1 — UI 2.0
 

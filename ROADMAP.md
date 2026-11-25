@@ -197,9 +197,11 @@ docs/INTEGRATION_SESSION_B.md.
 - ✅ Live screen: explicit consent, Windows Graphics Capture per display or via the system picker, overlays excluded
   with `WDA_EXCLUDEFROMCAPTURE` (refused if exclusion fails), GPU-only frame history (1–4), capped capture rate,
   idle invalidation, device-loss release.
-- ⬜ **Live capture not yet verified on a real desktop** (needs the owner's permission for an on-screen session).
-  Verified so far: the screen shader path with a synthetic backdrop (RenderStill `--screen-backdrop`), overlay
-  exclusion on a hidden window, and the custom-image GPU path offscreen.
+- ✅ Live capture verified on a real desktop with the owner's approval (`--live-check`, Windows 11 build 26200, one
+  1920×1080 display, a game running at ~90 % CPU): 351 frames in 16 s at native resolution, every frame copy sampled
+  the live screen, overlay excluded, released on source switch, emergency stop in 60 ms, nothing written to disk.
+- ⬜ Not yet verified: multi-monitor capture, mixed DPI, the window picker path, protected content, and capture during
+  exclusive-fullscreen games.
 
 ## Phase 8 — Audio and polish ⬜
 
