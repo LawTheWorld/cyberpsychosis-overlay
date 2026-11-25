@@ -1,0 +1,59 @@
+# Changelog
+
+## v0.10.0-beta.1 — Adaptive audio
+
+The desktop now sounds like one malfunctioning cybernetic system: the visuals, an intensity-following ambient
+soundtrack, your own music and the Sandevistan interact.
+
+### Added
+- **Audio modes** — EFFECTS ONLY, ADAPTIVE AMBIENCE, CUSTOM MUSIC, HYBRID, MUTED — switchable live in the Audio Studio.
+  Independent MUSIC / AMBIENCE / EFFECT SOUNDS volumes under the master, ducking of the ambience under loud music,
+  a temporary ambience lift during cyberpsychosis episodes, one limiter (≤ −1 dBFS) for everything.
+- **Adaptive ambient soundtrack** — five original bands (STABLE SIGNAL 0–20 %, NEURAL INTERFERENCE, SIGNAL
+  INSTABILITY, CRITICAL NEURAL STATE, CYBERPSYCHO >80 %) that follow the live intensity (timeline curve, presets,
+  manual, progressive, randomized). Crossfades with selectable length and curve, boundary hysteresis and a hold time
+  so hovering at a threshold never flips the track, optional glitch transitions, per-band level/loop, PREVIEW without
+  starting the overlay, and REPLACE with a file of your own. Only owner-approved tracks are bundled
+  (docs/AMBIENT_AUDIO_APPROVAL.md).
+- **Custom music player** — MP3, WAV, FLAC, OGG, M4A/AAC, WMA, AIFF; import files, folders or drag-and-drop;
+  playlists (new, save as, load, delete; last playlist and song remembered), play/pause/stop/previous/next, seek,
+  shuffle, repeat track/playlist, remove, clear. Songs are only referenced: never modified, copied or uploaded; moved
+  files are marked MISSING and skipped. Music never starts on its own.
+- **Real-time music distortion**, reversible and synced to the visuals: time dilation (tape slowdown or
+  pitch-preserving stretch), pitch drop/rise/sweep/micro-instability, glitch stutter, bitcrush, signal dropout, stereo
+  desync and sweep, digital distortion with filter modulation, temporal echo, and a coordinated temporal recovery.
+  Configurable effect-to-audio mappings (e.g. Frame Collapse → stutter + dropout, Signal Decay → bitcrush, Sandevistan
+  → time dilation, episodes → staged breakdown), priorities (Sandevistan > episodes > director events > effects),
+  concurrency cap and cooldown. Previews per processor.
+- **Automatic Sandevistan** — activation modes MANUAL / AUTOMATIC / HYBRID / DISABLED per profile; frequency
+  RARE / NORMAL / FREQUENT / CUSTOM (per intensity band); minimum/maximum gaps, probability, duration, per-session limit,
+  permission during episodes and timelines; TEST ACTIVATION. Never while paused or stopped, never restarts a running
+  engagement; timeline keyframes and episodes take precedence. Manual, automatic, timeline and episode activations share
+  one lifecycle — visual, sound cues, music time dilation and recovery.
+- Output device and buffer selection (shared mode only).
+
+### Changed
+- Official presets: MEDIUM, HIGH and CYBERPSYCHO allow automatic Sandevistan (HYBRID; rare / normal / frequent).
+  LOW stays MANUAL. Saved profiles keep MANUAL until changed.
+- Settings schema 4 / profile format 3. Existing settings and profiles migrate automatically and keep their behaviour
+  (EFFECTS ONLY audio, MANUAL Sandevistan).
+- Timeline and episode Sandevistan events no longer end an engagement that is already running (they used to toggle it
+  off when "hotkey ends early" was on).
+- The Sandevistan effect description no longer claims it "never triggers on its own".
+
+### Fixed
+- 24-bit WAV files written as WAVE_FORMAT_EXTENSIBLE (most 24-bit WAVs) could not be decoded for streaming.
+
+### Dependencies
+- NAudio.Vorbis 1.5.0 and NVorbis 0.10.4 (MIT) for OGG Vorbis.
+
+### Known limitations
+- Not yet verified by ear on real material: distortion character on a range of songs, ducking balance, long sessions
+  with music, device hot-plug during playback. Ambient bands 2–5 were approved by the owner's standing instruction,
+  not after individual listening.
+- The ambient tracks were generated on an ElevenLabs free-tier account; check ElevenLabs' terms for free-tier output
+  before redistributing them commercially.
+
+## v0.9.0-beta.1
+
+First public beta. See `docs/releases/v0.9.0-beta.1.md`.

@@ -59,6 +59,13 @@ own single-instance lock, so QA runs work while the user's copy is open.
   `Cyberpsychosis.Audio`) and LIBRARY (`audio/library/*.wav` + `pack.json`, ElevenLabs-generated from text, copied
   next to the exe). Cue ids per pack live in `AudioCueMap` (`CueSet`); library processing/provenance: `audio/library/README.md`.
   Never add ripped or third-party audio. Emergency stop must call `Audio.EmergencyStop()`.
+- Adaptive audio: `AudioService` owns three mixer buses (effects voices, ambience, user music). Visual moments reach the
+  music/ambience DSP only through `AudioCoordinator` (priorities, mappings, recovery). The ambience band comes from
+  `EffectEngine.LiveIntensity` (single authoritative intensity) via `AmbientBandSelector`. Ambient tracks play only if
+  `audio/ambient/ambient.json` marks them APPROVED — never change a status without the owner's explicit approval
+  (docs/AMBIENT_AUDIO_APPROVAL.md). User music = file references only (`MusicPlayer`, `PlaylistStore`).
+- Sandevistan activations from the engine (auto/timeline/episode) use `RequestActivate(allowToggle: false)`; the
+  scheduler is `AutoSandevistanScheduler` (session running and unpaused only).
 - Graphics quality is not intensity: effects scale element counts with `ctx.Quality` (render detail) and
   afterimage/echo samples with `ctx.Temporal`, never strength/frequency. Engine `Quality` is only the adaptive
   scheduling-density factor. Settings JSON is camelCase (write test JSON that way).
@@ -75,7 +82,7 @@ own single-instance lock, so QA runs work while the user's copy is open.
 
 ## Release
 
-- Version lives in `Directory.Build.props` (`0.9.0-beta.1`). Package: `./scripts/publish.ps1` → `artifacts/release`
+- Version lives in `Directory.Build.props` (`0.10.0-beta.1`). Package: `./scripts/publish.ps1` → `artifacts/release`
   (single-file exe + `audio/` folder, zipped, SHA-256). Verify a package with `--selftest` and, with approval
   (draws on screen ~1.5 min), `--release-check` — both need `CYBERPSYCHOSIS_HOME` set.
 - UI modes: `GlobalSettings.General.AdvancedMode` only changes visibility (`PageViewModel.IsAdvanced`,

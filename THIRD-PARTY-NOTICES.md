@@ -8,6 +8,8 @@ each under its own license:
 | .NET runtime and WPF (Microsoft) | 10.0 | MIT | https://github.com/dotnet/runtime, https://github.com/dotnet/wpf |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | https://github.com/CommunityToolkit/dotnet |
 | NAudio.Core / NAudio.Wasapi | 2.2.1 | MIT | https://github.com/naudio/NAudio |
+| NAudio.Vorbis | 1.5.0 | MIT | https://github.com/naudio/Vorbis |
+| NVorbis (OGG Vorbis decoder) | 0.10.4 | MIT | https://github.com/NVorbis/NVorbis |
 | Vortice.Windows (Direct3D11, DXGI, D3DCompiler, DirectComposition) and SharpGen.Runtime | 3.8.3 | MIT | https://github.com/amerkoleci/Vortice.Windows |
 
 The HLSL shader is compiled at run time with `d3dcompiler_47.dll`, which is part of Windows and is not
@@ -19,6 +21,11 @@ redistributed.
 - **LIBRARY pack** (`audio/library`): original sound effects generated for this project from text descriptions with
   ElevenLabs Sound Effects v3 (`eleven_text_to_sound_v3`). No third-party recordings, game, film or anime audio.
   Prompts and generation ids per file are listed in `audio/library/manifest.json` in the source repository.
+
+- **Adaptive ambient soundtrack** (`audio/ambient`): original instrumental beds generated for this project with
+  ElevenLabs Music v2.5 from text descriptions. Only owner-approved tracks are bundled; provenance, prompts and the
+  free-tier licensing caveat are in `docs/AMBIENT_AUDIO_APPROVAL.md`.
+- **Your own music** is played from where it is stored on your PC and is never bundled, copied or uploaded.
 
 ## Fonts
 

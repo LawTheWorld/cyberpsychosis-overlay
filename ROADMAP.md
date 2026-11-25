@@ -98,6 +98,35 @@ Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
   on-screen overlay smoke test of the new effects (draws on the desktop — needs approval), multi-monitor / mixed DPI,
   real device removal, 125–200 % DPI GUI review, hand-testing of canvas mouse editing.
 
+## Adaptive audio (branch `feature/adaptive-audio`) 🟡
+
+- ✅ Audio modes (Effects only / Adaptive ambience / Custom music / Hybrid / Muted), switchable live; three buses
+  (effects, ambience, music) + master, independent volumes, music→ambience ducking, episode lift, one limiter.
+- ✅ Adaptive ambience engine: five streamed bands chosen from the engine's authoritative intensity (timeline master
+  curve when it drives the master, else instability), boundary hysteresis + hold, configurable crossfade length and
+  curve, optional glitch transitions, per-band level/loop/replacement, preview without the overlay.
+- ✅ Custom music player: MP3/WAV/FLAC/OGG/M4A/AAC/WMA/AIFF (Media Foundation + NVorbis), streamed off the UI and audio
+  threads; import files/folders/drag-and-drop, playlists (new/save as/load/delete, last playlist + song persisted),
+  shuffle, repeat track/playlist, seek, previous/next, remove/clear; missing files marked and skipped; file
+  references only (never modified, copied or uploaded).
+- ✅ Real-time music distortion (reversible, allocation-free): tape slowdown and WSOLA pitch-preserving stretch, pitch
+  drop/rise/sweep/micro-instability, click-free stutter, bitcrush, fragmented dropout, stereo desync/sweep, saturation +
+  filter modulation, echo; envelopes with coordinated temporal recovery.
+- ✅ Audio coordinator: visual events → processors (configurable mappings), priorities Sandevistan > episodes > director
+  events > effects, single owner for time/pitch, concurrency cap and cooldown; staged episode breakdowns.
+- ✅ Automatic Sandevistan: Manual / Automatic / Hybrid / Disabled per profile, scheduler with min/max gaps, probability,
+  intensity-band rates, per-session cap, episode/timeline permissions; explicit timeline/episode activations take
+  precedence and never toggle an engagement off; same controller and audio lifecycle for every source.
+- ✅ Audio Studio + Sandevistan page controls (Simple and Advanced), output device and buffer selection, schema 4 /
+  profile v3 migration (existing profiles keep EFFECTS ONLY audio and MANUAL Sandevistan).
+- ✅ Tests: 582 unit tests (79 new: band selection, streaming, crossfades, every processor incl. recovery, mixer buses,
+  coordinator, scheduler, engine integration, migration, playlists); GUI self-test 310/310; `--audio-check` passed.
+- ✅ Ambient soundtrack pack: five original bands (ElevenLabs Music v2.5), seamless loops at −20…−18.5 LUFS, bundled as
+  lossless FLAC. Band 1 approved after listening; bands 2–5 approved by the owner's standing instruction (not
+  individually listened to) — docs/AMBIENT_AUDIO_APPROVAL.md.
+- ⬜ Not yet verified by listening: distortion character on real music, ducking balance, crossfades between real bands,
+  long sessions with music, device hot-plug during playback.
+
 ## Session B branch — advanced effects + Sandevistan 🟡
 
 Branch `feature/advanced-effects-sandevistan`, not merged. See docs/SESSION_B_PLAN.md and

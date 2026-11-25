@@ -16,8 +16,10 @@ Stop it (or close it) and every trace disappears instantly.
 
 ## Status
 
-**v0.9.0-beta.1 — public beta.** Feature-complete for a first release and tested on Windows 11 with one
-1080p display; see [Known limitations](#known-limitations). History and plans: [ROADMAP.md](ROADMAP.md).
+**v0.10.0-beta.1 — public beta.** Adds adaptive audio: an intensity-following ambient soundtrack, your own music with
+real-time distortion synced to the visuals, a Hybrid mix, and automatic Sandevistan activation. Tested on Windows 11
+with one 1080p display; see [Known limitations](#known-limitations). History: [CHANGELOG.md](CHANGELOG.md),
+plans: [ROADMAP.md](ROADMAP.md).
 
 ## Features
 
@@ -53,11 +55,11 @@ Stop it (or close it) and every trace disappears instantly.
 
 ## Installation
 
-1. Download `CYBERPSYCHOSIS-v0.9.0-beta.1-win-x64.zip` from the [Releases](../../releases) page.
+1. Download `CYBERPSYCHOSIS-v0.10.0-beta.1-win-x64.zip` from the [Releases](../../releases) page.
 2. Optional: verify it — `Get-FileHash .\CYBERPSYCHOSIS-v0.9.0-beta.1-win-x64.zip -Algorithm SHA256` must match
    the published `.sha256`.
 3. Extract the ZIP anywhere (e.g. `Documents\CYBERPSYCHOSIS`). Keep the `audio` folder next to
-   `Cyberpsychosis.exe` — without it the app uses the synthesised sound pack.
+   `Cyberpsychosis.exe` — without it the app uses the synthesised sound pack and has no ambient soundtrack.
 4. Run `Cyberpsychosis.exe`. The build is **not code-signed**, so Windows SmartScreen may show "Windows protected
    your PC": choose **More info → Run anyway** only if the file came from this repository's release.
 

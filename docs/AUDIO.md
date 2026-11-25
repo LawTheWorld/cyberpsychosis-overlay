@@ -20,6 +20,24 @@ Lifecycle: Start → device opens, atmosphere may start; Pause → 80 ms fade, v
 Resume → continues; Stop → 40 ms fade; **Emergency stop → the next audio block is silent** (called first, before
 the overlay teardown); profile change → settings re-applied immediately.
 
+## Adaptive audio (modes, ambience, music, distortion)
+
+| Piece | Where | Role |
+|---|---|---|
+| Modes + bus levels | `Core/Model/AudioModeSettings.cs` (per profile) | EFFECTS ONLY (default, also for migrated profiles) / ADAPTIVE AMBIENCE / CUSTOM MUSIC / HYBRID / MUTED; music, ambience, effect-sound volumes; ducking; episode lift. |
+| Mixer buses | `Mixer.cs` | Effects voices × effects gain + music bus + ambience bus (each an `IBusSource` rendered per 2048-frame chunk). Envelope-follower ducking (10 ms attack, 400 ms release, up to −12 dB). A bus at zero gain is not rendered, so a paused song does not advance. Kill silences and resets every bus. |
+| Streaming | `Streaming/StreamDeck.cs` | Decoder → background feeder thread → 1 s lock-free ring → audio thread. Load/seek/unload are acknowledged by the audio thread (no stale audio after a seek). |
+| Decoding | `App/Services/FileAudioDecoder.cs` | WAV (NAudio), OGG (NVorbis), AIFF, everything else via Media Foundation (MP3, FLAC, AAC/M4A, WMA). Resampled to 48 kHz stereo on the feeder thread. Files opened read-only. |
+| Ambience | `Processing/Buses.cs`, `AmbientCatalog.cs` | `AmbientBandSelector` (five bands, hysteresis on the nearest boundary + hold time), `AmbientBandMixer` (equal-power / S-curve / linear crossfades). Only APPROVED tracks in `audio/ambient/ambient.json` (or a user replacement) are played. Intensity = `EffectEngine.LiveIntensity`: the timeline master curve while it drives the master, else the instability level. |
+| Distortion | `Processing/MusicProcessor.cs` | Granular time/pitch engine (64 ms Hann grains, sample-exact at 1×, coherent tape slowdown, WSOLA-aligned pitch-preserving stretch, Hermite interpolation), stutter (2.5 ms edge ramps), bitcrush, dropout (4 ms gate smoothing), stereo desync/sweep, saturation + filter sweep (level-compensated), echo. Attack/hold/release envelopes; `RecoverAll` = coordinated temporal recovery. |
+| Coordinator | `Processing/AudioCoordinator.cs` | Visual source → processors (defaults + user mappings), priorities, time/pitch single owner, concurrency cap, cooldown, staged episode breakdowns, ambience lift. |
+| Music player | `App/Services/MusicPlayer.cs`, `Core/Music/Playlist.cs` | Playlists of file references in `%APPDATA%\Cyberpsychosis\playlists`; shuffle/repeat queue; missing files skipped; music never starts on its own (`ResumeOnStartup` off). |
+
+Lifecycle additions: Pause freezes every bus and recovers distortion; Stop fades the ambience out and recovers
+distortion (your song keeps playing — it is your player); **Emergency stop silences effects, ambience and music in the
+next block and unloads the song.** Output device and buffer are machine settings (`Global.AudioOutput`); a chosen
+device that disappears falls back to the Windows default.
+
 ## Cue map
 
 Pack selection: Audio Studio → SOUND PACK (per profile; new profiles default to LIBRARY, saved profiles keep their

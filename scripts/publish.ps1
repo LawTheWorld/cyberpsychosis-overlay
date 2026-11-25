@@ -36,6 +36,18 @@ if (Test-Path (Join-Path $root 'LICENSE')) { Copy-Item (Join-Path $root 'LICENSE
 $wav = (Get-ChildItem (Join-Path $stage 'audio\library\*.wav')).Count
 if (-not (Test-Path (Join-Path $stage 'Cyberpsychosis.exe'))) { throw 'exe missing' }
 if (-not (Test-Path (Join-Path $stage 'audio\library\pack.json')) -or $wav -lt 100) { throw "audio library incomplete ($wav wav)" }
+# Ambient soundtrack: every band marked APPROVED must ship its file; nothing unapproved may ship.
+$ambientJson = Join-Path $stage 'audio\ambient\ambient.json'
+if (-not (Test-Path $ambientJson)) { throw 'ambient manifest missing' }
+$ambient = (Get-Content $ambientJson -Raw -Encoding UTF8 | ConvertFrom-Json).bands
+foreach ($b in $ambient) {
+    if ($b.status -eq 'APPROVED' -and -not (Test-Path (Join-Path $stage "audio\ambient\$($b.file)"))) { throw "approved ambient band $($b.band) file missing" }
+}
+$shipped = Get-ChildItem (Join-Path $stage 'audio\ambient') -Include *.flac,*.wav -Recurse | ForEach-Object Name
+$approved = @($ambient | Where-Object { $_.status -eq 'APPROVED' } | ForEach-Object file)
+foreach ($f in $shipped) { if ($approved -notcontains $f) { throw "unapproved ambient file in package: $f" } }
+# User data must never be packaged (music, playlists, settings live in %APPDATA%).
+if (Get-ChildItem $stage -Recurse -Include *.mp3,*.ogg,*.m4a,playlists -ErrorAction SilentlyContinue) { throw 'unexpected user/media files in package' }
 $loose = Get-ChildItem $stage -Filter *.dll
 if ($loose) { throw "unexpected loose DLLs: $($loose.Name -join ', ')" }
 
@@ -49,4 +61,4 @@ $exeHash = (Get-FileHash (Join-Path $stage 'Cyberpsychosis.exe') -Algorithm SHA2
 
 Write-Host "Package: $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
 Write-Host "SHA-256: $hash"
-Write-Host "Folder:  $stage ($wav audio files)"
+Write-Host "Folder:  $stage ($wav library files, $($shipped.Count) ambient tracks)"
