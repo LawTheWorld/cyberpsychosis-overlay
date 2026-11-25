@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.13.0-beta.2 — Global frame source, Live Screen by default
+
+### Changed
+- **Live Screen is the preferred frame source** for new installs and new frame-source configurations. Nothing is
+  captured at launch: the first time you start effects or a frame-effect preview from the app window, the existing
+  permission dialog asks first. If you cancel (or Windows cannot capture), frame effects show procedural imagery and
+  the Effects page says why, with **Allow live screen capture…** and the Custom image / Procedural choices next to it.
+  Hotkey starts never pop the dialog over a game.
+- **Upgrades keep your choice.** A saved Procedural, Custom image or Live screen selection, your image path and image
+  settings stay exactly as they were; only settings files without a frame source get the new preference.
+- **One Global Frame Source panel** at the top of the Effects inspector replaces the copy that every frame effect's card
+  used to show. It controls all 10 frame effects at once and is a global setting: LOW, MEDIUM, HIGH, CYBERPSYCHO,
+  Full Spectrum and custom profiles never change it.
+
+### Added
+- **Choose Global Image…**: Windows file picker (PNG, JPG/JPEG, BMP, WebP with the Windows codec) → the file is
+  validated before anything changes → preview → Custom image becomes the global source for every frame effect. Only
+  the path is saved; the file is never changed, copied, uploaded or packaged.
+- **Apply to All Frame Effects**: every compatible effect (Frame Multiplication, Recursive Window Echo, Vertical Slice
+  Conveyor, Signal Inversion, Edge Leakage, Tearing Rift, Time Skip, Phantom Focus, Temporal Stutter, Frame
+  Dislocation) follows the global source. If some effects have their own source, the confirmation lists them first.
+  Procedural-only effects (HUD graphics and the rest) are never touched.
+- **Per-effect overrides** (Advanced Mode, in the effect's inspector): Use global source (default) / Live screen /
+  Custom image / Procedural, with an OVERRIDE badge and **Use global** to return to inheritance. Overrides are stored
+  with the global frame source, not in the visual profile. The renderer can show the live screen and the global image
+  in the same frame, so overrides can mix sources.
+- Advanced Mode "Source settings": the override list, global image fit / fill / stretch, preserve aspect, crop, zoom,
+  opacity and background, plus capture source, source region, capture rate and frame history.
+
+### Notes
+- Settings schema 6. The old per-effect "Frame source: Procedural" parameter of the active profile becomes a global
+  override on first launch (the pre-upgrade settings are backed up as before). Saved profile files keep the old value,
+  which is no longer read.
+- Effects opt in with `EffectMetadata.UsesFrameSource`; quads carry their source in `Params.W` (2 procedural,
+  3 custom image, 4 live screen). See EFFECTS.md.
+- Verified offscreen: 776 unit tests, `--selftest` 433/433 (including the GPU custom-image check), stills of the image
+  and screen shader paths, and the Effects page in Simple and Advanced Mode. Live capture itself was not re-run
+  on screen for this change (it needs the owner's approval); the capture code is unchanged apart from running next
+  to the image source.
+
 ## v0.13.0-beta.1 — Frame sources and every effect on by default
 
 ### Changed

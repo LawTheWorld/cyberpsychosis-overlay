@@ -153,16 +153,20 @@ Stage spawns skip cooldowns but still obey the flash guard and a hard cap of max
 
 ## Frame source
 
-Effects that show apparent screen imagery take the shared frame source (Live screen, Custom image or Procedural;
-Effects › inspector › Frame source): Frame Multiplication, Recursive Window Echo, Vertical Slice Conveyor, Signal
+Effects that show apparent screen imagery take the global frame source (Live screen — the default preference —,
+Custom image or Procedural; Effects › Global frame source): Frame Multiplication, Recursive Window Echo, Vertical Slice Conveyor, Signal
 Inversion, Edge Leakage, Tearing Rift, Time Skip and Phantom Focus sample it in the shader; Temporal Stutter and
 Frame Dislocation add source-content copies when the source is not Procedural. HUD-style effects (Retinal Scan
 Failure, Data Rain Burst, Neural Pulse Rupture, Ghost Cascade, HUD Corruption…) keep drawing their own graphics.
-Each frame effect has a **Frame source** parameter (Frame source / Procedural) to opt out individually.
+**Apply to All Frame Effects** makes every one of them follow the global source. In Advanced Mode each can override
+it (Use global source / Live screen / Custom image / Procedural); overrides live in `Global.FrameSource.Overrides`,
+never in the visual profile.
 
-To make a new effect use it: add `FrameSourceParameter.Descriptor`, put the screen rectangle the quad shows in
-`Color2` (x, y, w, h), set `Params.W = 2` when `FrameSourceParameter.ForcesProcedural(ctx)`, and call
-`FrameSource(...)` in its shader mode; register the mode in `FrameSourceMath.Color2IsSourceRect`.
+To make a new effect use it: set `UsesFrameSource = true` in its metadata, put the screen rectangle the quad shows
+in `Color2` (x, y, w, h), set `Params.W = FrameSourceParameter.ShaderFlag(ctx)` (2 procedural, 3 custom image,
+4 live screen; the shader falls back to procedural when that source is not available), and call `FrameSource(...)`
+in its shader mode; register the mode in `FrameSourceMath.Color2IsSourceRect`. Copies of the source can use
+`FrameSourceParameter.Copy(...)`. No GUI code is needed: the inspector shows the source line automatically.
 
 Frame Multiplication keeps its diagonal chain (each copy slightly down and right) by default and adds Random
 direction, copy fade and per-copy temporal lag (live capture history).

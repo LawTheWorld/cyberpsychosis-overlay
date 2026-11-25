@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.13.0-beta.1</Version>
+    <Version>0.13.0-beta.2</Version>
     <Copyright>Copyright © 2026 LawTheWorld</Copyright>
     <!-- Keep InformationalVersion clean (no +commit suffix) so the UI shows the release version. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

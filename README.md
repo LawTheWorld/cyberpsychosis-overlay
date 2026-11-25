@@ -40,9 +40,11 @@ plans: [ROADMAP.md](ROADMAP.md).
 - **Four official presets** — LOW, MEDIUM, HIGH, CYBERPSYCHO ([PRESETS.md](PRESETS.md)) — plus creative profiles
   (Neural Breakdown, Sandevistan Overdrive, Optical Failure, Ghost Protocol, Blackout Protocol, Unstable Chrome…)
   and unlimited custom profiles (save, duplicate, rename, export, import).
-- **Frame source** for frame-based effects (Frame Multiplication, Recursive Window Echo, Time Skip, Tearing Rift…):
-  the **live screen** (opt-in Windows Graphics Capture, so the screen itself appears to duplicate), a **custom image**
-  you choose (PNG, JPG, WebP, BMP; fit, fill, stretch, crop, transparency kept), or **procedural** imagery.
+- **Global frame source** for all frame-based effects (Frame Multiplication, Recursive Window Echo, Time Skip,
+  Tearing Rift…): the **live screen** (the default preference; Windows Graphics Capture only after you allow it, so
+  the screen itself appears to duplicate), one **global image** you choose for every effect (PNG, JPG, WebP, BMP; fit,
+  fill, stretch, crop, transparency kept), or **procedural** imagery. Apply to All, plus per-effect overrides in
+  Advanced Mode.
 - **Every effect is eligible by default** on a fresh install (the Full Spectrum starting profile); the scheduler
   still decides how often and how many appear.
 - **Simple and Advanced Mode.** New users get one Dashboard: profile, intensity, visual quality, session duration,

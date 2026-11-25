@@ -70,11 +70,15 @@ No telemetry, no analytics, no network. Logs contain app events only (no window 
 
 ## Frame source (Live screen and Custom image)
 
-Frame-based effects (Frame Multiplication, Recursive Window Echo, Time Skip, …) can show a **frame source**:
-Procedural (default; generated imagery), a **Custom image** you choose, or the **Live screen**.
+Frame-based effects (Frame Multiplication, Recursive Window Echo, Time Skip, …) show one global **frame source**
+(Effects › Global frame source): the **Live screen** (the preferred default), a **Custom image** you choose, or
+**Procedural** imagery. In Advanced Mode an effect can override it.
 
-- **Live screen is opt-in.** Selecting it asks for permission with a plain explanation; nothing is captured before
-  you allow it, and "Turn off live capture permission" revokes it. Capture uses the supported Windows Graphics
+- **Live screen is opt-in even though it is the default preference.** A preference captures nothing: capture starts
+  only after you allow it in the permission dialog (shown when you select Live screen, press Allow, or first start
+  effects from the app window). Nothing is captured at launch, and the dialog never appears over a game or after a
+  hotkey start. If you decline, frame effects show procedural imagery and the panel says why.
+  "Turn off live capture permission" revokes it. Capture uses the supported Windows Graphics
   Capture API (per display, or a window/display you pick in the Windows picker). Protected content stays protected;
   Windows may draw a border around captured content.
 - **Capture runs only while effects or a preview are drawn**, at a capped rate (5–60 fps), into a small ring of
@@ -87,7 +91,7 @@ Procedural (default; generated imagery), a **Custom image** you choose, or the *
 - **Custom image**: only the file's location is saved. The file is read, never modified, copied or uploaded; a moved,
   renamed, damaged or deleted file is reported and effects fall back to procedural imagery until you choose again.
   Images are limited to 4096 px per side in GPU memory.
-- The frame source is a global setting: profile switches and audio changes never alter it. All photosensitivity
+- The frame source and per-effect overrides are global settings: profile switches and audio changes never alter them. All photosensitivity
   limits apply to frame copies exactly as to every other quad.
 "Copy diagnostics" copies version, OS, GPU name, display layout and recent log lines to the clipboard
 only when you press it.

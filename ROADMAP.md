@@ -190,8 +190,11 @@ docs/INTEGRATION_SESSION_B.md.
 
 ## Phase 7 — Optional capture-based distortion 🟡 (v0.13.0-beta.1)
 
-- ✅ Frame source for frame-based effects: Procedural / Custom image / Live screen, global setting, per-effect
-  "Procedural" override, shared shader path (`FrameSource` in overlay.hlsl, reference math in `FrameSourceMath`).
+- ✅ Frame source for frame-based effects: Procedural / Custom image / Live screen, global setting, shared shader
+  path (`FrameSource` in overlay.hlsl, reference math in `FrameSourceMath`).
+- ✅ Global frame source (v0.13.0-beta.2): Live Screen preferred by default (capture still needs consent), one Global
+  Frame Source panel, Choose Global Image, Apply to All Frame Effects, per-effect overrides (Advanced) stored globally,
+  live screen and image bound together, schema-6 migration that keeps saved choices.
 - ✅ Custom image: WIC decode (PNG/JPG/WebP/BMP, alpha kept), fit/fill/stretch, crop, zoom, opacity, background,
   missing/damaged-file handling, 4096 px bound; also shown in the in-app monitor.
 - ✅ Live screen: explicit consent, Windows Graphics Capture per display or via the system picker, overlays excluded

@@ -69,9 +69,12 @@ own single-instance lock, so QA runs work while the user's copy is open.
   scheduler is `AutoSandevistanScheduler` (session running and unpaused only).
 - Effect defaults: every effect is eligible (`DefaultEnabled` true). Fresh installs/Reset everything use the Full
   Spectrum creative profile (`CreativeProfiles.FreshInstall`); never change the official presets' selections for it.
-- Frame source (`Global.FrameSource`, global, never profile/audio): Procedural / CustomImage / LiveScreen. Frame
-  effects put their source rectangle in `Color2` (see `FrameSourceMath.Color2IsSourceRect`) and sample
-  `FrameSource()` in the shader; `FrameSourceParameter` is the per-effect opt-out. Live capture needs `LiveConsent`,
+- Frame source (`Global.FrameSource`, global, never profile/audio): LiveScreen (default preference) / CustomImage /
+  Procedural, plus per-effect `Overrides` (no entry = inherit). Effects opt in with `EffectMetadata.UsesFrameSource`;
+  the engine resolves `ResolvedEffectConfig.FrameSource`; quads carry `FrameSourceParameter.ShaderFlag` in Params.W
+  (2/3/4), put their source rectangle in `Color2` (see `FrameSourceMath.Color2IsSourceRect`) and sample `FrameSource()`
+  in the shader (live at t1, image at t2, both may be bound). The consent dialog appears only in interactive runs
+  (`FrameSourceService.PromptForConsent`; never in QA modes, over games or from hotkeys). Live capture needs `LiveConsent`,
   runs only in `FrameSourceRuntime` on the render thread (GPU-only history), and is refused unless every overlay
   window is excluded from capture. Never read capture frames back to the CPU or save them.
 - Graphics quality is not intensity: effects scale element counts with `ctx.Quality` (render detail) and
@@ -91,7 +94,7 @@ own single-instance lock, so QA runs work while the user's copy is open.
 
 ## Release
 
-- Version lives in `Directory.Build.props` (`0.13.0-beta.1`). Package: `./scripts/publish.ps1` → `artifacts/release`
+- Version lives in `Directory.Build.props` (`0.13.0-beta.2`). Package: `./scripts/publish.ps1` → `artifacts/release`
   (single-file exe + `audio/` folder, zipped, SHA-256). Verify a package with `--selftest` and, with approval
   (draws on screen ~1.5 min), `--release-check` — both need `CYBERPSYCHOSIS_HOME` set.
 - UI modes: `GlobalSettings.General.AdvancedMode` only changes visibility (`PageViewModel.IsAdvanced`,
