@@ -29,9 +29,10 @@ fullscreen Direct3D apps and presentation mode.
 |---|---|---|
 | Emergency hotkey | anywhere | Default Ctrl+Alt+Shift+F12. Fallbacks if taken: …+F11, …+End, …+Pause. Configurable in Settings. Runs on its own thread. |
 | Tray → EMERGENCY STOP | tray icon | Same path as the hotkey. |
-| ■ STOP | title bar (visible on every page while active) | |
-| STOP EFFECTS | dashboard and navigation rail | |
-| Session duration (auto-stop) | Dashboard / Settings | Default 2 h; 15 min–4 h presets, custom 1 min–24 h, or unlimited. Counts running time only (pauses excluded). Unlimited disables only the auto-stop: emergency stop, pause, flash/opacity caps and resource limits stay active. |
+| Emergency stop button | status bar (every page) and Dashboard | Same path as the hotkey; always visible. |
+| Stop | status bar (visible on every page while active) | |
+| STOP EFFECTS | Dashboard and sidebar | |
+| Session duration (auto-stop) | Dashboard / Settings › Session | Default 2 h; 15 min–4 h presets, custom 1 min–24 h, or unlimited. Counts running time only (pauses excluded). Unlimited disables only the auto-stop: emergency stop, pause, flash/opacity caps and resource limits stay active. |
 | Exit | tray menu, or closing the window with "close to tray" off | Stops and saves first. |
 
 Emergency stop removes all instances and destroys every overlay window. If the render thread does not

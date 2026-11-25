@@ -16,8 +16,9 @@ STOP
   - Pause / resume: Ctrl+Alt+Shift+F10.
 
 SETTINGS
-  - Simple Mode shows the essentials. Turn on ADVANCED SETTINGS (top of the sidebar) for individual effects,
-    timelines, episodes, Sandevistan, rendering and detailed audio. Switching modes never resets anything.
+  - Six sections: Dashboard, Effects, Profiles, Studio, Audio, Settings (Ctrl+1 ... Ctrl+6).
+  - Simple Mode shows the essentials. Switch to Advanced (bottom of the sidebar) for every effect parameter,
+    episode authoring, automation, detailed audio and diagnostics. Switching modes never resets anything.
   - Settings and profiles are saved in %APPDATA%\Cyberpsychosis. Effects never start by themselves.
 
 AUDIO (off by default — AUDIO page)

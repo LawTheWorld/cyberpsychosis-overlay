@@ -61,7 +61,7 @@ real hardware and eyes. Record date, build, GPU, display layout and results.
    Check: anti-aliased cracks, no blocky pixelation at quality 100, click-through still works, stop clears instantly.
 2. Episode Studio: NEW → drag keyframes/events with the mouse, undo/redo, PREVIEW, LOOP PREVIEW, STABILISE; delete an
    episode used by a timeline event (event is skipped and reported).
-3. Gaming Mode: enable auto-switch, run a borderless-fullscreen game or video player, confirm RULES ACTIVE, lower
+3. Game mode (Settings › Display, Advanced Mode): enable auto-switch, run a borderless-fullscreen game or video player, confirm RULES ACTIVE, lower
    intensity, no screen-wide effects, FPS cap override in Performance metrics, quiet audio; alt-tab back → released.
 4. Sandevistan page: ENGAGE / END NOW / cooldown readout; change and apply the hotkey; disabled hotkey stays unregistered.
-5. Graphics Quality at 125 / 150 / 200 % DPI: layout, meters, tier buttons.
+5. Graphics quality (Settings › Performance) at 125 / 150 / 200 % DPI: layout, meters, tier buttons.
