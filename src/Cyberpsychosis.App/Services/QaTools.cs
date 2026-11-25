@@ -280,10 +280,23 @@ public static class QaTools
         var hits = effects.View.Cast<object>().Count();
         Check("search filters cards", hits >= 1 && hits < allCards);
         effects.Search = "";
-        effects.SelectedCategory = effects.Categories.First(c => c.Category == EffectCategory.ScreenDistortion);
-        Check("category filter works", effects.View.Cast<EffectCardViewModel>().All(c => c.Metadata.Category == EffectCategory.ScreenDistortion));
-        effects.SelectedCategory = effects.Categories[0];
-        Check("six categories + all exposed", effects.Categories.Count == 7);
+        effects.SelectedGroup = effects.Groups.First(g => g.Group == EffectGroup.TemporalDistortion);
+        Check("group filter works", effects.View.Cast<EffectCardViewModel>().Any() && effects.View.Cast<EffectCardViewModel>().All(c => c.Group == EffectGroup.TemporalDistortion));
+        effects.SelectedGroup = effects.Groups[0];
+        Check("five display groups + all exposed, every effect listed once", effects.Groups.Count == 6 && effects.Groups.Skip(1).Sum(g => g.Count) == effects.Cards.Count);
+        var favCard = effects.Cards.First(c => c.Id == "sandevistan");
+        var favBefore = favCard.IsFavorite;
+        favCard.IsFavorite = true;
+        effects.SelectedStatus = effects.StatusOptions.First(s => s.Value == EffectStatusFilter.Favorites);
+        Check("favourites filter shows pinned effects and stores them globally",
+            effects.View.Cast<EffectCardViewModel>().Contains(favCard) && host.Settings.Global.General.FavoriteEffects.Contains("sandevistan"));
+        effects.SelectedStatus = effects.StatusOptions.First(s => s.Value == EffectStatusFilter.Disabled);
+        Check("disabled filter shows only disabled effects", effects.View.Cast<EffectCardViewModel>().All(c => !c.Enabled));
+        effects.SelectedStatus = effects.StatusOptions[0];
+        favCard.IsFavorite = favBefore;
+        Check("every effect exposes an inline strength control", effects.Cards.All(c => c.HasStrength));
+        effects.Selected = effects.Cards.First(c => c.Id == "rgb-desync");
+        Check("selecting an effect shows it in the in-app monitor", effects.Monitor.EffectId == "rgb-desync");
 
         // Presets: apply a built-in, then save/reload a user profile.
         var profiles = (ProfilesViewModel)vm.Nav.First(n => n.Key == "profiles").Page;

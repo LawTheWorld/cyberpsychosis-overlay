@@ -150,9 +150,15 @@
                     <ScrollViewer x:Name="PageScroller" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" Padding="24,16,16,24" Focusable="False">
                         <ScrollViewer.Style><Style TargetType="ScrollViewer">
                             <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
-                            <Style.Triggers><DataTrigger Binding="{Binding SelectedNav.Key}" Value="profiles">
-                                <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
-                            </DataTrigger></Style.Triggers>
+                            <Style.Triggers>
+                                <!-- Pages with their own list scrolling fill the viewport instead (one scroll owner per page). -->
+                                <DataTrigger Binding="{Binding SelectedNav.Key}" Value="profiles">
+                                    <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SelectedNav.Key}" Value="effects">
+                                    <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                                </DataTrigger>
+                            </Style.Triggers>
                         </Style></ScrollViewer.Style>
                         <ContentControl Content="{Binding CurrentPage}" Focusable="False"/>
                     </ScrollViewer>

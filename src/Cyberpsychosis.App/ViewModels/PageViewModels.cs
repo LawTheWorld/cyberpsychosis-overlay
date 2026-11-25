@@ -768,7 +768,10 @@ public sealed partial class DisplaysViewModel : PageViewModel
         set { Host.Settings.Global.Display.TrackWindows = value; Host.OnGlobalChanged(); OnPropertyChanged(); }
     }
 
-    public IReadOnlyList<PaletteOption> Palettes { get; } =
+    public IReadOnlyList<PaletteOption> Palettes => PaletteOptions;
+
+    /// <summary>Colour palettes shared by the Effects library (where they are applied) and this page.</summary>
+    public static IReadOnlyList<PaletteOption> PaletteOptions { get; } =
     [
         new("Crimson / Cyan (default)", "#FF2A4D", "#29F3FF"),
         new("Arterial", "#FF1E3C", "#7A0018"),
@@ -792,14 +795,20 @@ public sealed partial class DisplaysViewModel : PageViewModel
     [RelayCommand]
     private void ApplyPalette(PaletteOption p)
     {
-        foreach (var (id, s) in Host.Settings.Experience.Effects)
+        ApplyPaletteTo(Host, p);
+        Status = $"Applied '{p.Name}' to all effects. Individual colours can still be changed in the Effects library.";
+    }
+
+    /// <summary>Writes a palette into the primary/secondary colours of every effect in the visual profile.</summary>
+    public static void ApplyPaletteTo(ApplicationHost host, PaletteOption p)
+    {
+        foreach (var (id, s) in host.Settings.Experience.Effects)
         {
-            var meta = Host.Registry.Find(id)?.Metadata;
+            var meta = host.Registry.Find(id)?.Metadata;
             if (meta?.Find(ParamKeys.PrimaryColor) is not null) s.Colors[ParamKeys.PrimaryColor] = p.Primary;
             if (meta?.Find(ParamKeys.SecondaryColor) is not null) s.Colors[ParamKeys.SecondaryColor] = p.Secondary;
         }
-        Host.OnExperienceChanged();
-        Status = $"Applied '{p.Name}' to all effects. Individual colours can still be changed in the Effects Library.";
+        host.OnExperienceChanged();
     }
 
     public override void OnNavigatedTo() { RefreshMonitors(); base.OnNavigatedTo(); }

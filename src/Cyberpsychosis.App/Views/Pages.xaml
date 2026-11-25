@@ -170,51 +170,87 @@
         </Grid>
     </DataTemplate>
 
-    <!-- ===================================================== EFFECT CARD -->
+    <!-- ===================================================== EFFECT CARD (detail inspector; also the Sandevistan tab) -->
+    <Style x:Key="Toggle.Star" TargetType="ToggleButton">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="ToolTip" Value="Favourite: pin this effect to the Favourites filter"/>
+        <Setter Property="AutomationProperties.Name" Value="Favourite"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid Background="Transparent">
+                        <TextBlock x:Name="g" Text="&#xE734;" Style="{StaticResource T.Icon}" FontSize="14" Foreground="{StaticResource B.TextFaint}" HorizontalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="g" Property="Foreground" Value="{StaticResource B.Text}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="g" Property="Text" Value="&#xE735;"/>
+                            <Setter TargetName="g" Property="Foreground" Value="{StaticResource B.Amber}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <DataTemplate DataType="{x:Type vm:EffectCardViewModel}">
-        <c:ChamferBorder x:Name="card" Style="{StaticResource Panel}" Width="500" Margin="0,0,14,14" Padding="18,14">
+        <c:ChamferBorder x:Name="card" Style="{StaticResource Panel}" Padding="20,16">
             <StackPanel>
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Border Background="{StaticResource B.CrimsonDeep}" BorderBrush="{StaticResource B.CrimsonDim}" BorderThickness="1" Padding="6,2" VerticalAlignment="Top" Margin="0,3,10,0">
-                        <TextBlock Text="{Binding Code}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.Crimson}"/>
-                    </Border>
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource T.Base}" FontFamily="{StaticResource F.Display}" FontSize="20" FontWeight="SemiBold"/>
-                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" Margin="0,2,0,0">
-                            <Run Text="{Binding CategoryName, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Tags, Mode=OneWay}"/>
-                        </TextBlock>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource T.Heading}" FontSize="21" Margin="0" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding MetaLine}" Style="{StaticResource T.Meta}" Margin="0,2,0,0"/>
                     </StackPanel>
-                    <CheckBox Grid.Column="2" IsChecked="{Binding Enabled}" VerticalAlignment="Top" Margin="0,4,0,0" ToolTip="Enable or disable this effect for sessions"/>
+                    <ToggleButton Grid.Column="1" Style="{StaticResource Toggle.Star}" IsChecked="{Binding IsFavorite}" VerticalAlignment="Top" Margin="0,0,8,0"/>
+                    <CheckBox Grid.Column="2" IsChecked="{Binding Enabled}" Content="Enabled" VerticalAlignment="Top" Margin="0,3,0,0"
+                              AutomationProperties.Name="Effect enabled" ToolTip="Include this effect in sessions (saved with the visual profile)"/>
                 </Grid>
-                <TextBlock Text="{Binding Description}" Style="{StaticResource T.Body}" Margin="0,10,0,8"/>
-                <ItemsControl ItemsSource="{Binding BasicParameters}"/>
-                <TextBlock Text="{Binding EffectiveText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.CyanDim}" Margin="0,6,0,10"/>
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="▶  PREVIEW" Style="{StaticResource Btn.Cyan}" Command="{Binding PreviewCommand}" ToolTip="Show this effect now on the preview display, using its current settings (ignores master intensity)."/>
-                    <Button Content="■  STOP PREVIEW" Style="{StaticResource Btn.Ghost}" Margin="8,0,0,0" Command="{Binding StopPreviewCommand}"/>
-                    <Button Content="◉ WATCH" Style="{StaticResource Btn.Ghost}" Margin="8,0,0,0" Command="{Binding WatchCommand}" ToolTip="Loop this effect in the in-app monitor only (nothing is drawn on your desktop)."/>
-                    <Button Content="RESET" Style="{StaticResource Btn.Ghost}" Margin="8,0,0,0" Command="{Binding ResetCommand}" ToolTip="Restore this effect's default settings"/>
-                    <TextBlock Text="● PREVIEWING" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.Cyan}" VerticalAlignment="Center" Margin="12,0,0,0"
-                               Visibility="{Binding IsPreviewing, Converter={StaticResource BoolVis}}"/>
+                <TextBlock Text="{Binding Description}" Style="{StaticResource T.Body}" Margin="0,10,0,10"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <Button Style="{StaticResource Btn.Cyan}" Command="{Binding TogglePreviewCommand}" MinWidth="130" AutomationProperties.Name="{Binding PreviewLabel}"
+                            ToolTip="Show this effect on the preview display with its own settings (master intensity is ignored). Click again to stop.">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding PreviewGlyph}" Style="{StaticResource T.Icon}" FontSize="12" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding PreviewLabel}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Content="Reset" Style="{StaticResource Btn.Ghost}" Margin="8,0,0,0" Command="{Binding ResetCommand}" ToolTip="Restore this effect's default settings"/>
                 </StackPanel>
-                <Expander Header="ADVANCED SETTINGS" Margin="0,14,0,0" IsExpanded="{Binding IsExpanded}">
-                    <ItemsControl ItemsSource="{Binding AdvancedParameters}"/>
+                <TextBlock Text="{Binding EffectiveText}" Style="{StaticResource T.Meta}" Foreground="{StaticResource B.CyanDim}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Tags}" Style="{StaticResource T.Caption}" Margin="0,0,0,8"/>
+                <Rectangle Height="1" Fill="{StaticResource B.Line}" Margin="0,0,0,10"/>
+                <!-- Simple Mode: strength only. Advanced Mode: every parameter. -->
+                <ContentControl x:Name="simpleStrength" Content="{Binding StrengthParameter}" Focusable="False"/>
+                <ItemsControl x:Name="basicParams" ItemsSource="{Binding BasicParameters}" Visibility="Collapsed" Focusable="False"/>
+                <Expander x:Name="advParams" Header="Advanced parameters" Margin="0,12,0,0" IsExpanded="{Binding IsExpanded}" Visibility="Collapsed">
+                    <ItemsControl ItemsSource="{Binding AdvancedParameters}" Focusable="False"/>
                 </Expander>
+                <TextBlock x:Name="moreHint" Style="{StaticResource T.Caption}" Margin="0,8,0,0"
+                           Text="Frequency, timing, colours and every other parameter are in Advanced Mode."/>
             </StackPanel>
         </c:ChamferBorder>
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding Enabled}" Value="True">
-                <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource B.CrimsonDim}"/>
                 <Setter TargetName="card" Property="AccentBrush" Value="{StaticResource B.Crimson}"/>
             </DataTrigger>
-            <DataTrigger Binding="{Binding Enabled}" Value="False">
-                <Setter TargetName="card" Property="Opacity" Value="0.72"/>
-                <Setter TargetName="card" Property="AccentBrush" Value="Transparent"/>
+            <DataTrigger Binding="{Binding IsAdvanced}" Value="True">
+                <Setter TargetName="simpleStrength" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="basicParams" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="advParams" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="moreHint" Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding HasAdvancedParameters}" Value="False">
+                <Setter TargetName="advParams" Property="Visibility" Value="Collapsed"/>
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
@@ -573,63 +609,205 @@
 
     <!-- ===================================================== EFFECTS LIBRARY -->
     <DataTemplate DataType="{x:Type vm:EffectsViewModel}">
-        <StackPanel>
-            <Grid Margin="0,0,0,14">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="14"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <c:ChamferBorder Style="{StaticResource Panel.Hot}" Padding="12,10">
-                    <StackPanel>
-                        <Grid Margin="0,0,0,8">
-                            <TextBlock Style="{StaticResource T.Section}" Margin="0"><Run Text="// IN-APP MONITOR  ·  "/><Run Text="{Binding MonitorTitle, Mode=OneWay}" Foreground="{StaticResource B.Text}"/></TextBlock>
-                            <TextBlock Text="● LIVE" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Cyan}" HorizontalAlignment="Right"/>
-                        </Grid>
-                        <Border BorderBrush="{StaticResource B.Line}" BorderThickness="1" Width="482" Height="272" Background="{StaticResource B.Void}">
-                            <Image Source="{Binding MonitorBitmap}" Width="480" Height="270"/>
-                        </Border>
-                        <TextBlock Text="{Binding MonitorError}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Amber}" Visibility="{Binding MonitorError, Converter={StaticResource StrVis}}" Margin="0,6,0,0" MaxWidth="480"/>
-                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" Margin="0,8,0,0" TextWrapping="Wrap" MaxWidth="480"
-                                   Text="Same engine and GPU shader as the overlay, rendered offscreen over a synthetic desktop. WATCH loops an effect here only; PREVIEW also shows it on your display."/>
-                    </StackPanel>
-                </c:ChamferBorder>
-                <StackPanel Grid.Column="2">
-                    <Grid Margin="0,0,0,12">
-                        <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Height="32" Padding="30,6,8,6"/>
-                        <TextBlock Text="⌕" FontSize="16" Foreground="{StaticResource B.Crimson}" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                    </Grid>
-                    <TextBlock Text="PREVIEW DISPLAY" Style="{StaticResource T.Label}" Margin="0,0,0,6"/>
-                    <ComboBox ItemsSource="{Binding PreviewMonitors}" SelectedItem="{Binding SelectedPreviewMonitor}" DisplayMemberPath="Label" Margin="0,0,0,12"/>
-                    <WrapPanel>
-                        <Button Content="■ STOP ALL PREVIEWS" Style="{StaticResource Btn.Primary}" Command="{Binding StopPreviewCommand}" Margin="0,0,6,6"/>
-                        <Button Content="ENABLE ALL" Style="{StaticResource Btn.Ghost}" Command="{Binding EnableAllCommand}" Margin="0,0,6,6"/>
-                        <Button Content="DISABLE ALL" Style="{StaticResource Btn.Ghost}" Command="{Binding DisableAllCommand}" Margin="0,0,6,6"/>
-                        <Button Content="RESET ALL" Style="{StaticResource Btn.Ghost}" Command="{Binding ResetAllCommand}" Margin="0,0,6,6"/>
-                    </WrapPanel>
-                    <TextBlock Style="{StaticResource T.Body}" Margin="0,8,0,0"
-                               Text="Previews use the effect's own strength (master intensity is ignored), end after the effect's duration, and work even for disabled effects. Large-area previews still respect the photosensitivity limits."/>
-                </StackPanel>
-            </Grid>
-            <Grid Margin="0,0,0,8">
-                <ListBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" ItemContainerStyle="{StaticResource ChipItem}" DisplayMemberPath="Label">
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel/>
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
+        <!-- The page owns its scrolling: the list and the inspector scroll independently (the shell scroller is off). -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="380"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="0.85*" MinWidth="330" MaxWidth="560"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ======== Library ======== -->
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Style="{StaticResource Input.Search}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding SearchHint}"
+                             AutomationProperties.Name="Search effects" Margin="0,0,10,0"/>
+                    <ListBox Grid.Column="1" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding SelectedStatus}" AutomationProperties.Name="Status filter"
+                             BorderBrush="{StaticResource B.Line}" BorderThickness="1" Background="{StaticResource B.Void}" Padding="2">
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Foreground" Value="{StaticResource B.TextMuted}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="bd" Background="Transparent" Padding="11,5">
+                                                <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{TemplateBinding Foreground}" FontFamily="{StaticResource F.Ui}"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource B.Text}"/></Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="bd" Property="Background" Value="{StaticResource B.Surface3}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                </Grid>
+                <ListBox Grid.Row="1" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}" ItemContainerStyle="{StaticResource ChipItem}" DisplayMemberPath="Label"
+                         AutomationProperties.Name="Effect groups" Margin="0,0,0,4">
+                    <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
                 </ListBox>
+                <Grid Grid.Row="2" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding CountsText}" Style="{StaticResource T.Meta}" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <ToggleButton x:Name="palBtn" Content="Colour palette ▾" Cursor="Hand" Margin="0,0,6,0" AutomationProperties.Name="Colour palette"
+                                      ToolTip="Apply a palette to the primary and secondary colours of every effect in this profile">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="b" Background="Transparent" BorderBrush="{StaticResource B.Line}" BorderThickness="1" Padding="10,5">
+                                        <ContentPresenter TextElement.Foreground="{StaticResource B.TextMuted}" TextElement.FontSize="12"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource B.TextFaint}"/></Trigger>
+                                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource B.Cyan}"/></Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <Popup IsOpen="{Binding IsChecked, ElementName=palBtn}" StaysOpen="False" PlacementTarget="{Binding ElementName=palBtn}" Placement="Bottom" AllowsTransparency="True">
+                            <Border Background="{StaticResource B.Surface2}" BorderBrush="{StaticResource B.LineBright}" BorderThickness="1" Padding="6" Margin="0,2,0,0">
+                                <ItemsControl ItemsSource="{Binding Palettes}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource Btn.Ghost}" BorderThickness="0" HorizontalContentAlignment="Left" Margin="0,1"
+                                                    Command="{Binding DataContext.ApplyPaletteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Width="14" Height="14" Background="{Binding Primary}"/>
+                                                    <Border Width="14" Height="14" Background="{Binding Secondary}" Margin="2,0,10,0"/>
+                                                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource B.Text}"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </Popup>
+                        <Button Content="Enable all" Style="{StaticResource Btn.Ghost}" Command="{Binding EnableAllCommand}" Margin="0,0,6,0" FontSize="12"/>
+                        <Button Content="Disable all" Style="{StaticResource Btn.Ghost}" Command="{Binding DisableAllCommand}" Margin="0,0,6,0" FontSize="12"/>
+                        <Button Content="Reset all" Style="{StaticResource Btn.Ghost}" Command="{Binding ResetAllCommand}" FontSize="12"/>
+                    </StackPanel>
+                </Grid>
+                <c:ChamferBorder Grid.Row="3" Style="{StaticResource Panel}" Padding="0,4">
+                    <Grid>
+                        <ListBox ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource RowItem}"
+                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel"
+                                 ScrollViewer.CanContentScroll="True" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Effects">
+                            <ListBox.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.HeaderTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Style="{StaticResource T.Section}" Margin="14,12,0,4"><Run Text="{Binding Name, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding ItemCount, Mode=OneWay}"/></TextBlock>
+                                        </DataTemplate>
+                                    </GroupStyle.HeaderTemplate>
+                                </GroupStyle>
+                            </ListBox.GroupStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid AutomationProperties.Name="{Binding Name}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="30"/>
+                                            <ColumnDefinition Width="46"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ToggleButton Style="{StaticResource Toggle.Star}" IsChecked="{Binding IsFavorite}" VerticalAlignment="Center"/>
+                                        <CheckBox Grid.Column="1" IsChecked="{Binding Enabled}" VerticalAlignment="Center" AutomationProperties.Name="Enabled"
+                                                  ToolTip="Include this effect in sessions"/>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <TextBlock x:Name="nm" Text="{Binding Name}" Style="{StaticResource T.Base}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding MetaLine}" Style="{StaticResource T.Meta}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <Grid Grid.Column="3" Width="150" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="{Binding HasStrength, Converter={StaticResource BoolVis}}"
+                                              ToolTip="Strength of this effect">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="40"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Slider Value="{Binding StrengthParameter.DisplayValue}" Minimum="{Binding StrengthParameter.DisplayMin}" Maximum="{Binding StrengthParameter.DisplayMax}"
+                                                    SmallChange="{Binding StrengthParameter.DisplayStep}" AutomationProperties.Name="Strength"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding StrengthParameter.ValueText}" Style="{StaticResource T.Value}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <Button Grid.Column="4" Style="{StaticResource Btn.Icon}" Content="{Binding PreviewGlyph}" Command="{Binding TogglePreviewCommand}"
+                                                ToolTip="{Binding PreviewLabel}" AutomationProperties.Name="{Binding PreviewLabel}"/>
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Enabled}" Value="False">
+                                            <Setter TargetName="nm" Property="Foreground" Value="{StaticResource B.TextMuted}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsPreviewing}" Value="True">
+                                            <Setter TargetName="nm" Property="Foreground" Value="{StaticResource B.Cyan}"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding EmptyMessage}" Style="{StaticResource T.Body}" Margin="16" Visibility="{Binding EmptyMessage, Converter={StaticResource StrVis}}"/>
+                    </Grid>
+                </c:ChamferBorder>
             </Grid>
-            <TextBlock Text="{Binding CountsText}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.TextFaint}" Margin="0,0,0,10"/>
-            <TextBlock Text="{Binding EmptyMessage}" Style="{StaticResource T.Body}" Visibility="{Binding EmptyMessage, Converter={StaticResource StrVis}}" Margin="0,8"/>
-            <ItemsControl ItemsSource="{Binding View}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
-        </StackPanel>
+
+            <!-- ======== Monitor + inspector ======== -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel Margin="0,0,4,0">
+                    <c:ChamferBorder Style="{StaticResource Card.Inset}" Padding="10" Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Style="{StaticResource T.Label}" FontSize="12"><Run Text="In-app monitor · "/><Run Text="{Binding MonitorTitle, Mode=OneWay}" Foreground="{StaticResource B.Text}"/></TextBlock>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Ellipse Style="{StaticResource Dot.Signal}" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Live" Style="{StaticResource T.Meta}" Foreground="{StaticResource B.Cyan}"/>
+                                </StackPanel>
+                            </Grid>
+                            <Border BorderBrush="{StaticResource B.Line}" BorderThickness="1" Background="{StaticResource B.Void}">
+                                <Viewbox Stretch="Uniform" MaxHeight="300">
+                                    <Image Source="{Binding MonitorBitmap}" Width="480" Height="270" AutomationProperties.Name="Effect preview monitor"/>
+                                </Viewbox>
+                            </Border>
+                            <TextBlock Text="{Binding MonitorError}" Style="{StaticResource T.Warning}" Visibility="{Binding MonitorError, Converter={StaticResource StrVis}}" Margin="0,6,0,0"/>
+                            <TextBlock Style="{StaticResource T.Caption}" Margin="0,8,0,0"
+                                       Text="Rendered by the real engine over a synthetic desktop: nothing is drawn on your screen until you press Preview."/>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Preview on" Style="{StaticResource T.Label}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding PreviewMonitors}" SelectedItem="{Binding SelectedPreviewMonitor}" DisplayMemberPath="Label"
+                                          AutomationProperties.Name="Preview display"/>
+                                <Button Grid.Column="2" Content="Stop all previews" Style="{StaticResource Btn.Primary}" Command="{Binding StopPreviewCommand}" Margin="8,0,0,0"/>
+                            </Grid>
+                        </StackPanel>
+                    </c:ChamferBorder>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource T.Success}" Margin="2,0,0,10" Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
+                    <ContentControl Content="{Binding Selected}" Focusable="False"/>
+                    <TextBlock Text="Select an effect in the library to tune it." Style="{StaticResource T.Body}" Margin="2,8,0,0"
+                               Visibility="{Binding HasSelection, Converter={StaticResource InvBoolVis}}"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </DataTemplate>
 
     <!-- ===================================================== INSTABILITY -->

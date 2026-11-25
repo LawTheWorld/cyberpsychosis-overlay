@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Cyberpsychosis.App.Services;
 using Cyberpsychosis.Core.Effects;
 using Cyberpsychosis.Core.Model;
+using Cyberpsychosis.Effects.Library;
 using Cyberpsychosis.Platform.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -127,16 +128,19 @@ public sealed partial class EffectCardViewModel : ObservableObject
     private readonly ApplicationHost _host;
     private readonly EffectsViewModel _page;
 
-    public EffectCardViewModel(ApplicationHost host, EffectsViewModel page, EffectMetadata meta)
+    public EffectCardViewModel(ApplicationHost host, EffectsViewModel page, EffectMetadata meta, int order)
     {
         _host = host;
         _page = page;
         Metadata = meta;
+        Order = order;
+        Group = EffectLibraryGroups.GroupOf(meta.Id);
         foreach (var p in meta.Parameters)
         {
             var vm = new ParameterViewModel(this, p);
             (p.Advanced ? AdvancedParameters : BasicParameters).Add(vm);
         }
+        StrengthParameter = BasicParameters.Concat(AdvancedParameters).FirstOrDefault(p => p.Descriptor.Key == ParamKeys.Strength);
     }
 
     public EffectMetadata Metadata { get; }
@@ -155,10 +159,23 @@ public sealed partial class EffectCardViewModel : ObservableObject
     public string Code => Metadata.Code;
     public string Description => Metadata.Description;
     public string CategoryName => Metadata.Category.DisplayName();
+    /// <summary>Registry order (keeps the library stable inside a group).</summary>
+    public int Order { get; }
+    public EffectGroup Group { get; }
+    public int GroupOrder => (int)Group;
+    public string GroupName => Group.DisplayName();
     public bool ScreenWide => Metadata.ScreenWide;
-    public string Tags => (Metadata.ScreenWide ? "SCREEN-WIDE · " : "") + (Metadata.MinInstability > 0 ? $"INSTABILITY ≥ {Metadata.MinInstability:0}" : "ANY INSTABILITY");
+    public string Tags => (Metadata.ScreenWide ? "Screen-wide · " : "") + (Metadata.MinInstability > 0 ? $"instability ≥ {Metadata.MinInstability:0}" : "any instability");
+    public string MetaLine => $"{Code} · {GroupName}" + (Metadata.ScreenWide ? " · screen-wide" : "");
     public ObservableCollection<ParameterViewModel> BasicParameters { get; } = new();
     public ObservableCollection<ParameterViewModel> AdvancedParameters { get; } = new();
+    public bool HasAdvancedParameters => AdvancedParameters.Count > 0;
+    /// <summary>The effect's strength parameter (shown inline in the library row).</summary>
+    public ParameterViewModel? StrengthParameter { get; }
+    public bool HasStrength => StrengthParameter is not null;
+    /// <summary>Simple Mode shows strength only; Advanced Mode every parameter (visibility only).</summary>
+    public bool IsAdvanced => _host.Settings.Global.General.AdvancedMode;
+    public void NotifyModeChanged() => OnPropertyChanged(nameof(IsAdvanced));
 
     public bool Enabled
     {
@@ -174,20 +191,40 @@ public sealed partial class EffectCardViewModel : ObservableObject
         }
     }
 
+    /// <summary>Favourite effects are a UI preference (global, not part of the visual profile).</summary>
+    public bool IsFavorite
+    {
+        get => _host.Settings.Global.General.FavoriteEffects.Contains(Id);
+        set
+        {
+            var list = _host.Settings.Global.General.FavoriteEffects;
+            if (value == list.Contains(Id)) return;
+            if (value) list.Add(Id); else list.RemoveAll(i => i == Id);
+            _host.OnGlobalChanged();
+            OnPropertyChanged();
+            _page.NotifyCountsChanged();
+        }
+    }
+
     public string EffectiveText
     {
         get
         {
-            if (!Enabled) return "DISABLED — will not appear in sessions (preview still works)";
+            if (!Enabled) return "Disabled — does not appear in sessions (preview still works)";
             var configured = Metadata.GetValue(Settings, ParamKeys.Strength);
             var master = _host.Settings.Experience.MasterIntensity;
             var eff = EffectMath.EffectiveStrength(true, configured, master);
-            return $"EFFECTIVE {eff * 100:0}%  =  {configured * 100:0}% × MASTER {master * 100:0}%";
+            return $"On screen {eff * 100:0}%  =  {configured * 100:0}% strength × {master * 100:0}% intensity";
         }
     }
 
-    [ObservableProperty] private bool _isPreviewing;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreviewLabel), nameof(PreviewGlyph))]
+    private bool _isPreviewing;
     [ObservableProperty] private bool _isExpanded;
+
+    public string PreviewLabel => IsPreviewing ? "Stop preview" : "Preview";
+    public string PreviewGlyph => IsPreviewing ? "" : "";
 
     internal void OnParameterChanged(string key)
     {
@@ -200,6 +237,14 @@ public sealed partial class EffectCardViewModel : ObservableObject
     {
         _host.Preview(Id);
         _page.Watch(Id);
+    }
+
+    /// <summary>Preview ↔ Stop preview on one button.</summary>
+    [RelayCommand]
+    private void TogglePreview()
+    {
+        if (IsPreviewing) { _host.StopPreview(); IsPreviewing = false; }
+        else { Preview(); IsPreviewing = true; }
     }
 
     [RelayCommand]
@@ -222,40 +267,49 @@ public sealed partial class EffectCardViewModel : ObservableObject
         foreach (var p in BasicParameters) p.NotifyAll();
         foreach (var p in AdvancedParameters) p.NotifyAll();
         OnPropertyChanged(nameof(Enabled));
+        OnPropertyChanged(nameof(IsFavorite));
         OnPropertyChanged(nameof(EffectiveText));
     }
 }
 
-public sealed record CategoryFilter(EffectCategory? Category, string Name, int Count)
+public sealed record GroupFilter(EffectGroup? Group, string Name, int Count)
 {
-    public string Label => Count >= 0 ? $"{Name.ToUpperInvariant()}  {Count}" : Name.ToUpperInvariant();
+    public string Label => $"{Name}  {Count}";
 }
+
+public sealed record StatusChoice(EffectStatusFilter Value, string Label);
 
 public sealed record MonitorChoice(string DeviceName, string Label);
 
 public sealed partial class EffectsViewModel : PageViewModel
 {
-    private readonly ICollectionView _view;
+    private readonly ListCollectionView _view;
 
     public EffectsViewModel(ApplicationHost host) : base(host)
     {
-        foreach (var def in host.Registry.All) Cards.Add(new EffectCardViewModel(host, this, def.Metadata));
-        _view = CollectionViewSource.GetDefaultView(Cards);
+        var order = 0;
+        foreach (var def in host.Registry.All) Cards.Add(new EffectCardViewModel(host, this, def.Metadata, order++));
+        _view = (ListCollectionView)CollectionViewSource.GetDefaultView(Cards);
         _view.Filter = o => o is EffectCardViewModel c && Matches(c);
-        Categories = BuildCategories();
-        _selectedCategory = Categories[0];
+        _view.SortDescriptions.Add(new SortDescription(nameof(EffectCardViewModel.GroupOrder), ListSortDirection.Ascending));
+        _view.SortDescriptions.Add(new SortDescription(nameof(EffectCardViewModel.Order), ListSortDirection.Ascending));
+        _view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(EffectCardViewModel.GroupName)));
+        Groups = BuildGroups();
+        _selectedGroup = Groups[0];
+        _selectedStatus = StatusOptions[0];
         RefreshMonitors();
         Monitor = new EffectMonitorService(System.Windows.Application.Current.Dispatcher, host.Registry, host.Engine.Config);
         host.ConfigPublished += Monitor.Publish;
         Monitor.Quality = Cyberpsychosis.Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance);
         host.ConfigPublished += _ => Monitor.Quality = Cyberpsychosis.Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance);
         Monitor.StateChanged += () => { OnPropertyChanged(nameof(MonitorTitle)); OnPropertyChanged(nameof(MonitorError)); };
-        if (Cards.Count > 0) Watch(Cards[0].Id);
+        _selected = _view.Cast<EffectCardViewModel>().FirstOrDefault();
+        if (_selected is not null) Watch(_selected.Id);
     }
 
     public EffectMonitorService Monitor { get; }
     public System.Windows.Media.Imaging.WriteableBitmap MonitorBitmap => Monitor.Bitmap;
-    public string MonitorTitle => Monitor.EffectId is { } id ? (Host.Registry.Find(id)?.Metadata.Name ?? id).ToUpperInvariant() : "—";
+    public string MonitorTitle => Monitor.EffectId is { } id ? (Host.Registry.Find(id)?.Metadata.Name ?? id) : "—";
     public string? MonitorError => Monitor.Error;
     private bool _pageVisible;
     private bool _windowVisible = true;
@@ -278,33 +332,54 @@ public sealed partial class EffectsViewModel : PageViewModel
         Monitor.SetVisible(false);
     }
 
-    public override string Title => "EFFECTS LIBRARY";
-    public override string Subtitle => "Every effect, its strength, timing and colours. Changes apply to the running engine immediately.";
+    public override string Title => "EFFECTS";
+    public override string Subtitle => "Every visual effect in one library. Pick one to preview it in the monitor and tune it; changes apply to the running engine immediately.";
 
     public ObservableCollection<EffectCardViewModel> Cards { get; } = new();
     public ICollectionView View => _view;
-    public IReadOnlyList<CategoryFilter> Categories { get; }
+    public IReadOnlyList<GroupFilter> Groups { get; }
+    public IReadOnlyList<StatusChoice> StatusOptions { get; } =
+    [
+        new(EffectStatusFilter.All, "All"),
+        new(EffectStatusFilter.Enabled, "Enabled"),
+        new(EffectStatusFilter.Disabled, "Disabled"),
+        new(EffectStatusFilter.Favorites, "Favourites"),
+    ];
     public ObservableCollection<MonitorChoice> PreviewMonitors { get; } = new();
 
     [ObservableProperty] private string _search = "";
-    [ObservableProperty] private CategoryFilter _selectedCategory;
+    [ObservableProperty] private GroupFilter _selectedGroup;
+    [ObservableProperty] private StatusChoice _selectedStatus;
+    [ObservableProperty] private EffectCardViewModel? _selected;
 
-    partial void OnSearchChanged(string value) { _view.Refresh(); OnPropertyChanged(nameof(EmptyMessage)); }
-    partial void OnSelectedCategoryChanged(CategoryFilter value) { _view.Refresh(); OnPropertyChanged(nameof(EmptyMessage)); }
+    partial void OnSearchChanged(string value) => RefreshFilter();
+    partial void OnSelectedGroupChanged(GroupFilter value) => RefreshFilter();
+    partial void OnSelectedStatusChanged(StatusChoice value) => RefreshFilter();
+    partial void OnSelectedChanged(EffectCardViewModel? value) { if (value is not null) Watch(value.Id); OnPropertyChanged(nameof(HasSelection)); }
+    public bool HasSelection => Selected is not null;
+
+    private void RefreshFilter()
+    {
+        _view.Refresh();
+        OnPropertyChanged(nameof(EmptyMessage));
+        OnPropertyChanged(nameof(CountsText));
+    }
 
     public string EmptyMessage
     {
         get
         {
             if (Cards.Any(Matches)) return "";
-            if (SelectedCategory.Category is not null && SelectedCategory.Count == 0)
-                return $"No {SelectedCategory.Name} effects are implemented yet. They are scheduled in ROADMAP.md.";
-            return "No effects match the search.";
+            if (SelectedStatus.Value == EffectStatusFilter.Favorites && Cards.All(c => !c.IsFavorite))
+                return "No favourites yet. Click the star on any effect to pin it here.";
+            return "No effects match. Clear the search or choose another group or filter.";
         }
     }
 
     public int EnabledCount => Cards.Count(c => c.Enabled);
-    public string CountsText => $"{EnabledCount} OF {Cards.Count} ENABLED";
+    public int ShownCount => Cards.Count(Matches);
+    public string CountsText => $"{EnabledCount} of {Cards.Count} enabled · {ShownCount} shown";
+    public string SearchHint => $"Search {Cards.Count} effects by name, code or description";
 
     public MonitorChoice? SelectedPreviewMonitor
     {
@@ -318,20 +393,17 @@ public sealed partial class EffectsViewModel : PageViewModel
         }
     }
 
-    private bool Matches(EffectCardViewModel c)
-    {
-        if (SelectedCategory?.Category is { } cat && c.Metadata.Category != cat) return false;
-        if (string.IsNullOrWhiteSpace(Search)) return true;
-        var s = Search.Trim();
-        return c.Name.Contains(s, StringComparison.OrdinalIgnoreCase) || c.Description.Contains(s, StringComparison.OrdinalIgnoreCase)
-               || c.Code.Contains(s, StringComparison.OrdinalIgnoreCase) || c.CategoryName.Contains(s, StringComparison.OrdinalIgnoreCase);
-    }
+    private bool Matches(EffectCardViewModel c) =>
+        EffectLibraryGroups.Matches(c.Id, c.Name, c.Code, c.Description, c.Enabled, c.IsFavorite, Search, SelectedGroup?.Group, SelectedStatus?.Value ?? EffectStatusFilter.All);
 
-    private IReadOnlyList<CategoryFilter> BuildCategories()
+    private IReadOnlyList<GroupFilter> BuildGroups()
     {
-        var list = new List<CategoryFilter> { new(null, "All", Cards.Count) };
-        foreach (var cat in Enum.GetValues<EffectCategory>())
-            list.Add(new CategoryFilter(cat, cat.DisplayName(), Cards.Count(c => c.Metadata.Category == cat)));
+        var list = new List<GroupFilter> { new(null, "All", Cards.Count) };
+        foreach (var g in Enum.GetValues<EffectGroup>())
+        {
+            var count = Cards.Count(c => c.Group == g);
+            if (g != EffectGroup.Other || count > 0) list.Add(new GroupFilter(g, g.DisplayName(), count));
+        }
         return list;
     }
 
@@ -339,6 +411,21 @@ public sealed partial class EffectsViewModel : PageViewModel
     {
         OnPropertyChanged(nameof(EnabledCount));
         OnPropertyChanged(nameof(CountsText));
+        // A status filter depends on enabled/favourite, so membership may have changed.
+        if (SelectedStatus.Value != EffectStatusFilter.All) RefreshFilter();
+    }
+
+    // ---- Colour palettes (they rewrite every effect's colours in the visual profile)
+    public IReadOnlyList<PaletteOption> Palettes { get; } = DisplaysViewModel.PaletteOptions;
+    [ObservableProperty] private string _status = "";
+
+    [RelayCommand]
+    private void ApplyPalette(PaletteOption? p)
+    {
+        if (p is null) return;
+        DisplaysViewModel.ApplyPaletteTo(Host, p);
+        foreach (var c in Cards) c.RefreshAll();
+        Status = $"Applied the {p.Name} palette to every effect in this profile.";
     }
 
     [RelayCommand]
@@ -351,19 +438,25 @@ public sealed partial class EffectsViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private void StopPreview() => Host.StopPreview();
+    private void StopPreview()
+    {
+        Host.StopPreview();
+        foreach (var c in Cards) c.IsPreviewing = false;
+    }
 
     [RelayCommand]
-    private void EnableAll() { foreach (var c in Cards) c.Enabled = true; }
+    private void EnableAll() { foreach (var c in Cards) c.Enabled = true; Status = "Every effect is enabled in this profile."; }
 
     [RelayCommand]
-    private void DisableAll() { foreach (var c in Cards) c.Enabled = false; }
+    private void DisableAll() { foreach (var c in Cards) c.Enabled = false; Status = "Every effect is disabled in this profile."; }
 
     [RelayCommand]
     private void ResetAll()
     {
-        if (!Dialogs.Confirm("Reset all effects", "Restore every effect to its default settings? Master intensity, instability and global settings are not changed.", "RESET ALL", true)) return;
+        if (!Dialogs.Confirm("Reset all effects", "Restore every effect to its default settings? Master intensity, instability and global settings are not changed.", "Reset all", true)) return;
         Host.ResetAllEffects();
+        foreach (var c in Cards) c.RefreshAll();
+        Status = "Every effect is back to its default settings.";
     }
 
     public override void Refresh()
@@ -385,5 +478,11 @@ public sealed partial class EffectsViewModel : PageViewModel
     {
         foreach (var c in Cards) c.RefreshAll();
         NotifyCountsChanged();
+    }
+
+    public override void OnModeChanged()
+    {
+        base.OnModeChanged();
+        foreach (var c in Cards) c.NotifyModeChanged();
     }
 }

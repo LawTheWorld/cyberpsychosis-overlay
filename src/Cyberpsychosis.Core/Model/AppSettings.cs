@@ -415,5 +415,7 @@ public sealed class GeneralSettings
     /// installs). Never changes the configuration itself — hidden settings keep their values and keep working.
     /// </summary>
     public bool AdvancedMode { get; set; }
+    /// <summary>UI only: effect ids pinned as favourites in the Effects library (global, not part of a profile).</summary>
+    public List<string> FavoriteEffects { get; set; } = new();
     [JsonIgnore] public bool FirstRun { get; set; }
 }
