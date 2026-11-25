@@ -1,7 +1,14 @@
 # Audio
 
-Off by default, per profile, conservative volume (20 %), limiter at −1 dBFS. CYBERPSYCHOSIS never changes the
+Off by default, with global settings, conservative volume (20 %), limiter at −1 dBFS. CYBERPSYCHOSIS never changes the
 Windows or device volume and never opens a device in exclusive mode.
+
+## Listening review
+
+1. Open Audio, enable audio, select Hybrid, then load a local playlist and play a familiar song. Start with music at 70%, ambience at 35% and distortion frequency at 60%.
+2. Preview an approved ambient band. Select Cinematic and press Preview Takeover. Listen for a smooth fade to the song, then the return of the ambience. The song position should keep advancing.
+3. Repeat with Glitch Cut and Total Breakdown. Listen for the short stutter in Glitch Cut and the deeper level changes in Total Breakdown. Check for clicks at the transitions and confirm the saved sliders stay fixed.
+4. Under Advanced, preview individual processors. During a visual session, compare low and high frequency at the same strength, then compare strength levels at the same frequency. Report the track time, style and settings for anything too subtle, harsh or abrupt.
 
 ## Architecture
 
@@ -18,13 +25,13 @@ Windows or device volume and never opens a device in exclusive mode.
 
 Lifecycle: Start → device opens, atmosphere may start; Pause → 80 ms fade, voices frozen, triggers ignored;
 Resume → continues; Stop → 40 ms fade; **Emergency stop → the next audio block is silent** (called first, before
-the overlay teardown); profile change → settings re-applied immediately.
+the overlay teardown); profile change → player and audio preferences retained.
 
 ## Adaptive audio (modes, ambience, music, distortion)
 
 | Piece | Where | Role |
 |---|---|---|
-| Modes + bus levels | `Core/Model/AudioModeSettings.cs` (per profile) | EFFECTS ONLY (default, also for migrated profiles) / ADAPTIVE AMBIENCE / CUSTOM MUSIC / HYBRID / MUTED; music, ambience, effect-sound volumes; ducking; episode lift. |
+| Modes + bus levels | `Core/Model/AudioModeSettings.cs` (global) | EFFECTS ONLY (default, also for migrated profiles) / ADAPTIVE AMBIENCE / CUSTOM MUSIC / HYBRID / MUTED; music, ambience, effect-sound volumes; ducking; episode lift. |
 | Mixer buses | `Mixer.cs` | Effects voices × effects gain + music bus + ambience bus (each an `IBusSource` rendered per 2048-frame chunk). Envelope-follower ducking (10 ms attack, 400 ms release, up to −12 dB). A bus at zero gain is not rendered, so a paused song does not advance. Kill silences and resets every bus. |
 | Streaming | `Streaming/StreamDeck.cs` | Decoder → background feeder thread → 1 s lock-free ring → audio thread. Load/seek/unload are acknowledged by the audio thread (no stale audio after a seek). |
 | Decoding | `App/Services/FileAudioDecoder.cs` | WAV (NAudio), OGG (NVorbis), AIFF, everything else via Media Foundation (MP3, FLAC, AAC/M4A, WMA). Resampled to 48 kHz stereo on the feeder thread. Files opened read-only. |
@@ -35,12 +42,12 @@ the overlay teardown); profile change → settings re-applied immediately.
 
 Lifecycle additions: Pause freezes every bus and recovers distortion; Stop fades the ambience out and recovers
 distortion (your song keeps playing — it is your player); **Emergency stop silences effects, ambience and music in the
-next block and unloads the song.** Output device and buffer are machine settings (`Global.AudioOutput`); a chosen
+next block and unloads the song.** Output device and buffer are machine settings (`Audio.Output`); a chosen
 device that disappears falls back to the Windows default.
 
 ## Cue map
 
-Pack selection: Audio Studio → SOUND PACK (per profile; new profiles default to LIBRARY, saved profiles keep their
+Pack selection: Audio Studio → SOUND PACK (global; new installs default to LIBRARY, existing installs keep their
 value). The library mapping follows the coverage check in `docs/AUDIO_ASSET_MANIFEST.md`; the table below is the
 ORIGINAL pack.
 

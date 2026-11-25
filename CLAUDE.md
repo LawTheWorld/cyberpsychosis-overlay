@@ -51,7 +51,7 @@ own single-instance lock, so QA runs work while the user's copy is open.
   adding an effect needs no GUI code. Register in `EffectRegistry.CreateDefault()`.
 - Keep `ShaderMode` (C#) and the HLSL `switch` in sync. Avoid HLSL reserved words (`line`, `point`, …).
 - Settings changes from the UI: mutate `host.Settings`, then `host.OnExperienceChanged()` (profile data)
-  or `host.OnGlobalChanged()` (machine settings). Both publish a new `EngineConfig` immediately and debounce-save.
+  or `host.OnAudioChanged()` for `Settings.Audio`. Use `host.OnGlobalChanged()` (machine settings). Visual and machine changes publish a new `EngineConfig`. Audio changes update the audio service and debounce-save without reinitialising the player.
 - No per-frame allocations in effects or the render loop.
 - Use `engine.EffectiveStrengthOf(cfg)` (timeline/per-effect aware), not `cfg.EffectiveStrength`, in engine code.
   Timeline edits go through `Settings.Experience.Timeline` + `OnExperienceChanged()`; the engine gets a clone.
@@ -82,7 +82,7 @@ own single-instance lock, so QA runs work while the user's copy is open.
 
 ## Release
 
-- Version lives in `Directory.Build.props` (`0.10.0-beta.1`). Package: `./scripts/publish.ps1` → `artifacts/release`
+- Version lives in `Directory.Build.props` (`0.11.0-beta.1`). Package: `./scripts/publish.ps1` → `artifacts/release`
   (single-file exe + `audio/` folder, zipped, SHA-256). Verify a package with `--selftest` and, with approval
   (draws on screen ~1.5 min), `--release-check` — both need `CYBERPSYCHOSIS_HOME` set.
 - UI modes: `GlobalSettings.General.AdvancedMode` only changes visibility (`PageViewModel.IsAdvanced`,

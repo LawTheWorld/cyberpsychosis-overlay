@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.11.0-beta.1 — Global audio
+
+Visual profile changes retain the player, playlist and mix. Frequency sets the chance and minimum spacing of visual distortion events. Strength sets processor depth. Music and ambience gain envelopes recover after episodes, Sandevistan and the three takeover styles. Audio now has a takeover preview and separate saved and live music levels.
+
+
 ## v0.10.0-beta.1 — Adaptive audio
 
 The desktop now sounds like one malfunctioning cybernetic system: the visuals, an intensity-following ambient

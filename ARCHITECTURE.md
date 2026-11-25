@@ -1,5 +1,10 @@
 # Architecture
 
+## Audio ownership
+
+`AppSettings.Audio` owns mix, DSP, player preferences, output, automation and ambient track references. Visual profile application replaces only the experience. `AudioService` sends visual events to `AudioCoordinator`, which stages DSP commands and computes two runtime gain envelopes. Its 20 Hz control loop passes these gains to the mixer, where sample-level smoothing precedes the output limiter. Manual and timeline Sandevistan take precedence over a takeover. Automatic Sandevistan can resume when the takeover ends.
+
+
 ## Solution layout
 
 ```

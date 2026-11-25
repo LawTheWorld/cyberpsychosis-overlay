@@ -1,5 +1,10 @@
 # Roadmap
 
+## v0.11 global audio
+
+Schema 5 moves audio out of visual profiles. The player uses global playlist preferences. All three takeover styles and reactive volume now drive the music and ambience buses. The packaged player continued across all six profile switches and reopened the audio device during playback. The desktop release check passed on one 1080p display, including click-through and emergency stop. Human listening, mixed-DPI hardware and physical device removal remain open.
+
+
 Status legend: ✅ done and verified · 🟡 partial · ⬜ not started
 
 ## Phase 1 — Foundation ✅
