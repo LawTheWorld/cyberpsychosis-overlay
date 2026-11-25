@@ -2,7 +2,7 @@
 
 ## Frame and signal expansion
 
-The twelve synthetic effects and global sound-candidate review controls are implemented. The generation metadata and hashes are in `audio-review/effect-candidates.json`. Listening approval, live multi-monitor testing and desktop-content reproduction remain open. Current visual evidence is from offscreen D3D rendering.
+The twelve synthetic effects and global sound-candidate review controls are implemented. The generation metadata and hashes are in `audio-review/effect-candidates.json`. All twelve recordings are approved and integrated. Live multi-monitor testing and desktop-content reproduction remain open. Current visual evidence is from offscreen D3D rendering.
 
 ## v0.11 global audio
 

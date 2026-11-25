@@ -22,6 +22,11 @@ redistributed.
   ElevenLabs Sound Effects v3 (`eleven_text_to_sound_v3`). No third-party recordings, game, film or anime audio.
   Prompts and generation ids per file are listed in `audio/library/manifest.json` in the source repository.
 
+- The twelve expansion effect recordings were generated with ElevenLabs Sound Effects (`eleven_text_to_sound_v2`).
+  Their generation IDs, source hashes and packaged WAV hashes are in `audio/library/approved-effects.json`.
+  Attribution: [elevenlabs.io](https://elevenlabs.io). This package assumes attributed, non-commercial use.
+  Commercial distribution requires applicable rights covering the recordings at generation time.
+
 - **Adaptive ambient soundtrack** (`audio/ambient`): original instrumental beds generated for this project with
   ElevenLabs Music v2.5 from text descriptions. Only owner-approved tracks are bundled; provenance, prompts and the
   free-tier licensing caveat are in `docs/AMBIENT_AUDIO_APPROVAL.md`.

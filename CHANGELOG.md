@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Added twelve frame, optical and signal effects with per-monitor previews, advanced controls and profile automation. Frame Multiplication uses the generated-content fallback on this branch.
-- Added local approval, replacement, preview, volume, sound frequency and animation timing for expansion sounds in Advanced Audio Studio. Supplied candidates stay in a separate local review folder. Approved samples use the effects bus.
+- All twelve expansion effects now use their approved ElevenLabs recordings in the default Library pack. Advanced Audio Studio supports per-effect enable, volume, Preview/Stop Preview, replacement, frequency and animation timing.
 - New global settings select Hybrid and the machine's Default playlist. The master audio switch still starts off. Saved audio modes and named playlists take precedence.
 
 ## v0.11.0-beta.2 — Session playback and breakdown mixing

@@ -536,6 +536,150 @@
    "files": [
     "sfx_ambient_instability_v01_loop.wav"
    ]
+  },
+  {
+   "id": "sfx_frame_multiplication",
+   "manifestId": "frame-multiplication",
+   "name": "Frame Multiplication",
+   "category": "Temporal",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved frame multiplication recording",
+   "files": [
+    "sfx_frame_multiplication.wav"
+   ]
+  },
+  {
+   "id": "sfx_recursive_window_echo",
+   "manifestId": "recursive-window-echo",
+   "name": "Recursive Window Echo",
+   "category": "Temporal",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved recursive window echo recording",
+   "files": [
+    "sfx_recursive_window_echo.wav"
+   ]
+  },
+  {
+   "id": "sfx_vertical_slice_conveyor",
+   "manifestId": "vertical-slice-conveyor",
+   "name": "Vertical Slice Conveyor",
+   "category": "Glitch",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved vertical slice conveyor recording",
+   "files": [
+    "sfx_vertical_slice_conveyor.wav"
+   ]
+  },
+  {
+   "id": "sfx_ghost_cascade",
+   "manifestId": "ghost-cascade",
+   "name": "Ghost Cascade",
+   "category": "Temporal",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved ghost cascade recording",
+   "files": [
+    "sfx_ghost_cascade.wav"
+   ]
+  },
+  {
+   "id": "sfx_retinal_scan_failure",
+   "manifestId": "retinal-scan-failure",
+   "name": "Retinal Scan Failure",
+   "category": "Warning",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved retinal scan failure recording",
+   "files": [
+    "sfx_retinal_scan_failure.wav"
+   ]
+  },
+  {
+   "id": "sfx_signal_inversion",
+   "manifestId": "signal-inversion",
+   "name": "Signal Inversion",
+   "category": "Signal",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved signal inversion recording",
+   "files": [
+    "sfx_signal_inversion.wav"
+   ]
+  },
+  {
+   "id": "sfx_data_rain_burst",
+   "manifestId": "data-rain-burst",
+   "name": "Data Rain Burst",
+   "category": "Signal",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved data rain burst recording",
+   "files": [
+    "sfx_data_rain_burst.wav"
+   ]
+  },
+  {
+   "id": "sfx_neural_pulse_rupture",
+   "manifestId": "neural-pulse-rupture",
+   "name": "Neural Pulse Rupture",
+   "category": "Pulse",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved neural pulse rupture recording",
+   "files": [
+    "sfx_neural_pulse_rupture.wav"
+   ]
+  },
+  {
+   "id": "sfx_edge_leakage",
+   "manifestId": "edge-leakage",
+   "name": "Edge Leakage",
+   "category": "Glitch",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved edge leakage recording",
+   "files": [
+    "sfx_edge_leakage.wav"
+   ]
+  },
+  {
+   "id": "sfx_tearing_rift",
+   "manifestId": "tearing-rift",
+   "name": "Tearing Rift",
+   "category": "Glitch",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved tearing rift recording",
+   "files": [
+    "sfx_tearing_rift.wav"
+   ]
+  },
+  {
+   "id": "sfx_time_skip",
+   "manifestId": "time-skip",
+   "name": "Time Skip",
+   "category": "Temporal",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved time skip recording",
+   "files": [
+    "sfx_time_skip.wav"
+   ]
+  },
+  {
+   "id": "sfx_phantom_focus",
+   "manifestId": "phantom-focus",
+   "name": "Phantom Focus",
+   "category": "Recovery",
+   "loop": false,
+   "model": "eleven_text_to_sound_v2",
+   "prompt": "Approved phantom focus recording",
+   "files": [
+    "sfx_phantom_focus.wav"
+   ]
   }
  ]
 }

@@ -119,18 +119,18 @@ public static class AudioCueMap
         ["neural-static-storm"] = "sfx_neural_static_storm", // NI-06
         ["frame-dislocation"] = "sfx_corrupt_dislocate",     // DC-08
         ["perception-collapse"] = "sfx_episode_breakdown",   // EP-02
-        ["frame-multiplication"] = "sfx_corrupt_stutter",
-        ["recursive-window-echo"] = "sfx_optical_desync",
-        ["vertical-slice-conveyor"] = "sfx_corrupt_dislocate",
-        ["ghost-cascade"] = "sfx_neural_afterburn",
-        ["retinal-scan-failure"] = "sfx_hud_warning_tag",
-        ["signal-inversion"] = "sfx_optical_signal_decay",
-        ["data-rain-burst"] = "sfx_corrupt_cascade",
-        ["neural-pulse-rupture"] = "sfx_neural_pulse",
-        ["edge-leakage"] = "sfx_corrupt_bleed",
-        ["tearing-rift"] = "sfx_corrupt_tear",
-        ["time-skip"] = "sfx_corrupt_stutter",
-        ["phantom-focus"] = "sfx_recovery_optical_sync",
+        ["frame-multiplication"] = "sfx_frame_multiplication",
+        ["recursive-window-echo"] = "sfx_recursive_window_echo",
+        ["vertical-slice-conveyor"] = "sfx_vertical_slice_conveyor",
+        ["ghost-cascade"] = "sfx_ghost_cascade",
+        ["retinal-scan-failure"] = "sfx_retinal_scan_failure",
+        ["signal-inversion"] = "sfx_signal_inversion",
+        ["data-rain-burst"] = "sfx_data_rain_burst",
+        ["neural-pulse-rupture"] = "sfx_neural_pulse_rupture",
+        ["edge-leakage"] = "sfx_edge_leakage",
+        ["tearing-rift"] = "sfx_tearing_rift",
+        ["time-skip"] = "sfx_time_skip",
+        ["phantom-focus"] = "sfx_phantom_focus",
     };
 
     /// <summary>Original cue id → library equivalent (for audio lanes authored against the original pack).</summary>

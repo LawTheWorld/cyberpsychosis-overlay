@@ -106,7 +106,7 @@ public sealed class AudioEngine
 
             bool importedClip = true;
             float[] data;
-            if (review?.Status == SoundReviewStatus.Approved)
+            if (review is { Status: SoundReviewStatus.Approved, ClipId.Length: > 0 })
             {
                 if (!_approvedSamples.TryGetValue(effectId!, out var sample)) return TriggerResult.UnknownCue;
                 data = sample;
@@ -130,14 +130,22 @@ public sealed class AudioEngine
         }
     }
 
-    public (int Handle, double Seconds) PreviewCue(string id)
+    public (int Handle, double Seconds) PreviewCue(string id, string? effectId = null)
     {
         lock (_gate)
         {
-            if (!_settings.Enabled || !_families.TryGetValue(id, out var family)) return default;
-            var data = ResolveData(family, id, out _);
+            if (!_settings.Enabled || _settings.Mode == AudioMode.Muted || _paused || !_families.TryGetValue(id, out var family)) return default;
+            var review = effectId is null ? null : _settings.SoundReviews.GetValueOrDefault(effectId);
+            float[] data;
+            if (review is { Status: SoundReviewStatus.Approved, ClipId.Length: > 0 })
+            {
+                if (!_approvedSamples.TryGetValue(effectId!, out var sample)) return default;
+                data = sample;
+            }
+            else data = ResolveData(family, id, out _);
             var handle = _nextHandle++;
-            Mixer.Play(data, 1, 1, 0, false, handle, family.Category, 4);
+            var gain = effectId is null ? 1f : (float)_settings.EffectVolumes.GetValueOrDefault(effectId, 1);
+            Mixer.Play(data, 1, gain, 0, false, handle, family.Category, 4);
             return (handle, data.Length / (double)AudioFormat.SampleRate);
         }
     }

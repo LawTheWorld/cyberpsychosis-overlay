@@ -109,6 +109,60 @@ public class SoundLibraryTests
     }
 
     [Fact]
+    public void ApprovedExpansionRecordingsMapPlayAndRespectMasterVolume()
+    {
+        var library = RepoLibrary();
+        var manifest = Path.GetFullPath(Path.Combine(library, "../../audio-review/effect-candidates.json"));
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(manifest));
+        var entries = doc.RootElement.GetProperty("candidates").EnumerateArray().ToArray();
+        Assert.Equal(12, entries.Length);
+        Assert.Equal(12, entries.Select(e => e.GetProperty("generationId").GetString()).Distinct().Count());
+        foreach (var entry in entries)
+        {
+            var id = entry.GetProperty("effect").GetString()!;
+            var cue = AudioCueMap.For(new GlobalAudioSettings().SoundPack).ForEffect(id)!;
+            Assert.Equal("APPROVED", entry.GetProperty("status").GetString());
+            Assert.Equal(entry.GetProperty("cue").GetString(), cue);
+            var wav = File.ReadAllBytes(Path.Combine(library, entry.GetProperty("wav").GetString()!));
+            Assert.Equal(entry.GetProperty("wavSha256").GetString(),
+                Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(wav)));
+            var family = Families.Value.Single(f => f.Id == cue);
+            Assert.Equal(WavReader.ReadMono(wav), Assert.Single(family.Variations));
+            float Peak(double master, bool preview)
+            {
+                var engine = new AudioEngine([family], new ManualAudioClock(), 7);
+                var settings = new GlobalAudioSettings { Enabled = true, MasterVolume = master, Variation = 0 };
+                engine.ApplySettings(settings);
+                // Let the click-free master ramp settle before measuring the sample's transient.
+                engine.Mixer.Read(new float[9600], 0, 9600);
+                if (preview)
+                {
+                    var voice = engine.PreviewCue(cue, id);
+                    Assert.True(voice.Handle > 0);
+                    var block = new float[48000];
+                    engine.Mixer.Read(block, 0, block.Length);
+                    engine.StopLoop(voice.Handle, 15);
+                    engine.Mixer.Read(new float[4096], 0, 4096);
+                    Assert.Equal(0, engine.Mixer.ActiveVoices);
+                    return block.Max(MathF.Abs);
+                }
+                Assert.Equal(TriggerResult.Played, engine.Trigger(cue, id));
+                var samples = new float[48000];
+                engine.Mixer.Read(samples, 0, samples.Length);
+                settings.SoundReviews[id] = new(Status: SoundReviewStatus.Disabled);
+                engine.ApplySettings(settings);
+                Assert.Equal(TriggerResult.Muted, engine.Trigger(cue, id));
+                return samples.Max(MathF.Abs);
+            }
+            var normal = Peak(0.4, false);
+            Assert.True(normal > 0.001);
+            Assert.InRange(Peak(0.2, false) / normal, 0.49f, 0.51f);
+            Assert.True(Peak(0.4, true) > 0.001);
+            Assert.Equal(0, Peak(0, true));
+        }
+    }
+
+    [Fact]
     public void Engine_PlaysLibraryCues_AndUnknownPackFallsBackToOriginal()
     {
         var engine = new AudioEngine(SoundBank.RenderAll().Concat(Families.Value).ToList(), new ManualAudioClock(), 3);

@@ -30,9 +30,18 @@ public sealed class ImportedClip
 /// </summary>
 public sealed class AudioLibrary
 {
-    private sealed record IncomingCandidate(string Effect, string File, string Sha256);
+    private sealed record IncomingCandidate(string Effect, string File, string Sha256, string? Wav, string? WavSha256, string? Status);
     private sealed record IncomingManifest(List<IncomingCandidate>? Candidates);
     private readonly Dictionary<string, string> _reviewPaths = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IncomingCandidate> _defaults = new(StringComparer.Ordinal);
+    public string DefaultPath(string id) => _defaults.TryGetValue(id, out var item) ? Path.Combine(SampleLibrary.DefaultDirectory, item.Wav!) : "";
+    public bool IsApprovedRecording(string id, string path)
+    {
+        if (!_defaults.TryGetValue(id, out var item) || !File.Exists(path) || new FileInfo(path).Length > MaxFileBytes) return false;
+        using var stream = File.OpenRead(path);
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+        return digest.Equals(item.Sha256, StringComparison.OrdinalIgnoreCase) || digest.Equals(item.WavSha256, StringComparison.OrdinalIgnoreCase);
+    }
     public string ReviewPath(string effectId) => _reviewPaths.GetValueOrDefault(effectId, "");
     public static string ReviewDirectory => Path.Combine(AppPaths.Root, "sound-review");
     public const long MaxFileBytes = 50L * 1024 * 1024;
@@ -65,9 +74,18 @@ public sealed class AudioLibrary
             foreach (var c in _clips.Where(c => !File.Exists(Path.Combine(Directory, c.File))))
                 problems.Add($"'{c.Name}' is missing its file; its cue uses the generated sound.");
             _reviewPaths.Clear();
+            _defaults.Clear();
             var manifestPath = Path.Combine(ReviewDirectory, "effect-candidates.json");
             try
             {
+                var bundled = Path.Combine(SampleLibrary.DefaultDirectory, "approved-effects.json");
+                if (File.Exists(bundled))
+                {
+                    var manifest = JsonSerializer.Deserialize<IncomingManifest>(File.ReadAllText(bundled), JsonDefaults.Options);
+                    foreach (var item in manifest?.Candidates ?? [])
+                        if (item is { Status: "APPROVED", Wav.Length: > 0 } && item.Wav == Path.GetFileName(item.Wav))
+                            _defaults[item.Effect] = item;
+                }
                 if (File.Exists(manifestPath))
                 {
                     var manifest = JsonSerializer.Deserialize<IncomingManifest>(File.ReadAllText(manifestPath), JsonDefaults.Options);

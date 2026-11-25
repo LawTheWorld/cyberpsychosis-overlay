@@ -36,6 +36,22 @@ if (Test-Path (Join-Path $root 'LICENSE')) { Copy-Item (Join-Path $root 'LICENSE
 $wav = (Get-ChildItem (Join-Path $stage 'audio\library\*.wav')).Count
 if (-not (Test-Path (Join-Path $stage 'Cyberpsychosis.exe'))) { throw 'exe missing' }
 if (-not (Test-Path (Join-Path $stage 'audio\library\pack.json')) -or $wav -lt 100) { throw "audio library incomplete ($wav wav)" }
+$library = Join-Path $stage 'audio\library'
+$approvals = (Get-Content (Join-Path $library 'approved-effects.json') -Raw | ConvertFrom-Json).candidates
+$families = (Get-Content (Join-Path $library 'pack.json') -Raw | ConvertFrom-Json).families
+foreach ($entry in $approvals) {
+    if ([IO.Path]::GetFileName($entry.wav) -cne $entry.wav) { throw "Invalid asset name for $($entry.effect)" }
+    $path = Join-Path $library $entry.wav
+    $family = @($families | Where-Object id -CEQ $entry.cue)
+    if ($entry.status -cne 'APPROVED') {
+        if ((Test-Path -LiteralPath $path) -or $family.Count) { throw "Unapproved effect sound staged: $($entry.effect)" }
+        continue
+    }
+    if ($family.Count -ne 1 -or $family[0].files.Count -ne 1 -or $family[0].files[0] -cne $entry.wav -or
+        (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $entry.wavSha256) {
+        throw "Approved effect cue or checksum mismatch: $($entry.effect)"
+    }
+}
 # Ambient soundtrack: every band marked APPROVED must ship its file; nothing unapproved may ship.
 $ambientJson = Join-Path $stage 'audio\ambient\ambient.json'
 if (-not (Test-Path $ambientJson)) { throw 'ambient manifest missing' }

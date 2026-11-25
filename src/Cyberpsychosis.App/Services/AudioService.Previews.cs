@@ -115,12 +115,12 @@ public sealed partial class AudioService
         }
     }
 
-    public void PreviewCue(string id, string key)
+    public void PreviewCue(string id, string key, string? effectId = null)
     {
         lock (_gate)
         {
             if (!BeginPreview(key)) return;
-            var voice = _engine?.PreviewCue(id) ?? default;
+            var voice = _engine?.PreviewCue(id, effectId) ?? default;
             _previewVoice = voice.Handle;
             _previewEnd = _clock.Now + voice.Seconds;
             if (_previewVoice == 0) { StopAudioPreview(); _previewStatus = "Sound unavailable."; }

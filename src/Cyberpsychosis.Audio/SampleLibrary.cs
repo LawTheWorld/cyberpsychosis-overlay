@@ -11,6 +11,7 @@ public sealed class LibraryFamilyInfo
     public string Category { get; set; } = "";
     public bool Loop { get; set; }
     public string Prompt { get; set; } = "";
+    public string Model { get; set; } = "";
     public List<string> Files { get; set; } = new();
 }
 
@@ -64,7 +65,8 @@ public static class SampleLibrary
             }
             if (vars.Count == 0) { problems.Add($"{f.Id}: no playable files."); continue; }
             var name = string.IsNullOrWhiteSpace(f.Name) ? f.Id : f.Name;
-            result.Add(new SoundFamily(f.Id, name, cat, vars, f.Loop, $"{f.ManifestId} · ElevenLabs SFX v3: \"{f.Prompt}\""));
+            var model = string.IsNullOrEmpty(f.Model) ? pack.Model : f.Model;
+            result.Add(new SoundFamily(f.Id, name, cat, vars, f.Loop, $"{f.ManifestId} · {model}: \"{f.Prompt}\""));
         }
         return result;
     }

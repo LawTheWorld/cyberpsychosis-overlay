@@ -1454,6 +1454,150 @@
    "files": [
     "sfx_ui_error_v01.wav"
    ]
+  },
+  {
+   "file": "sfx_frame_multiplication.wav",
+   "id": "frame-multiplication",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "FcIERwn2tAbqLXhDoWAv",
+   "sourceFile": "New sfx node.mp3",
+   "sourceSha256": "6664b79f66f48e3ddd273df19ea58579fcda8969c8f6b357dd7f29292c6e6da5",
+   "sha256": "e733c3933a000b13d8dac9333feade83d63eb2aafe72cdc1e2217e01670e3433",
+   "status": "APPROVED",
+   "seconds": 1.699,
+   "channels": 1
+  },
+  {
+   "file": "sfx_recursive_window_echo.wav",
+   "id": "recursive-window-echo",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "2nRR1vIM5AAil6Rm8Q5o",
+   "sourceFile": "New sfx node (1).mp3",
+   "sourceSha256": "aa4ba82ef15868867705caadf257636d6caf8534bf66e46bc46e670488ddaa22",
+   "sha256": "7ac84b930c9c008f9ae06f1c6a117a85bc1d74d1cb7ea71697e79f400fc20289",
+   "status": "APPROVED",
+   "seconds": 1.8819,
+   "channels": 1
+  },
+  {
+   "file": "sfx_vertical_slice_conveyor.wav",
+   "id": "vertical-slice-conveyor",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "ku7dnbu4RYdHJzbv4reA",
+   "sourceFile": "New sfx node (2).mp3",
+   "sourceSha256": "0ec950f31844f71656f94ec37186b3adadb33a2a387954c187c727427c93813f",
+   "sha256": "d09d3ccd5a14b682d3a1a3f29236d2bf77c6cefdbd3470db77bd961e06360f46",
+   "status": "APPROVED",
+   "seconds": 1.6207,
+   "channels": 1
+  },
+  {
+   "file": "sfx_ghost_cascade.wav",
+   "id": "ghost-cascade",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "VfKnAdVqMGAbSMfIOjp0",
+   "sourceFile": "New sfx node (3).mp3",
+   "sourceSha256": "68a01cd6459b7d7c7c6d8bb2d95d01b1d73ceb68d1bbc66daf9d19ee8d87cd01",
+   "sha256": "e3f2c86dc1bf55b558a3939fae8430e82dbe3ff02108baee6241860af68f0a14",
+   "status": "APPROVED",
+   "seconds": 2.2215,
+   "channels": 1
+  },
+  {
+   "file": "sfx_retinal_scan_failure.wav",
+   "id": "retinal-scan-failure",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "uN9OrgAaKX0WuzwhkBwF",
+   "sourceFile": "New sfx node (4).mp3",
+   "sourceSha256": "b383ecf0f382651bdf5042a81800c9e57bef273e4b5abd7fffc8ac1cf290bf9d",
+   "sha256": "37a07595a159fa8631200ad6dbabb89207f12322bcf948a432300174e5d0a572",
+   "status": "APPROVED",
+   "seconds": 2.0125,
+   "channels": 1
+  },
+  {
+   "file": "sfx_signal_inversion.wav",
+   "id": "signal-inversion",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "itSG1Kg6CnBsyISqhqOF",
+   "sourceFile": "New sfx node (5).mp3",
+   "sourceSha256": "857a911aa0738adc262406af110e039609dec9a38473d4d88bc5cb7f34b23a94",
+   "sha256": "750ac1f85e695f6f393ac825f86a1bbbc096df06a27d7116c212d74dd732233f",
+   "status": "APPROVED",
+   "seconds": 1.7774,
+   "channels": 1
+  },
+  {
+   "file": "sfx_data_rain_burst.wav",
+   "id": "data-rain-burst",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "WYeIq0boWMmb7ZFY4dGR",
+   "sourceFile": "New sfx node (6).mp3",
+   "sourceSha256": "b7a4287f4869e0f9da72ca2752b9d000af2c2cb7971662b0e7256b19b602647d",
+   "sha256": "04ffd34e8247f03d8e347a5ef077a1d42613376327e76bae8e006eff8c5d473d",
+   "status": "APPROVED",
+   "seconds": 2.0909,
+   "channels": 1
+  },
+  {
+   "file": "sfx_neural_pulse_rupture.wav",
+   "id": "neural-pulse-rupture",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "ww5PJ4MeoPTReBh9f2QR",
+   "sourceFile": "New sfx node (7).mp3",
+   "sourceSha256": "79258b148c658aed9bc10b7361de4a50eb298800e2d4a7184b4805d617603404",
+   "sha256": "7ddca2db88f6b63cb4f093cce242f3931d6d271774b2167e8f45ef2453273fed",
+   "status": "APPROVED",
+   "seconds": 1.7774,
+   "channels": 1
+  },
+  {
+   "file": "sfx_edge_leakage.wav",
+   "id": "edge-leakage",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "ZF2HlKOniKxtNrsyavo3",
+   "sourceFile": "New sfx node (8).mp3",
+   "sourceSha256": "98f33034705e099eb1a279648b0183770113b53600cda3b75fe1d5cce7cedef5",
+   "sha256": "b0f51a077fdb708a721622968fb50ab02d50dcbe1336170771e82c2aeadb7e89",
+   "status": "APPROVED",
+   "seconds": 1.699,
+   "channels": 1
+  },
+  {
+   "file": "sfx_tearing_rift.wav",
+   "id": "tearing-rift",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "7v7t5Wkd9ggZfBJkLpfs",
+   "sourceFile": "New sfx node (9).mp3",
+   "sourceSha256": "477ab6e0b0e646bc5dbd715017ac85ccee0f599c54d79baf04938fa5b52aa0a0",
+   "sha256": "90768be5858bd9a02062ba9bfcb3d0d8f8753e53a46d6b1ed8698f74da9f9d24",
+   "status": "APPROVED",
+   "seconds": 1.6207,
+   "channels": 1
+  },
+  {
+   "file": "sfx_time_skip.wav",
+   "id": "time-skip",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "06unIagJDh3aUSdvf0Yl",
+   "sourceFile": "New sfx node (10).mp3",
+   "sourceSha256": "8cb654afbcaf3eb1cb3249fb1f54984f68d53d7fefead8305b0b661ec14f6ee4",
+   "sha256": "6aca9b9d8d8f44624872e25128d517bbf46c7fa2038b90d827afe75f61a717f1",
+   "status": "APPROVED",
+   "seconds": 1.6207,
+   "channels": 1
+  },
+  {
+   "file": "sfx_phantom_focus.wav",
+   "id": "phantom-focus",
+   "model": "eleven_text_to_sound_v2",
+   "generation": "8bY8JgmVpozlZXcmyRUL",
+   "sourceFile": "New sfx node (11).mp3",
+   "sourceSha256": "37c6202672cb3acf627b6a14f6a8a77db2e8a8868ac0513a0637e7a503159989",
+   "sha256": "da8ec996d4bda40c8b85f5dcc470faeacfc9202836ea027381c2474efcb39363",
+   "status": "APPROVED",
+   "seconds": 2.0125,
+   "channels": 1
   }
  ]
 }

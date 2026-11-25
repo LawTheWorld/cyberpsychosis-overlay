@@ -59,12 +59,42 @@ public sealed partial class CueRow(AudioViewModel owner, SoundFamily family) : O
 /// <summary>Per-effect volume (0 silences that effect's sound).</summary>
 public sealed partial class EffectVolumeRow(AudioViewModel owner, string effectId, string name) : ObservableObject
 {
-    private EffectSoundReview Review => owner.S.SoundReviews.GetValueOrDefault(effectId) ??
-        new EffectSoundReview(owner.Host.Audio.Library.ReviewPath(effectId));
+    private EffectSoundReview Review => owner.S.SoundReviews.GetValueOrDefault(effectId) ?? new();
+    private string DefaultPath => owner.Host.Audio.Library.DefaultPath(effectId);
+    private string? _checkedPath;
+    private bool _matchesDefault;
+    private bool UsesDefault
+    {
+        get
+        {
+            if (DefaultPath.Length == 0 || Review.ClipId.Length > 0) return false;
+            var path = Review.CandidatePath;
+            if (string.IsNullOrEmpty(path)) return true;
+            if (_checkedPath != path)
+            {
+                _checkedPath = path;
+                try { _matchesDefault = owner.Host.Audio.Library.IsApprovedRecording(effectId, path); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _matchesDefault = false; }
+            }
+            return _matchesDefault;
+        }
+    }
     public bool SupportsReview => owner.Host.Registry.Find(effectId)?.Metadata.SupportsSoundReview == true;
-    public string Candidate => string.IsNullOrEmpty(Review.CandidatePath) ? "Choose a sound candidate" : Path.GetFileName(Review.CandidatePath);
-    public SoundReviewStatus Approval => Review.Status;
-    public bool HasCandidate => !string.IsNullOrEmpty(Review.CandidatePath);
+    public string Candidate => UsesDefault ? "Approved pack recording" : Path.GetFileName(Review.CandidatePath);
+    public SoundReviewStatus Approval => UsesDefault && Review.Status != SoundReviewStatus.Disabled ? SoundReviewStatus.Approved : Review.Status;
+    public bool HasCandidate => UsesDefault || !string.IsNullOrEmpty(Review.CandidatePath);
+    public bool NeedsApproval => HasCandidate && !UsesDefault && Review.ClipId.Length == 0;
+    public bool SoundEnabled
+    {
+        get => Review.Status != SoundReviewStatus.Disabled;
+        set
+        {
+            if (value == SoundEnabled) return;
+            owner.Host.Audio.StopAudioPreview();
+            var enabledStatus = UsesDefault || Review.ClipId.Length > 0 ? SoundReviewStatus.Approved : SoundReviewStatus.Review;
+            Save(Review with { Status = value ? enabledStatus : SoundReviewStatus.Disabled });
+        }
+    }
     public SoundMoment[] Moments { get; } = Enum.GetValues<SoundMoment>();
     public SoundMoment Moment { get => Review.Moment; set { if (value != Review.Moment) Save(Review with { Moment = value }); } }
     public double Chance { get => Review.Frequency * 100; set { if (Math.Abs(value - Chance) > 0.01) Save(Review with { Frequency = Math.Clamp(value / 100, 0, 1) }); } }
@@ -86,20 +116,23 @@ public sealed partial class EffectVolumeRow(AudioViewModel owner, string effectI
         if (picker.ShowDialog() == true)
         {
             owner.Host.Audio.StopAudioPreview();
+            _checkedPath = null;
             Save(Review with { CandidatePath = picker.FileName, ClipId = "", Status = SoundReviewStatus.Review });
         }
     }
 
     [RelayCommand] private async Task PreviewCandidate()
     {
-        await owner.Host.Audio.PreviewCandidate(effectId, Review.CandidatePath);
+        if (UsesDefault || Review.Status == SoundReviewStatus.Approved && Review.ClipId.Length > 0)
+            owner.Host.Audio.PreviewCue(Cue, "candidate/" + effectId, effectId);
+        else await owner.Host.Audio.PreviewCandidate(effectId, Review.CandidatePath);
         owner.Status = owner.Host.Audio.PreviewStatus;
     }
 
     [RelayCommand] private async Task Approve()
     {
         var review = Review;
-        if (!HasCandidate || review.Status == SoundReviewStatus.Approved ||
+        if (!NeedsApproval || review.Status == SoundReviewStatus.Approved ||
             !Dialogs.Confirm("Approve effect sound", $"Use {Candidate} for {Name} on this PC? Confirm you have the rights to this recording.", "APPROVE")) return;
         try
         {
@@ -110,10 +143,10 @@ public sealed partial class EffectVolumeRow(AudioViewModel owner, string effectI
         catch (Exception ex) { owner.Status = ex.Message; }
     }
 
-    [RelayCommand] private void Disable()
+    [RelayCommand] private void UseDefault()
     {
         owner.Host.Audio.StopAudioPreview();
-        Save(Review with { Status = SoundReviewStatus.Disabled });
+        Save(Review with { CandidatePath = "", ClipId = "", Status = SoundEnabled ? SoundReviewStatus.Approved : SoundReviewStatus.Disabled });
     }
     public string Name { get; } = name.ToUpperInvariant();
     public string Cue => effectId == "sandevistan" ? owner.Host.Audio.Cues.SandevistanActivate.Replace("activate", "*").Replace("engage", "*") : owner.Host.Audio.Cues.ForEffect(effectId) ?? "—";

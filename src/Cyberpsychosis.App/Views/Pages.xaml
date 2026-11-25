@@ -1623,8 +1623,9 @@
                                                 <WrapPanel>
                                                     <Button Content="Choose / replace" Command="{Binding ReplaceCommand}"/>
                                                     <Button Content="{Binding PreviewLabel}" Command="{Binding PreviewCandidateCommand}" IsEnabled="{Binding HasCandidate}"/>
-                                                    <Button Content="Approve" Command="{Binding ApproveCommand}" IsEnabled="{Binding HasCandidate}"/>
-                                                    <Button Content="Disable" Command="{Binding DisableCommand}"/>
+                                                    <Button Content="Approve replacement" Command="{Binding ApproveCommand}" IsEnabled="{Binding NeedsApproval}"/>
+                                                    <Button Content="Use pack default" Command="{Binding UseDefaultCommand}"/>
+                                                    <CheckBox Content="Sound enabled" IsChecked="{Binding SoundEnabled}"/>
                                                 </WrapPanel>
                                                 <c:SliderRow Label="Sound frequency" Value="{Binding Chance}" Minimum="0" Maximum="100" Unit=" %"/>
                                                 <TextBlock Text="Play sound at"/>

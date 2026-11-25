@@ -7,7 +7,7 @@ with optional original sound design.
 
 In **Effects Library**, search for **Frame Multiplication** to preview a chain of repeated generated frames. Open Advanced Settings to change its direction, copy count, delay and recovery.
 
-In **Audio Studio → Advanced Settings → Per-effect volume**, expand **Sound candidate and timing** to audition, approve, replace or disable a candidate. The review folder is `sound-review` under the app's data directory. Place the MP3s there alongside `effect-candidates.json` from `audio-review` to match them by filename and checksum, or choose a local file manually. Local approval makes the clip available for that effect on this PC. The sound pack and personal music files are managed separately.
+The default Library pack includes a distinct approved ElevenLabs sound for each expansion effect. In **Audio Studio → Advanced Settings → Per-effect volume**, expand **Sound candidate and timing** to preview, stop, enable, disable or replace a sound. **Use pack default** restores the packaged recording when the Library pack is selected.
 
 **It is a non-destructive visual overlay.** Everything is drawn by this app into transparent, click-through,
 topmost windows. It never moves, resizes, reads or modifies other applications, files, settings or input.

@@ -384,6 +384,8 @@ public static class QaTools
         Check("audio is off by default (new install)", !new Core.Model.AppSettings().Audio.Enabled);
         Check("fresh global audio selects Hybrid", new Core.Model.AppSettings().Audio.Mode == Core.Model.AudioMode.Hybrid);
         Check("all twelve expansion effects have review controls", audio.EffectVolumes.Count(row => row.SupportsReview) == 12);
+        Check("all twelve expansion sounds are available without a local review folder",
+            host.Registry.All.Where(d => d.Metadata.SupportsSoundReview).All(d => File.Exists(host.Audio.Library.DefaultPath(d.Metadata.Id))));
         foreach (var definition in host.Registry.All.Where(d => d.Metadata.SupportsSoundReview))
         {
             var path = host.Audio.Library.ReviewPath(definition.Metadata.Id);
