@@ -178,11 +178,11 @@ public class AudioEngineTests
 {
     private static readonly IReadOnlyList<SoundFamily> Bank = SoundBank.RenderAll();
 
-    private static (AudioEngine E, ManualAudioClock C) Create(Action<AudioSettings>? tweak = null)
+    private static (AudioEngine E, ManualAudioClock C) Create(Action<GlobalAudioSettings>? tweak = null)
     {
         var c = new ManualAudioClock();
         var e = new AudioEngine(Bank, c, seed: 3);
-        var s = new AudioSettings { Enabled = true, MasterVolume = 0.5 };
+        var s = new GlobalAudioSettings { Enabled = true, MasterVolume = 0.5 };
         tweak?.Invoke(s);
         e.ApplySettings(s);
         return (e, c);
@@ -191,7 +191,7 @@ public class AudioEngineTests
     [Fact]
     public void DisabledByDefault_AndConservativeVolume()
     {
-        var s = new AudioSettings();
+        var s = new GlobalAudioSettings();
         Assert.False(s.Enabled);
         Assert.InRange(s.MasterVolume, 0.05, 0.3);
         Assert.False(s.Atmosphere);
@@ -244,7 +244,7 @@ public class AudioEngineTests
     {
         var clip = Enumerable.Repeat(0.25f, 4800).ToArray();
         var (e, _) = Create(s => s.CueAssignments["glitch-burst"] = "clip-1");
-        e.ApplySettings(new AudioSettings { Enabled = true, MasterVolume = 1, CueAssignments = { ["glitch-burst"] = "clip-1", ["breakdown"] = "missing" } },
+        e.ApplySettings(new GlobalAudioSettings { Enabled = true, MasterVolume = 1, CueAssignments = { ["glitch-burst"] = "clip-1", ["breakdown"] = "missing" } },
                         id => id == "clip-1" ? clip : null);
         Assert.Equal(TriggerResult.Played, e.Trigger("glitch-burst"));
         Assert.Equal(TriggerResult.Played, e.Trigger("breakdown")); // missing → generated sound
@@ -288,15 +288,15 @@ public class AudioEngineTests
     public void AudioSettings_RoundTrip_AndSanitize()
     {
         var s = new AppSettings();
-        s.Experience.Audio = new AudioSettings { Enabled = true, MasterVolume = 7, MaxVoices = 99, CooldownMs = double.NaN, CategoryVolumes = { ["Glitch"] = 0.4 }, CueAssignments = { ["breakdown"] = "abc" } };
-        var back = SettingsStore.Deserialize(SettingsStore.Serialize(s)).Experience.Audio;
+        s.Audio = new GlobalAudioSettings { Enabled = true, MasterVolume = 7, MaxVoices = 99, CooldownMs = double.NaN, CategoryVolumes = { ["Glitch"] = 0.4 }, CueAssignments = { ["breakdown"] = "abc" } };
+        var back = SettingsStore.Deserialize(SettingsStore.Serialize(s)).Audio;
         Assert.True(back.Enabled);
         Assert.Equal(1, back.MasterVolume);
         Assert.Equal(24, back.MaxVoices);
         Assert.Equal(120, back.CooldownMs);
         Assert.Equal(0.4, back.CategoryVolumes["Glitch"]);
         Assert.Equal("abc", back.CueAssignments["breakdown"]);
-        var old = SettingsStore.Deserialize("""{"schemaVersion":2,"experience":{"audio":{"enabled":false,"masterVolume":0.3}}}""").Experience.Audio;
+        var old = SettingsStore.Deserialize("""{"schemaVersion":2,"experience":{"audio":{"enabled":false,"masterVolume":0.3}}}""").Audio;
         Assert.Equal(10, old.MaxVoices);
         Assert.Empty(old.CueAssignments);
     }

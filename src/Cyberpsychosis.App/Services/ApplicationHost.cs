@@ -22,7 +22,7 @@ namespace Cyberpsychosis.App.Services;
 public sealed class ApplicationHost : IDisposable
 {
     private readonly Dispatcher _ui;
-    private readonly SettingsStore _store = new(AppPaths.SettingsFile);
+    private readonly SettingsStore _store = new(AppPaths.SettingsFile, AppPaths.ProfilesDir);
     private readonly DispatcherTimer _saveTimer;
     private GlobalHotkeyService? _hotkeys;
     private GlobalHotkeyService? _pauseHotkey;
@@ -105,12 +105,13 @@ public sealed class ApplicationHost : IDisposable
         Engine.AttachSandevistan(Sandevistan);
         Audio = new AudioService();
         Audio.IntensitySource = () => Engine.LiveIntensity; // the engine's authoritative intensity drives the ambience
-        Audio.ApplyGlobal(Settings.Global.AudioOutput, Settings.Global.AmbientTracks);
-        Audio.Apply(Settings.Experience.Audio);
+        Audio.ApplyGlobal(Settings.Audio.Output, Settings.Audio.AmbientTracks);
+        Audio.Apply(Settings.Audio);
         Audio.Player.PreferencesChanged += () => _ui.BeginInvoke(ScheduleSave);
-        Audio.Player.Initialize(Settings.Global.Music);
-        SettingsReplaced += () => Audio.Player.Initialize(Settings.Global.Music);
+        Audio.Player.Initialize(Settings.Audio.Player);
+        _audioFor = Settings.Audio;
         Engine.Audio = Audio;
+        ReportAudioMigration();
         Overlay = new OverlayManager(Engine, OverlayOptions.From(Settings.Global));
         Overlay.StateChanged += OnOverlayStateChanged;
 
@@ -149,9 +150,7 @@ public sealed class ApplicationHost : IDisposable
                 $"'{name}' no longer exists, so the last session's settings were restored. Choose a new startup profile on the Profiles page."));
             return;
         }
-        Settings.Experience = p.Experience.Clone();
-        Settings.ActiveProfile = p.Name;
-        Settings.ProfileModified = false;
+        Settings.ApplyVisualProfile(p.Name, p.Experience);
         Log.Info($"Applied startup profile '{p.Name}'.");
     }
 
@@ -523,16 +522,111 @@ public sealed class ApplicationHost : IDisposable
 
     public void OnGlobalChanged()
     {
-        Audio?.ApplyGlobal(Settings.Global.AudioOutput, Settings.Global.AmbientTracks);
         Overlay.UpdateOptions(OverlayOptions.From(Settings.Global, GamingActive));
         PublishConfig();
         ScheduleSave();
     }
 
-    /// <summary>The profile's audio settings, with quiet mode forced while Gaming Mode asks for it.</summary>
-    private AudioSettings EffectiveAudio()
+    /// <summary>
+    /// A global audio preference changed (Audio Studio, dashboard quick audio). Re-applies the audio engine and
+    /// debounce-saves. Never marks the visual profile modified and never republishes the visual engine configuration.
+    /// </summary>
+    public void OnAudioChanged()
     {
-        var a = Settings.Experience.Audio;
+        SyncAudioObject();
+        Audio?.ApplyGlobal(Settings.Audio.Output, Settings.Audio.AmbientTracks);
+        Audio?.Apply(EffectiveAudio());
+        ScheduleSave();
+        AudioChanged?.Invoke();
+    }
+
+    /// <summary>Global audio settings changed (UI thread). Profile switches never raise it.</summary>
+    public event Action? AudioChanged;
+
+    private GlobalAudioSettings? _audioFor;
+
+    /// <summary>
+    /// The audio object is replaced only by an explicit settings import or a full reset — then the player is re-initialised
+    /// once. Profile switches keep the same object, so the song is never reloaded or restarted by them.
+    /// </summary>
+    private void SyncAudioObject()
+    {
+        if (ReferenceEquals(_audioFor, Settings.Audio)) return;
+        _audioFor = Settings.Audio;
+        Audio?.Player.Initialize(Settings.Audio.Player);
+    }
+
+    /// <summary>One-time notice + report after the v5 migration moved audio out of the profiles.</summary>
+    private void ReportAudioMigration()
+    {
+        if (_store.LastMigration is not { FromSchema: < 5 } m) return;
+        var lines = new List<string>
+        {
+            $"CYBERPSYCHOSIS settings migration: schema {m.FromSchema} → {m.ToSchema} ({DateTime.Now:yyyy-MM-dd HH:mm}).",
+            "Audio settings are now global and no longer change when a visual profile is switched.",
+            $"The audio settings of the last active session ('{Settings.ActiveProfile}') became the global audio settings.",
+            $"Settings backup: {m.SettingsBackup ?? "(failed — see log)"}",
+            $"Profiles backup: {m.ProfilesBackup ?? "(no profile folder)"}",
+            "",
+        };
+        var differing = 0;
+        foreach (var p in Profiles.GetUserProfiles())
+        {
+            if (p.Experience.LegacyAudio is not { } legacy) continue;
+            var diff = AudioMigration.Differences(Settings.Audio, legacy);
+            if (diff.Count == 0) continue;
+            differing++;
+            lines.Add($"Profile '{p.Name}' stored different audio (kept in its file and in the backup, not applied):");
+            lines.AddRange(diff.Select(d => "  - " + d));
+        }
+        if (differing == 0) lines.Add("No custom profile stored audio that differs from the global settings.");
+        try
+        {
+            System.IO.Directory.CreateDirectory(AppPaths.BackupsDir);
+            var report = System.IO.Path.Combine(AppPaths.BackupsDir, $"audio-migration-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
+            System.IO.File.WriteAllLines(report, lines);
+            MigrationReportPath = report;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"Migration report not written: {ex.Message}"); }
+        foreach (var l in lines) Log.Info(l);
+        _ui.BeginInvoke(() => Notification?.Invoke("Audio settings are now global",
+            differing == 0
+                ? "Your audio settings now apply to every visual profile. Switching profiles no longer changes them."
+                : $"Your last session's audio settings now apply to every profile. {differing} profile(s) had different audio; their values are listed in the migration report (Settings → Data)."));
+    }
+
+    /// <summary>Report written by the last audio migration (null = none this run).</summary>
+    public string? MigrationReportPath { get; private set; }
+
+    /// <summary>Custom profiles that still carry pre-v0.11 audio in their file (name → settings), for "adopt" in Advanced.</summary>
+    public IReadOnlyList<(string Name, GlobalAudioSettings Audio)> LegacyAudioProfiles()
+        => Profiles.GetUserProfiles().Where(p => p.Experience.LegacyAudio is not null)
+            .Select(p => (p.Name, p.Experience.LegacyAudio!)).ToList();
+
+    /// <summary>Copies a legacy profile's stored audio preferences into the global audio settings (explicit user action).
+    /// Output device, playlist state and ambient replacements stay as they are.</summary>
+    public bool AdoptLegacyAudio(string profileName)
+    {
+        var src = LegacyAudioProfiles().FirstOrDefault(p => string.Equals(p.Name, profileName, StringComparison.OrdinalIgnoreCase)).Audio;
+        if (src is null) return false;
+        var a = src.Clone().Sanitize();
+        a.Output = Settings.Audio.Output;
+        a.Player = Settings.Audio.Player;
+        a.AmbientTracks = Settings.Audio.AmbientTracks;
+        a.Reactive = Settings.Audio.Reactive;
+        a.Takeover = Settings.Audio.Takeover;
+        a.Sandevistan = Settings.Audio.Sandevistan;
+        Settings.Audio = a;
+        _audioFor = a; // same player preferences object: no player re-initialisation
+        OnAudioChanged();
+        Log.Info($"Adopted the legacy audio settings of profile '{profileName}' as global audio settings.");
+        return true;
+    }
+
+    /// <summary>The global audio settings, with quiet mode forced while Gaming Mode asks for it.</summary>
+    private GlobalAudioSettings EffectiveAudio()
+    {
+        var a = Settings.Audio;
         if (!GamingActive || !Settings.Global.Gaming.QuietAudio || a.QuietMode) return a;
         var c = a.Clone();
         c.QuietMode = true;
@@ -552,7 +646,9 @@ public sealed class ApplicationHost : IDisposable
         }
         var cfg = EngineConfig.Build(Settings, Registry, _episodeLibrary);
         Engine.Publish(cfg);
-        Audio?.Apply(EffectiveAudio());
+        // Visual configuration only. Audio is global and applied by OnAudioChanged; when the whole settings object was
+        // replaced (import / reset) the new audio is applied once here.
+        if (!ReferenceEquals(_audioFor, Settings.Audio) && Audio is not null) { SyncAudioObject(); Audio.ApplyGlobal(Settings.Audio.Output, Settings.Audio.AmbientTracks); Audio.Apply(EffectiveAudio()); }
         Overlay.Wake();
         ConfigPublished?.Invoke(cfg);
     }
@@ -673,10 +769,8 @@ public sealed class ApplicationHost : IDisposable
 
     public void ApplyProfile(Profile p)
     {
-        Settings.Experience = p.Experience.Clone();
+        Settings.ApplyVisualProfile(p.Name, p.Experience); // visual only: global audio is never read or written here
         Registry.NormalizeExperience(Settings.Experience);
-        Settings.ActiveProfile = p.Name;
-        Settings.ProfileModified = false;
         PublishConfig();
         // Profile switch: the new profile's timeline starts from 0 (or stops if it has none enabled).
         if (SessionRequested)

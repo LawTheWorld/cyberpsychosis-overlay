@@ -561,19 +561,21 @@ public class AdaptiveSettingsTests
         var json = """{ "schemaVersion": 3, "experience": { "audio": { "enabled": true, "masterVolume": 0.3 } }, "global": {} }""";
         var s = SettingsStore.Deserialize(json);
         Assert.Equal(AppSettings.CurrentSchemaVersion, s.SchemaVersion);
-        Assert.Equal(AudioMode.EffectsOnly, s.Experience.Audio.Mode); // nothing new sounds until the user opts in
+        Assert.Equal(AudioMode.EffectsOnly, s.Audio.Mode); // nothing new sounds until the user opts in
         Assert.Equal(Core.Sandevistan.SandevistanActivationMode.Manual, s.Experience.SandevistanAuto.Mode);
-        Assert.Equal(0.3, s.Experience.Audio.MasterVolume, 6);
-        Assert.Equal(5, s.Experience.Audio.Ambient.BandVolumes.Count);
-        Assert.False(s.Global.Music.ResumeOnStartup);
-        Assert.Equal(5, s.Global.AmbientTracks.Replacements.Count);
+        Assert.Equal(0.3, s.Audio.MasterVolume, 6);
+        Assert.True(s.Audio.Enabled);
+        Assert.Equal(5, s.Audio.Ambient.BandVolumes.Count);
+        Assert.False(s.Audio.Player.ResumeOnStartup);
+        Assert.Equal(5, s.Audio.AmbientTracks.Replacements.Count);
+        Assert.Null(s.Experience.LegacyAudio);
     }
 
     [Fact]
     public void NewAudioSettings_RoundTrip_AndClamp()
     {
         var s = new AppSettings();
-        var a = s.Experience.Audio;
+        var a = s.Audio;
         a.Mode = AudioMode.Hybrid;
         a.Mix.MusicVolume = 5;
         a.Ambient.CrossfadeSeconds = 12;
@@ -584,10 +586,10 @@ public class AdaptiveSettingsTests
         s.Experience.SandevistanAuto.Mode = Core.Sandevistan.SandevistanActivationMode.Automatic;
         s.Experience.SandevistanAuto.MinCooldownSeconds = 100;
         s.Experience.SandevistanAuto.MaxCooldownSeconds = 50;
-        s.Global.AudioOutput.BufferMs = 5;
-        s.Global.Music.LastPlaylist = "Night";
+        s.Audio.Output.BufferMs = 5;
+        s.Audio.Player.LastPlaylist = "Night";
         var back = SettingsStore.Deserialize(SettingsStore.Serialize(s));
-        var b = back.Experience.Audio;
+        var b = back.Audio;
         Assert.Equal(AudioMode.Hybrid, b.Mode);
         Assert.Equal(1, b.Mix.MusicVolume);
         Assert.Equal(12, b.Ambient.CrossfadeSeconds);
@@ -597,8 +599,8 @@ public class AdaptiveSettingsTests
         Assert.Equal(new[] { DistortionKind.Echo, DistortionKind.Bitcrush }, b.Distortion.Mappings["frame-collapse"]);
         Assert.Equal(Core.Sandevistan.SandevistanActivationMode.Automatic, back.Experience.SandevistanAuto.Mode);
         Assert.Equal(100, back.Experience.SandevistanAuto.MaxCooldownSeconds); // max never below min
-        Assert.Equal(20, back.Global.AudioOutput.BufferMs);
-        Assert.Equal("Night", back.Global.Music.LastPlaylist);
+        Assert.Equal(20, back.Audio.Output.BufferMs);
+        Assert.Equal("Night", back.Audio.Player.LastPlaylist);
     }
 
     [Fact]
@@ -606,12 +608,20 @@ public class AdaptiveSettingsTests
     {
         var e = new ExperienceSettings();
         var c = e.Clone();
-        c.Audio.Ambient.BandVolumes[0] = 0.1;
-        c.Audio.Distortion.Disabled.Add(DistortionKind.Echo);
         c.SandevistanAuto.BandWeights[0] = 2;
-        Assert.Equal(1, e.Audio.Ambient.BandVolumes[0]);
-        Assert.Empty(e.Audio.Distortion.Disabled);
         Assert.Equal(0, e.SandevistanAuto.BandWeights[0]);
+        var a = new GlobalAudioSettings();
+        var ac = a.Clone();
+        ac.Ambient.BandVolumes[0] = 0.1;
+        ac.Distortion.Disabled.Add(DistortionKind.Echo);
+        ac.Takeover.Cinematic.SpotlightSeconds = 9;
+        ac.Reactive.Reactions["data-rot"] = VolumeReaction.None;
+        ac.Player.LastPlaylist = "x";
+        Assert.Equal(1, a.Ambient.BandVolumes[0]);
+        Assert.Empty(a.Distortion.Disabled);
+        Assert.Equal(3.5, a.Takeover.Cinematic.SpotlightSeconds);
+        Assert.Empty(a.Reactive.Reactions);
+        Assert.Equal("", a.Player.LastPlaylist);
     }
 
     [Fact]

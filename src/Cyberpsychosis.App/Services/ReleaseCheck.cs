@@ -49,8 +49,8 @@ public static class ReleaseCheck
         var d = vm.Dashboard;
         d.AudioEnabled = true;
         d.AudioVolume = 15;
-        host.Settings.Experience.Audio.SoundPack = AudioCueMap.LibraryPack;
-        host.OnExperienceChanged();
+        host.Settings.Audio.SoundPack = AudioCueMap.LibraryPack;
+        host.OnAudioChanged();
         d.Duration.SelectedOption = d.Duration.Options.First(o => o.Key == SessionDurationViewModel.CustomKey);
         d.Duration.CustomText = "1";
         d.Duration.ApplyCustomCommand.Execute(null);

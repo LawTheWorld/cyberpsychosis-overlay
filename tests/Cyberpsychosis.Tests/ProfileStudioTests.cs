@@ -93,7 +93,6 @@ public class ProfileStudioTests
         var exp = CreativeProfiles.Blank(_registry);
         exp.MasterIntensity = 0.33;
         exp.Episodes.Enabled = true;
-        exp.Audio.MasterVolume = 0.11;
         pm.Save("Mine", "desc", exp, CreativeProfiles.Custom);
         var json = File.ReadAllText(Path.Combine(d.Path, "Mine.json"));
         Assert.Contains($"\"schemaVersion\": {Profile.CurrentSchemaVersion}", json);
@@ -103,7 +102,8 @@ public class ProfileStudioTests
         Assert.NotNull(back.SavedUtc);
         Assert.Equal(0.33, back.Experience.MasterIntensity);
         Assert.True(back.Experience.Episodes.Enabled);
-        Assert.Equal(0.11, back.Experience.Audio.MasterVolume);
+        Assert.Null(back.Experience.LegacyAudio); // profiles are visual only
+        Assert.DoesNotContain("\"audio\"", json);
         // Overwriting keeps BasedOn when not supplied.
         pm.Save("Mine", "desc", exp);
         Assert.Equal(CreativeProfiles.Custom, pm.Find("Mine")!.BasedOn);

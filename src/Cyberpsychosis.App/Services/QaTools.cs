@@ -302,7 +302,8 @@ public static class QaTools
         var libCount = host.Audio.Engine?.Families.Count(f => Audio.AudioCueMap.IsLibraryCue(f.Id)) ?? 0;
         Check("sound pack generated", host.Audio.Ready && synthCount == Audio.SoundBank.Recipes.Count);
         Check("bundled sound library loaded", host.Audio.LibraryAvailable && libCount >= 35 && host.Audio.LibraryProblems.Count == 0);
-        Check("audio is off by default in presets", !host.Profiles.Find("MEDIUM")!.Experience.Audio.Enabled);
+        Check("audio is off by default (new install)", !new Core.Model.AppSettings().Audio.Enabled);
+        Check("built-in profiles carry no audio", host.Profiles.GetBuiltIns().All(p => p.Experience.LegacyAudio is null));
         audio.OnNavigatedTo();
         var savedPack = audio.S.SoundPack;
         audio.SelectedSoundPack = audio.SoundPacks.First(p => p.Id == Audio.AudioCueMap.OriginalPack);
@@ -320,27 +321,46 @@ public static class QaTools
         Check("quiet mode lowers the mix", Math.Abs(host.Audio.Engine.Mixer.MasterGain - 0.075f) < 1e-4);
         audio.QuietMode = false;
         audio.Categories.First(c => c.Category == Audio.AudioCategory.Glitch).Volume = 40;
-        Check("category volume is stored in the profile", Math.Abs(host.Settings.Experience.Audio.CategoryVolumes["Glitch"] - 0.4) < 1e-9);
+        Check("category volume is stored in the global audio settings", Math.Abs(host.Settings.Audio.CategoryVolumes["Glitch"] - 0.4) < 1e-9);
         audio.Enabled = false;
         Check("disabling audio silences the engine", !host.Audio.Engine.Enabled && host.Audio.Engine.Mixer.MasterGain == 0);
         audio.ResetLevelsCommand.Execute(null);
-        Check("reset levels", host.Settings.Experience.Audio.CategoryVolumes.Count == 0);
+        Check("reset levels", host.Settings.Audio.CategoryVolumes.Count == 0);
 
         // Adaptive audio: modes, buses, ambience, distortion, mappings (no session, no song, no preview: nothing plays).
-        var savedAudio = host.Settings.Experience.Audio.Clone();
+        var savedAudio = host.Settings.Audio.Clone();
         audio.Enabled = true;
         audio.SelectedMode = audio.Modes.First(m => m.Value == Core.Model.AudioMode.Muted);
         Check("MUTED mode silences the master", host.Audio.Engine.Mixer.MasterGain == 0);
         audio.SelectedMode = audio.Modes.First(m => m.Value == Core.Model.AudioMode.Hybrid);
-        Check("HYBRID mode reaches the engine", host.Audio.Engine.Mixer.MasterGain > 0 && host.Settings.Experience.Audio.Mode == Core.Model.AudioMode.Hybrid);
+        Check("HYBRID mode reaches the engine", host.Audio.Engine.Mixer.MasterGain > 0 && host.Settings.Audio.Mode == Core.Model.AudioMode.Hybrid);
         audio.EffectsVolume = 50;
         Check("effect-sound bus volume reaches the mixer", Math.Abs(host.Audio.Engine.Mixer.EffectsGain - 0.5f) < 1e-4);
         audio.MusicVolume = 40;
         audio.AmbientVolume = 30;
-        Check("music and ambience volumes are independent", host.Settings.Experience.Audio.Mix.MusicVolume == 0.4 && host.Settings.Experience.Audio.Mix.AmbientVolume == 0.3);
-        Check("five ambient bands and twelve processors listed", audio.AmbientBands.Count == 5 && audio.Processors.Count == 12);
+        Check("music and ambience volumes are independent", host.Settings.Audio.Mix.MusicVolume == 0.4 && host.Settings.Audio.Mix.AmbientVolume == 0.3);
+        Check("five ambient bands and every processor listed", audio.AmbientBands.Count == 5 && audio.Processors.Count == Enum.GetValues<Core.Model.DistortionKind>().Length);
+
+        // RELEASE-CRITICAL: switching visual profiles never changes global audio (through the real host and view-models).
+        audio.MusicVolume = 70; audio.AmbientVolume = 35; audio.DistortionFrequency = 60;
+        var playerPrefs = host.Settings.Audio.Player;
+        var (qaProfName, qaProfExp, qaProfModified) = (host.Settings.ActiveProfile, host.Settings.Experience.Clone(), host.Settings.ProfileModified);
+        var profileOk = true;
+        foreach (var name in new[] { "LOW", "HIGH", "CYBERPSYCHO", "MEDIUM" })
+        {
+            host.ApplyProfile(host.Profiles.Find(name)!);
+            Pump();
+            profileOk &= host.Settings.Audio.Enabled && host.Settings.Audio.Mode == Core.Model.AudioMode.Hybrid
+                && Math.Abs(host.Settings.Audio.Mix.MusicVolume - 0.70) < 1e-9 && Math.Abs(host.Settings.Audio.Mix.AmbientVolume - 0.35) < 1e-9
+                && Math.Abs(host.Settings.Audio.Distortion.Frequency - 0.60) < 1e-9 && ReferenceEquals(playerPrefs, host.Settings.Audio.Player)
+                && audio.MusicVolume == 70 && audio.SelectedMode.Value == Core.Model.AudioMode.Hybrid;
+        }
+        Check("LOW → HIGH → CYBERPSYCHO → MEDIUM keeps music 70 %, ambience 35 %, distortion frequency 60 %, HYBRID, player state", profileOk);
+        Check("audio edits never mark the visual profile modified", !host.Settings.ProfileModified);
+        host.Settings.ApplyVisualProfile(qaProfName, qaProfExp);   // back to the selftest's own profile state
+        host.OnExperienceChanged(markModified: qaProfModified);
         audio.Processors.First(x => x.Kind == Core.Model.DistortionKind.Stutter).Enabled = false;
-        Check("a processor can be switched off", host.Settings.Experience.Audio.Distortion.Disabled.Contains(Core.Model.DistortionKind.Stutter));
+        Check("a processor can be switched off", host.Settings.Audio.Distortion.Disabled.Contains(Core.Model.DistortionKind.Stutter));
         audio.Processors.First(x => x.Kind == Core.Model.DistortionKind.Stutter).Enabled = true;
         var fc = audio.Mappings.First(m => m.Source == "frame-collapse");
         fc.First = fc.Choices.First(c => c.Value == Core.Model.DistortionKind.Echo);
@@ -377,8 +397,8 @@ public static class QaTools
             Check("a bundled ambient band streams through the deck (1 s, not silent, no underruns)", energy > 1 && deck.Underruns == underrunsBefore);
         }
         Check("music player idle at start-up", !host.Audio.Player.IsPlaying);
-        host.Settings.Experience.Audio = savedAudio;
-        host.OnExperienceChanged();
+        host.Settings.Audio = savedAudio;
+        host.OnAudioChanged();
 
         // Sandevistan activation modes (no session: nothing engages).
         var svPage = vm.Nav.Select(n => n.Page).OfType<SandevistanViewModel>().Single();

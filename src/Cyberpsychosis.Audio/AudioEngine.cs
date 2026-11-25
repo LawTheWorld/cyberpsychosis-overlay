@@ -32,7 +32,7 @@ public sealed class AudioEngine
     private readonly Dictionary<AudioCategory, Queue<double>> _recent = new();
     private readonly IAudioClock _clock;
     private readonly Random _rng;
-    private AudioSettings _settings = new();
+    private GlobalAudioSettings _settings = new();
     private Func<string, float[]?>? _imported;
     private int _nextHandle = 1;
     private bool _paused;
@@ -54,7 +54,7 @@ public sealed class AudioEngine
     public long Triggers { get; private set; }
 
     /// <summary>Applies a profile's audio settings. <paramref name="imported"/> resolves an imported clip id to mono 48 kHz samples.</summary>
-    public void ApplySettings(AudioSettings settings, Func<string, float[]?>? imported = null)
+    public void ApplySettings(GlobalAudioSettings settings, Func<string, float[]?>? imported = null)
     {
         lock (_gate)
         {

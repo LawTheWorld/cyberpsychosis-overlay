@@ -42,7 +42,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
     private string? _outDeviceId;
     private MMDeviceEnumerator? _enumerator;
     private DeviceNotifications? _notifications;
-    private volatile AudioSettings _settings = new();
+    private volatile GlobalAudioSettings _settings = new();
     private AudioOutputSettings _output = new();
     private AmbientTrackSettings _tracks = new();
     private volatile bool _session, _paused;
@@ -125,7 +125,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
     public int PreviewBand => _previewBand;
     public string AmbientStatus { get; private set; } = "";
 
-    public void Apply(AudioSettings settings)
+    public void Apply(GlobalAudioSettings settings)
     {
         lock (_gate)
         {

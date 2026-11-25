@@ -76,14 +76,14 @@ public sealed partial class DashboardViewModel : PageViewModel
 
     public bool AudioEnabled
     {
-        get => E.Audio.Enabled;
-        set { E.Audio.Enabled = value; Host.OnExperienceChanged(); OnPropertyChanged(); }
+        get => Host.Settings.Audio.Enabled;
+        set { Host.Settings.Audio.Enabled = value; Host.OnAudioChanged(); OnPropertyChanged(); }
     }
 
     public double AudioVolume
     {
-        get => E.Audio.MasterVolume * 100;
-        set { E.Audio.MasterVolume = Math.Clamp(Math.Round(value) / 100, 0, 1); Host.OnExperienceChanged(); OnPropertyChanged(); }
+        get => Host.Settings.Audio.MasterVolume * 100;
+        set { Host.Settings.Audio.MasterVolume = Math.Clamp(Math.Round(value) / 100, 0, 1); Host.OnAudioChanged(); OnPropertyChanged(); }
     }
 
     public override void OnNavigatedTo()

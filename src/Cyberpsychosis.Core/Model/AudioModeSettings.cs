@@ -42,6 +42,12 @@ public enum DistortionKind
     StereoSweep,
     Saturation,
     Echo,
+    /// <summary>Resonant low-pass sweep (down and back up).</summary>
+    FilterSweep,
+    /// <summary>Short, level-limited digital crackle bursts.</summary>
+    DigitalTransient,
+    /// <summary>Unstable level (tremolo-like wobble with a random rate).</summary>
+    VolumeInstability,
 }
 
 public static class AudioModes
@@ -49,17 +55,26 @@ public static class AudioModes
     public static bool HasMusic(this AudioMode m) => m is AudioMode.CustomMusic or AudioMode.Hybrid;
     public static bool HasAmbience(this AudioMode m) => m is AudioMode.AdaptiveAmbience or AudioMode.Hybrid;
     public static bool HasEffects(this AudioMode m) => m != AudioMode.Muted;
+
+    /// <summary>The mode for the Simple-mode MUSIC / AMBIENCE switches (effect sounds stay on unless the user mutes).</summary>
+    public static AudioMode Compose(bool music, bool ambience) => (music, ambience) switch
+    {
+        (true, true) => AudioMode.Hybrid,
+        (true, false) => AudioMode.CustomMusic,
+        (false, true) => AudioMode.AdaptiveAmbience,
+        _ => AudioMode.EffectsOnly,
+    };
 }
 
 /// <summary>Bus levels of the hybrid mixer. All gain is inside the app; Windows volume is never touched.</summary>
 public sealed class AudioMixSettings
 {
     /// <summary>User music bus, 0..1.</summary>
-    public double MusicVolume { get; set; } = 0.7;
+    public double MusicVolume { get; set; } = 0.75;
     /// <summary>Adaptive ambience bus, 0..1.</summary>
-    public double AmbientVolume { get; set; } = 0.45;
+    public double AmbientVolume { get; set; } = 0.30;
     /// <summary>Visual-effect sound bus, 0..1.5.</summary>
-    public double EffectsVolume { get; set; } = 1.0;
+    public double EffectsVolume { get; set; } = 0.55;
     /// <summary>How far ambience is pushed under loud music, 0..1 (1 ≈ −12 dB at full music level).</summary>
     public double Ducking { get; set; } = 0.5;
     /// <summary>Temporary ambience lift during cyberpsychosis episodes / director events, 0..6 dB.</summary>
@@ -69,9 +84,9 @@ public sealed class AudioMixSettings
 
     public AudioMixSettings Sanitize()
     {
-        MusicVolume = Clamp(MusicVolume, 0, 1, 0.7);
-        AmbientVolume = Clamp(AmbientVolume, 0, 1, 0.45);
-        EffectsVolume = Clamp(EffectsVolume, 0, 1.5, 1);
+        MusicVolume = Clamp(MusicVolume, 0, 1, 0.75);
+        AmbientVolume = Clamp(AmbientVolume, 0, 1, 0.30);
+        EffectsVolume = Clamp(EffectsVolume, 0, 1.5, 0.55);
         Ducking = Clamp(Ducking, 0, 1, 0.5);
         EpisodeBoostDb = Clamp(EpisodeBoostDb, 0, 6, 3);
         return this;
@@ -160,6 +175,19 @@ public sealed class MusicDistortionSettings
     public int MaxConcurrent { get; set; } = 3;
     /// <summary>Minimum seconds between two ordinary (non-Sandevistan, non-episode) distortion events.</summary>
     public double CooldownSeconds { get; set; } = 1.2;
+    /// <summary>
+    /// How often eligible visual moments distort the music, 0..1 (Simple-mode DISTORTION FREQUENCY). Drives the chance per
+    /// eligible effect and the gap between events (<see cref="EffectiveChance"/>, <see cref="EffectiveCooldown"/>); the
+    /// minimum cooldown above and the concurrency cap still apply, so 100 % is frequent but never continuous.
+    /// </summary>
+    public double Frequency { get; set; } = 0.5;
+    /// <summary>Advanced: extra multiplier on the frequency-derived chance, 0..1.</summary>
+    public double Probability { get; set; } = 1.0;
+
+    /// <summary>Chance that an eligible effect produces distortion (0 at frequency 0, 1 × probability at 100 %).</summary>
+    public double EffectiveChance => Frequency <= 0.001 ? 0 : Math.Clamp((0.12 + 0.88 * Frequency) * Probability, 0, 1);
+    /// <summary>Seconds between two ordinary distortion events: 10 s at frequency 0 → the minimum cooldown at 100 %.</summary>
+    public double EffectiveCooldown => Math.Max(CooldownSeconds, 10 - 9.2 * Math.Clamp(Frequency, 0, 1));
     /// <summary>Visual source id (effect id, "sandevistan", "episode", "event") → processors. Missing = built-in default.</summary>
     public Dictionary<string, List<DistortionKind>> Mappings { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Processors the user switched off (never used, whatever the mapping says).</summary>
@@ -171,7 +199,7 @@ public sealed class MusicDistortionSettings
         TransitionSeconds = TransitionSeconds, RecoverySeconds = RecoverySeconds, MaxEffectSeconds = MaxEffectSeconds,
         MaxPitchSemitones = MaxPitchSemitones, StutterLengthMs = StutterLengthMs, StutterRepeats = StutterRepeats, StutterDensity = StutterDensity,
         BitDepth = BitDepth, DownsampleFactor = DownsampleFactor, DropoutMs = DropoutMs, StereoDelayMs = StereoDelayMs, DriveDb = DriveDb,
-        MaxConcurrent = MaxConcurrent, CooldownSeconds = CooldownSeconds,
+        MaxConcurrent = MaxConcurrent, CooldownSeconds = CooldownSeconds, Frequency = Frequency, Probability = Probability,
         Mappings = (Mappings ?? new()).ToDictionary(kv => kv.Key, kv => new List<DistortionKind>(kv.Value ?? []), StringComparer.Ordinal),
         Disabled = new(Disabled ?? []),
     };
@@ -196,7 +224,9 @@ public sealed class MusicDistortionSettings
         StereoDelayMs = C(StereoDelayMs, 0, 25, 12);
         DriveDb = C(DriveDb, 0, 18, 9);
         MaxConcurrent = Math.Clamp(MaxConcurrent, 1, 6);
-        CooldownSeconds = C(CooldownSeconds, 0, 30, 1.2);
+        CooldownSeconds = C(CooldownSeconds, 0.3, 30, 1.2);
+        Frequency = C(Frequency, 0, 1, 0.5);
+        Probability = C(Probability, 0, 1, 1);
         Mappings = (Mappings ?? new())
             .Where(kv => !string.IsNullOrWhiteSpace(kv.Key))
             .ToDictionary(kv => kv.Key, kv => (kv.Value ?? []).Where(Enum.IsDefined).Distinct().Take(4).ToList(), StringComparer.Ordinal);
@@ -257,6 +287,243 @@ public sealed class AmbientTrackSettings
         var l = (Replacements ?? []).Take(AmbientSettings.Bands).Select(x => x ?? "").ToList();
         while (l.Count < AmbientSettings.Bands) l.Add("");
         Replacements = l;
+        return this;
+    }
+}
+
+/// <summary>How a reactive volume change recovers to the user's level.</summary>
+public enum RecoveryCurve
+{
+    /// <summary>Ease-in-out (smoothstep): no audible corner at either end.</summary>
+    Smooth,
+    Linear,
+    /// <summary>Fast start, long tail (like a gain riding back).</summary>
+    Exponential,
+    /// <summary>Holds low, then returns quickly (the "sudden recovery" of a breakdown).</summary>
+    Snap,
+}
+
+/// <summary>What a visual moment does to the music level (a runtime modifier; the saved slider is never touched).</summary>
+public enum VolumeReaction
+{
+    None,
+    /// <summary>Brief dip (major glitch).</summary>
+    Dip,
+    /// <summary>Sudden controlled dip with a fast attack (optical failure).</summary>
+    SuddenDip,
+    /// <summary>Unstable modulation for a few seconds (neural overload).</summary>
+    Instability,
+    /// <summary>Gradual reduction, then a sudden recovery (breakdown).</summary>
+    Breakdown,
+}
+
+/// <summary>
+/// Reactive music volume. The effective music level is <c>slider × modifier</c>, where the modifier comes from short
+/// envelopes started by visual moments; it is bounded by <see cref="MinLevel"/>/<see cref="MaxLift"/> and always returns
+/// to 1. Nothing here ever changes <see cref="AudioMixSettings.MusicVolume"/>.
+/// </summary>
+public sealed class ReactiveMusicSettings
+{
+    /// <summary>Simple-mode REACTIVE MUSIC VOLUME on/off.</summary>
+    public bool Enabled { get; set; } = true;
+    /// <summary>Simple-mode strength, 0..1: scales every dip and wobble.</summary>
+    public double Strength { get; set; } = 0.5;
+    /// <summary>How often eligible visual moments move the level, 0..1.</summary>
+    public double Frequency { get; set; } = 0.5;
+    /// <summary>Deepest dip at full strength, as a fraction of the user's level (0.1..0.9).</summary>
+    public double DuckDepth { get; set; } = 0.6;
+    /// <summary>Attack of a dip (0.01..1 s). Even the fastest is a ramp, never a step.</summary>
+    public double AttackSeconds { get; set; } = 0.08;
+    /// <summary>Recovery to the user's level (0.1..6 s).</summary>
+    public double ReleaseSeconds { get; set; } = 1.2;
+    /// <summary>Wobble depth of <see cref="VolumeReaction.Instability"/> at full strength (0..1).</summary>
+    public double FluctuationStrength { get; set; } = 0.5;
+    /// <summary>Lowest effective level relative to the slider (0..0.9): automation never goes below it.</summary>
+    public double MinLevel { get; set; } = 0.25;
+    /// <summary>Largest lift above the slider during fluctuations (0..0.25, ≈ +2 dB). 0 = never louder than the slider.</summary>
+    public double MaxLift { get; set; } = 0.06;
+    public RecoveryCurve Curve { get; set; } = RecoveryCurve.Smooth;
+    /// <summary>Minimum seconds between two effect-driven reactions (0.5..30).</summary>
+    public double CooldownSeconds { get; set; } = 2.5;
+    /// <summary>Effect id → reaction (missing = built-in default; <see cref="VolumeReaction.None"/> disables it).</summary>
+    public Dictionary<string, VolumeReaction> Reactions { get; set; } = new(StringComparer.Ordinal);
+
+    public ReactiveMusicSettings Clone() => new()
+    {
+        Enabled = Enabled, Strength = Strength, Frequency = Frequency, DuckDepth = DuckDepth, AttackSeconds = AttackSeconds,
+        ReleaseSeconds = ReleaseSeconds, FluctuationStrength = FluctuationStrength, MinLevel = MinLevel, MaxLift = MaxLift,
+        Curve = Curve, CooldownSeconds = CooldownSeconds, Reactions = new(Reactions ?? new(), StringComparer.Ordinal),
+    };
+
+    public ReactiveMusicSettings Sanitize()
+    {
+        static double C(double v, double lo, double hi, double fb) => AudioMixSettings.Clamp(v, lo, hi, fb);
+        Strength = C(Strength, 0, 1, 0.5);
+        Frequency = C(Frequency, 0, 1, 0.5);
+        DuckDepth = C(DuckDepth, 0.1, 0.9, 0.6);
+        AttackSeconds = C(AttackSeconds, 0.01, 1, 0.08);
+        ReleaseSeconds = C(ReleaseSeconds, 0.1, 6, 1.2);
+        FluctuationStrength = C(FluctuationStrength, 0, 1, 0.5);
+        MinLevel = C(MinLevel, 0, 0.9, 0.25);
+        MaxLift = C(MaxLift, 0, 0.25, 0.06);
+        if (!Enum.IsDefined(Curve)) Curve = RecoveryCurve.Smooth;
+        CooldownSeconds = C(CooldownSeconds, 0.5, 30, 2.5);
+        Reactions = new((Reactions ?? new()).Where(kv => !string.IsNullOrWhiteSpace(kv.Key) && Enum.IsDefined(kv.Value))
+            .ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal);
+        return this;
+    }
+}
+
+/// <summary>The three CYBERPSYCHO music takeover styles.</summary>
+public enum TakeoverStyle
+{
+    /// <summary>Smooth: ambience fades away, the song leads with occasional controlled time distortion, ambience returns.</summary>
+    Cinematic,
+    /// <summary>Abrupt: the ambience fragments and cuts, the song glitches (pitch drops, stutters), ambience glitches back.</summary>
+    GlitchCut,
+    /// <summary>Most intense: unstable ambience collapses, the song is driven through a sequenced chain of distortions,
+    /// drops low, then everything recovers.</summary>
+    TotalBreakdown,
+}
+
+/// <summary>Per-style timing and depth. Each style keeps its own values, so switching styles never loses customisations.</summary>
+public sealed class TakeoverStyleSettings
+{
+    /// <summary>Ambience fade-out (0.1..6 s).</summary>
+    public double FadeOutSeconds { get; set; } = 1.5;
+    /// <summary>How long the song leads alone (1..20 s).</summary>
+    public double SpotlightSeconds { get; set; } = 3.5;
+    /// <summary>Ambience fade-in (0.2..10 s).</summary>
+    public double FadeInSeconds { get; set; } = 2.0;
+    /// <summary>Distort the song during the spotlight.</summary>
+    public bool Distortion { get; set; } = true;
+    /// <summary>Depth of the takeover's distortions (0..1).</summary>
+    public double DistortionStrength { get; set; } = 0.6;
+    /// <summary>Music level reduction at the takeover's lowest point, relative to the slider (0..0.8).</summary>
+    public double DuckDepth { get; set; } = 0.15;
+    /// <summary>Music level wobble during the spotlight (0..1).</summary>
+    public double VolumeFluctuation { get; set; } = 0.2;
+    /// <summary>Largest pitch movement in semitones (0..7).</summary>
+    public double PitchRange { get; set; } = 2;
+    /// <summary>Slowest playback speed during time dilation (0.4..1; 1 = no dilation).</summary>
+    public double TimeDilation { get; set; } = 0.8;
+    /// <summary>Stutter density (0..1).</summary>
+    public double StutterDensity { get; set; } = 0.2;
+    public RecoveryCurve Recovery { get; set; } = RecoveryCurve.Smooth;
+    /// <summary>Distortions this style may run at once (1..4).</summary>
+    public int MaxConcurrent { get; set; } = 2;
+
+    public double TotalSeconds => FadeOutSeconds + SpotlightSeconds + FadeInSeconds;
+
+    public static TakeoverStyleSettings DefaultsFor(TakeoverStyle style) => style switch
+    {
+        TakeoverStyle.GlitchCut => new()
+        {
+            FadeOutSeconds = 0.35, SpotlightSeconds = 3.0, FadeInSeconds = 0.8, DistortionStrength = 0.75, DuckDepth = 0.2,
+            VolumeFluctuation = 0.3, PitchRange = 3, TimeDilation = 1, StutterDensity = 0.7, Recovery = RecoveryCurve.Snap, MaxConcurrent = 2,
+        },
+        TakeoverStyle.TotalBreakdown => new()
+        {
+            FadeOutSeconds = 2.2, SpotlightSeconds = 5.0, FadeInSeconds = 3.0, DistortionStrength = 0.85, DuckDepth = 0.45,
+            VolumeFluctuation = 0.55, PitchRange = 4, TimeDilation = 0.65, StutterDensity = 0.5, Recovery = RecoveryCurve.Exponential, MaxConcurrent = 3,
+        },
+        _ => new(),
+    };
+
+    public TakeoverStyleSettings Clone() => (TakeoverStyleSettings)MemberwiseClone();
+
+    public TakeoverStyleSettings Sanitize(TakeoverStyle style)
+    {
+        var d = DefaultsFor(style);
+        static double C(double v, double lo, double hi, double fb) => AudioMixSettings.Clamp(v, lo, hi, fb);
+        FadeOutSeconds = C(FadeOutSeconds, 0.1, 6, d.FadeOutSeconds);
+        SpotlightSeconds = C(SpotlightSeconds, 1, 20, d.SpotlightSeconds);
+        FadeInSeconds = C(FadeInSeconds, 0.2, 10, d.FadeInSeconds);
+        DistortionStrength = C(DistortionStrength, 0, 1, d.DistortionStrength);
+        DuckDepth = C(DuckDepth, 0, 0.8, d.DuckDepth);
+        VolumeFluctuation = C(VolumeFluctuation, 0, 1, d.VolumeFluctuation);
+        PitchRange = C(PitchRange, 0, 7, d.PitchRange);
+        TimeDilation = C(TimeDilation, 0.4, 1, d.TimeDilation);
+        StutterDensity = C(StutterDensity, 0, 1, d.StutterDensity);
+        if (!Enum.IsDefined(Recovery)) Recovery = d.Recovery;
+        MaxConcurrent = Math.Clamp(MaxConcurrent, 1, 4);
+        return this;
+    }
+}
+
+/// <summary>
+/// CYBERPSYCHO music takeover. During a major breakdown the ambience steps aside so the user's song leads, then returns.
+/// Only runs in HYBRID mode while a song is actually playing (unless <see cref="RequireMusic"/> is off), never restarts or
+/// seeks the song, and is cancelled by pause, stop and emergency stop.
+/// </summary>
+public sealed class MusicTakeoverSettings
+{
+    public bool Enabled { get; set; } = true;
+    public TakeoverStyle Style { get; set; } = TakeoverStyle.Cinematic;
+    public TakeoverStyleSettings Cinematic { get; set; } = TakeoverStyleSettings.DefaultsFor(TakeoverStyle.Cinematic);
+    public TakeoverStyleSettings GlitchCut { get; set; } = TakeoverStyleSettings.DefaultsFor(TakeoverStyle.GlitchCut);
+    public TakeoverStyleSettings TotalBreakdown { get; set; } = TakeoverStyleSettings.DefaultsFor(TakeoverStyle.TotalBreakdown);
+    /// <summary>Chance that an eligible breakdown becomes a takeover (0..1).</summary>
+    public double Frequency { get; set; } = 0.7;
+    /// <summary>Minimum seconds between two takeovers (10..600).</summary>
+    public double CooldownSeconds { get; set; } = 45;
+    /// <summary>Trigger when a major cyberpsychosis episode starts.</summary>
+    public bool TriggerOnMajorEpisodes { get; set; } = true;
+    /// <summary>Episode complexity that counts as "major" (2..4).</summary>
+    public int MinEpisodeComplexity { get; set; } = 3;
+    /// <summary>Trigger when the live intensity enters the CYBERPSYCHO band (&gt; 80 %).</summary>
+    public bool TriggerOnCyberpsychoBand { get; set; } = true;
+    /// <summary>Only take over while a song is playing (default). Off = the ambience may also step aside into silence.</summary>
+    public bool RequireMusic { get; set; } = true;
+
+    public TakeoverStyleSettings For(TakeoverStyle style) => style switch
+    {
+        TakeoverStyle.GlitchCut => GlitchCut,
+        TakeoverStyle.TotalBreakdown => TotalBreakdown,
+        _ => Cinematic,
+    };
+
+    public TakeoverStyleSettings Current => For(Style);
+
+    public MusicTakeoverSettings Clone() => new()
+    {
+        Enabled = Enabled, Style = Style, Cinematic = (Cinematic ?? new()).Clone(), GlitchCut = (GlitchCut ?? new()).Clone(),
+        TotalBreakdown = (TotalBreakdown ?? new()).Clone(), Frequency = Frequency, CooldownSeconds = CooldownSeconds,
+        TriggerOnMajorEpisodes = TriggerOnMajorEpisodes, MinEpisodeComplexity = MinEpisodeComplexity,
+        TriggerOnCyberpsychoBand = TriggerOnCyberpsychoBand, RequireMusic = RequireMusic,
+    };
+
+    public MusicTakeoverSettings Sanitize()
+    {
+        if (!Enum.IsDefined(Style)) Style = TakeoverStyle.Cinematic;
+        Cinematic = (Cinematic ?? TakeoverStyleSettings.DefaultsFor(TakeoverStyle.Cinematic)).Sanitize(TakeoverStyle.Cinematic);
+        GlitchCut = (GlitchCut ?? TakeoverStyleSettings.DefaultsFor(TakeoverStyle.GlitchCut)).Sanitize(TakeoverStyle.GlitchCut);
+        TotalBreakdown = (TotalBreakdown ?? TakeoverStyleSettings.DefaultsFor(TakeoverStyle.TotalBreakdown)).Sanitize(TakeoverStyle.TotalBreakdown);
+        Frequency = AudioMixSettings.Clamp(Frequency, 0, 1, 0.7);
+        CooldownSeconds = AudioMixSettings.Clamp(CooldownSeconds, 10, 600, 45);
+        MinEpisodeComplexity = Math.Clamp(MinEpisodeComplexity, 2, 4);
+        return this;
+    }
+}
+
+/// <summary>How the music and ambience follow a Sandevistan engagement. Global: the same for every visual profile.</summary>
+public sealed class SandevistanAudioSettings
+{
+    /// <summary>Slow the music/ambience while engaged (style and speed: the distortion's time-dilation settings).</summary>
+    public bool TimeDilation { get; set; } = true;
+    /// <summary>Music level while engaged, relative to the slider (0.3..1).</summary>
+    public double MusicLevel { get; set; } = 0.85;
+    /// <summary>Ambience level while engaged, relative to its slider (0..1).</summary>
+    public double AmbientLevel { get; set; } = 0.6;
+    /// <summary>Level transition in/out (0.1..3 s).</summary>
+    public double TransitionSeconds { get; set; } = 0.6;
+
+    public SandevistanAudioSettings Clone() => (SandevistanAudioSettings)MemberwiseClone();
+    public SandevistanAudioSettings Sanitize()
+    {
+        MusicLevel = AudioMixSettings.Clamp(MusicLevel, 0.3, 1, 0.85);
+        AmbientLevel = AudioMixSettings.Clamp(AmbientLevel, 0, 1, 0.6);
+        TransitionSeconds = AudioMixSettings.Clamp(TransitionSeconds, 0.1, 3, 0.6);
         return this;
     }
 }

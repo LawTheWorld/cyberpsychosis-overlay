@@ -10,7 +10,7 @@ public enum ProfileKind { Official, Creative, Custom }
 public sealed class Profile
 {
     /// <summary>Profile file format version. 1 = files written before the field existed.</summary>
-    public const int CurrentSchemaVersion = 3; // 3: audio mode/mix/ambience/distortion + automatic Sandevistan (optional fields)
+    public const int CurrentSchemaVersion = 4; // 4: audio left the profile (v0.11; a stored "audio" section is legacy and never applied)
     public int SchemaVersion { get; set; } = 1;
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";

@@ -7,7 +7,8 @@ namespace Cyberpsychosis.Core.Model;
 /// <summary>Root persisted settings document.</summary>
 public sealed class AppSettings
 {
-    public const int CurrentSchemaVersion = 4;
+    /// <summary>5: audio moved out of the visual profile into <see cref="Audio"/> (v0.11).</summary>
+    public const int CurrentSchemaVersion = 5;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     /// <summary>Name of the profile the current experience was loaded from.</summary>
@@ -16,8 +17,15 @@ public sealed class AppSettings
     /// <summary>True when the experience was changed after the profile was applied.</summary>
     public bool ProfileModified { get; set; }
 
-    /// <summary>Everything a preset/profile captures.</summary>
+    /// <summary>The visual profile: everything a preset/profile captures (visual behaviour only — never audio).</summary>
     public ExperienceSettings Experience { get; set; } = new();
+
+    /// <summary>
+    /// Global audio preferences. Independent of visual profiles: applying, resetting, saving or importing a profile never
+    /// reads or writes this object. Temporary audio automation is a runtime modifier and never mutates it.
+    /// Null only while reading a pre-v5 file (migrated by <see cref="Settings.SettingsStore.Sanitize"/>).
+    /// </summary>
+    public GlobalAudioSettings Audio { get; set; } = new();
 
     /// <summary>Machine/user-level settings that presets do not override.</summary>
     public GlobalSettings Global { get; set; } = new();
@@ -27,6 +35,18 @@ public sealed class AppSettings
     /// scheduling can use any of them by id. Missing in old JSON → empty.
     /// </summary>
     public List<CustomEpisode> CustomEpisodes { get; set; } = new();
+
+    /// <summary>
+    /// Switches the visual profile: only <see cref="Experience"/> (and the profile bookkeeping) change. <see cref="Audio"/>,
+    /// <see cref="Global"/> and the episode library are untouched — the same object instances stay in place, so nothing
+    /// that listens to them (the music player, the audio engine) reloads or restarts.
+    /// </summary>
+    public void ApplyVisualProfile(string name, ExperienceSettings experience)
+    {
+        Experience = experience.Clone(); // Clone drops any legacy audio a pre-v0.11 profile file still carries
+        ActiveProfile = name;
+        ProfileModified = false;
+    }
 }
 
 /// <summary>The part of the configuration stored in presets.</summary>
@@ -47,7 +67,13 @@ public sealed class ExperienceSettings
 
     public Dictionary<string, EffectSettings> Effects { get; set; } = new(StringComparer.Ordinal);
 
-    public AudioSettings Audio { get; set; } = new();
+    /// <summary>
+    /// Legacy only (profiles and settings written before v0.11 stored audio here). Read for migration, never applied when a
+    /// profile is switched, and never written back (<see cref="Clone"/> drops it, null is omitted from JSON).
+    /// </summary>
+    [JsonPropertyName("audio")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GlobalAudioSettings? LegacyAudio { get; set; }
 
     /// <summary>Coordinated multi-stage events run by the anomaly director.</summary>
     public EventSettings Events { get; set; } = new();
@@ -72,7 +98,6 @@ public sealed class ExperienceSettings
         MaxSimultaneousEffects = MaxSimultaneousEffects,
         GlobalCooldownSeconds = GlobalCooldownSeconds,
         Effects = Effects.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.Ordinal),
-        Audio = Audio.Clone(),
         Events = Events.Clone(),
         Coverage = Coverage,
         Episodes = (Episodes ?? new EpisodeSettings()).Clone(),
@@ -133,10 +158,11 @@ public sealed class EffectSettings
 }
 
 /// <summary>
-/// Per-profile audio preferences. Off by default; conservative volume; a limiter keeps output below −1 dBFS.
-/// Windows' own volume is never changed — all gain is applied inside the app's mixer.
+/// Global audio preferences (one set for the whole app, shared by every visual profile). Off by default; conservative
+/// volume; a limiter keeps output below −1 dBFS. Windows' own volume is never changed — all gain is applied inside the
+/// app's mixer. Runtime automation (ducking, takeovers, Sandevistan) is layered on top and never written here.
 /// </summary>
-public sealed class AudioSettings
+public sealed class GlobalAudioSettings
 {
     public bool Enabled { get; set; }
     /// <summary>0..1 (linear gain of the app's mix).</summary>
@@ -168,18 +194,32 @@ public sealed class AudioSettings
     public AmbientSettings Ambient { get; set; } = new();
     /// <summary>Real-time music distortion synchronised with the visuals.</summary>
     public MusicDistortionSettings Distortion { get; set; } = new();
+    /// <summary>Reactive music volume: dips and instability that follow the visuals (runtime modifier over the music slider).</summary>
+    public ReactiveMusicSettings Reactive { get; set; } = new();
+    /// <summary>CYBERPSYCHO music takeover: ambience steps aside so the user's song leads during major breakdowns.</summary>
+    public MusicTakeoverSettings Takeover { get; set; } = new();
+    /// <summary>How music and ambience follow a Sandevistan engagement (manual or automatic).</summary>
+    public SandevistanAudioSettings Sandevistan { get; set; } = new();
+    /// <summary>Output device and buffer.</summary>
+    public AudioOutputSettings Output { get; set; } = new();
+    /// <summary>Music player state: playlist, last song, shuffle, repeat (file references only).</summary>
+    public MusicPlayerSettings Player { get; set; } = new();
+    /// <summary>Per-band ambient soundtrack replacements (local file references, never copied).</summary>
+    public AmbientTrackSettings AmbientTracks { get; set; } = new();
 
-    public AudioSettings Clone() => new()
+    public GlobalAudioSettings Clone() => new()
     {
         Enabled = Enabled, MasterVolume = MasterVolume, QuietMode = QuietMode, MaxVoices = MaxVoices, CooldownMs = CooldownMs,
         Variation = Variation, Atmosphere = Atmosphere, SoundPack = SoundPack, Mode = Mode,
         Mix = (Mix ?? new()).Clone(), Ambient = (Ambient ?? new()).Clone(), Distortion = (Distortion ?? new()).Clone(),
+        Reactive = (Reactive ?? new()).Clone(), Takeover = (Takeover ?? new()).Clone(), Sandevistan = (Sandevistan ?? new()).Clone(),
+        Output = (Output ?? new()).Clone(), Player = (Player ?? new()).Clone(), AmbientTracks = (AmbientTracks ?? new()).Clone(),
         CategoryVolumes = new(CategoryVolumes ?? new(), StringComparer.Ordinal),
         EffectVolumes = new(EffectVolumes ?? new(), StringComparer.Ordinal),
         CueAssignments = new(CueAssignments ?? new(), StringComparer.Ordinal),
     };
 
-    public AudioSettings Sanitize()
+    public GlobalAudioSettings Sanitize()
     {
         static double C(double v, double lo, double hi, double fb) => double.IsFinite(v) ? Math.Clamp(v, lo, hi) : fb;
         MasterVolume = C(MasterVolume, 0, 1, 0.2);
@@ -194,7 +234,29 @@ public sealed class AudioSettings
         Mix = (Mix ?? new()).Sanitize();
         Ambient = (Ambient ?? new()).Sanitize();
         Distortion = (Distortion ?? new()).Sanitize();
+        Reactive = (Reactive ?? new()).Sanitize();
+        Takeover = (Takeover ?? new()).Sanitize();
+        Sandevistan = (Sandevistan ?? new()).Sanitize();
+        Output = (Output ?? new()).Sanitize();
+        Player = (Player ?? new()).Sanitize();
+        AmbientTracks = (AmbientTracks ?? new()).Sanitize();
         return this;
+    }
+
+    /// <summary>Simple-mode switch: is the user's music part of the mix? Derived from <see cref="Mode"/> (one source of truth).</summary>
+    [JsonIgnore]
+    public bool MusicOn
+    {
+        get => Mode.HasMusic();
+        set => Mode = AudioModes.Compose(value, AmbientOn);
+    }
+
+    /// <summary>Simple-mode switch: is the adaptive ambience part of the mix? Derived from <see cref="Mode"/>.</summary>
+    [JsonIgnore]
+    public bool AmbientOn
+    {
+        get => Mode.HasAmbience();
+        set => Mode = AudioModes.Compose(MusicOn, value);
     }
 }
 
@@ -211,12 +273,13 @@ public sealed class GlobalSettings
     public SandevistanSettings Sandevistan { get; set; } = new();
     /// <summary>Gaming Mode: automatic adjustments while a borderless-fullscreen app (typically a game) has focus.</summary>
     public GamingSettings Gaming { get; set; } = new();
-    /// <summary>Audio output device and buffer (machine level).</summary>
-    public AudioOutputSettings AudioOutput { get; set; } = new();
-    /// <summary>Music player state: last playlist/song, shuffle, repeat (machine level; file references only).</summary>
-    public MusicPlayerSettings Music { get; set; } = new();
-    /// <summary>Per-band ambient soundtrack replacements (machine level).</summary>
-    public AmbientTrackSettings AmbientTracks { get; set; } = new();
+    // Schema <= 4 kept these three here; v5 moved them into AppSettings.Audio. Read for migration, never written.
+    [JsonPropertyName("audioOutput"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AudioOutputSettings? LegacyAudioOutput { get; set; }
+    [JsonPropertyName("music"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MusicPlayerSettings? LegacyMusic { get; set; }
+    [JsonPropertyName("ambientTracks"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AmbientTrackSettings? LegacyAmbientTracks { get; set; }
 }
 
 /// <summary>

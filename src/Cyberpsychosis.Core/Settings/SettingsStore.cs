@@ -23,7 +23,12 @@ public static class AppPaths
     public static string ProfilesDir => Path.Combine(Root, "profiles");
     public static string LogsDir => Path.Combine(Root, "logs");
     public static string ShaderCacheDir => Path.Combine(Root, "shadercache");
+    /// <summary>Copies of settings/profiles taken before a schema migration.</summary>
+    public static string BackupsDir => Path.Combine(Root, "backups");
 }
+
+/// <summary>What the last <see cref="SettingsStore.Load"/> migrated (null = the file was current or absent).</summary>
+public sealed record SettingsMigration(int FromSchema, int ToSchema, string? SettingsBackup, string? ProfilesBackup);
 
 public static class JsonDefaults
 {
@@ -52,8 +57,13 @@ public static class JsonDefaults
 public sealed class SettingsStore
 {
     private readonly object _gate = new();
-    public SettingsStore(string path) { FilePath = path; }
+    private readonly string? _profilesDir;
+
+    /// <param name="profilesDir">Profile folder to back up together with the settings before a migration (optional).</param>
+    public SettingsStore(string path, string? profilesDir = null) { FilePath = path; _profilesDir = profilesDir; }
     public string FilePath { get; }
+    /// <summary>Set by <see cref="Load"/> when an older file was migrated (backups are taken first).</summary>
+    public SettingsMigration? LastMigration { get; private set; }
 
     public AppSettings Load()
     {
@@ -61,11 +71,14 @@ public sealed class SettingsStore
         {
             if (!File.Exists(FilePath))
                 return new AppSettings { Global = { General = { FirstRun = true } } };
+            LastMigration = null;
             try
             {
                 var json = File.ReadAllText(FilePath);
                 var s = JsonSerializer.Deserialize<AppSettings>(json, JsonDefaults.Options)
                         ?? throw new JsonException("Settings document was empty.");
+                var from = s.SchemaVersion;
+                if (from < AppSettings.CurrentSchemaVersion) LastMigration = Backup(from);
                 return Sanitize(s);
             }
             catch (Exception ex) when (ex is JsonException or IOException or NotSupportedException or InvalidOperationException)
@@ -76,6 +89,37 @@ public sealed class SettingsStore
                 return new AppSettings();
             }
         }
+    }
+
+    /// <summary>
+    /// Copies the settings file (and the profile folder) into <c>backups</c> before an older schema is migrated, so no stored
+    /// value is lost even if the user later wants the old layout back. Failures are logged; migration still proceeds.
+    /// </summary>
+    private SettingsMigration Backup(int fromSchema)
+    {
+        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        var dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(FilePath))!, "backups");
+        string? settingsCopy = null, profilesCopy = null;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            settingsCopy = Path.Combine(dir, $"settings-schema{fromSchema}-{stamp}.json");
+            File.Copy(FilePath, settingsCopy, overwrite: false);
+            if (_profilesDir is not null && Directory.Exists(_profilesDir))
+            {
+                profilesCopy = Path.Combine(dir, $"profiles-schema{fromSchema}-{stamp}");
+                Directory.CreateDirectory(profilesCopy);
+                foreach (var f in Directory.EnumerateFiles(_profilesDir, "*.json"))
+                    File.Copy(f, Path.Combine(profilesCopy, Path.GetFileName(f)), overwrite: false);
+            }
+            Log.Info($"Settings schema {fromSchema} → {AppSettings.CurrentSchemaVersion}: backed up to {settingsCopy}" +
+                     (profilesCopy is null ? "." : $" and {profilesCopy}."));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Settings backup before migration failed ({ex.Message}); migrating anyway (the original file is only replaced atomically).");
+        }
+        return new SettingsMigration(fromSchema, AppSettings.CurrentSchemaVersion, settingsCopy, profilesCopy);
     }
 
     public void Save(AppSettings settings)
@@ -101,6 +145,7 @@ public sealed class SettingsStore
         s.Experience ??= new ExperienceSettings();
         s.Global ??= new GlobalSettings();
         s.ActiveProfile ??= "MEDIUM";
+        MigrateAudio(s);
         SanitizeExperience(s.Experience);
         s.CustomEpisodes = Episodes.CustomEpisode.SanitizeLibrary(s.CustomEpisodes);
 
@@ -131,12 +176,34 @@ public sealed class SettingsStore
         if (string.IsNullOrWhiteSpace(g.PauseHotkey.Key)) g.PauseHotkey = new HotkeySettings { Key = "F10" };
         g.Sandevistan = (g.Sandevistan ?? new()).Sanitize(g.EmergencyHotkey, g.PauseHotkey);
         g.Gaming = (g.Gaming ?? new()).Sanitize();
-        // Schema 3 → 4 (adaptive audio): new objects default when missing; existing profiles keep EffectsOnly audio
-        // and Manual Sandevistan, so nothing sounds or engages differently until the user opts in.
-        g.AudioOutput = (g.AudioOutput ?? new()).Sanitize();
-        g.Music = (g.Music ?? new()).Sanitize();
-        g.AmbientTracks = (g.AmbientTracks ?? new()).Sanitize();
+        // Schema 3 → 4 (adaptive audio): new objects default when missing; Manual Sandevistan stays the default.
+        s.Audio.Sanitize();
         return s;
+    }
+
+    /// <summary>
+    /// Schema ≤ 4 → 5: audio leaves the visual profile. The audio of the experience that was active when the app last ran
+    /// (the user's most recent audio preferences) becomes the global audio settings; output, player state and ambient
+    /// replacements move from <c>global</c> into it. Older profile files keep their stored audio on disk (and in the
+    /// pre-migration backup) but it is never applied by a profile switch; <see cref="AudioMigration"/> reports differences.
+    /// A v5 document always keeps its own <c>audio</c> section; a stray legacy section in it is ignored.
+    /// </summary>
+    private static void MigrateAudio(AppSettings s)
+    {
+        var g = s.Global;
+        if (s.SchemaVersion < 5)
+        {
+            if (s.Experience.LegacyAudio is { } legacy) s.Audio = legacy.Clone();
+            s.Audio ??= new GlobalAudioSettings();
+            if (g.LegacyAudioOutput is { } o) s.Audio.Output = o.Clone();
+            if (g.LegacyMusic is { } m) s.Audio.Player = m.Clone();
+            if (g.LegacyAmbientTracks is { } t) s.Audio.AmbientTracks = t.Clone();
+        }
+        s.Audio ??= new GlobalAudioSettings();
+        s.Experience.LegacyAudio = null;
+        g.LegacyAudioOutput = null;
+        g.LegacyMusic = null;
+        g.LegacyAmbientTracks = null;
     }
 
     /// <summary>
@@ -166,7 +233,6 @@ public sealed class SettingsStore
     {
         e.Instability ??= new();
         e.Effects ??= new(StringComparer.Ordinal);
-        e.Audio ??= new();
         e.Events ??= new();
         e.Episodes = (e.Episodes ?? new()).Sanitize();
         e.Timeline = (e.Timeline ?? new()).Sanitize();
@@ -188,7 +254,7 @@ public sealed class SettingsStore
         if (i.RandomMax < i.RandomMin) (i.RandomMin, i.RandomMax) = (i.RandomMax, i.RandomMin);
         i.RandomChangeSeconds = Clamp(i.RandomChangeSeconds, 5, 3600, 45);
         i.TransitionSeconds = Clamp(i.TransitionSeconds, 0.5, 120, 6);
-        e.Audio.Sanitize();
+        e.LegacyAudio?.Sanitize();
         e.SandevistanAuto = (e.SandevistanAuto ?? new()).Sanitize();
         // Rebuild with an ordinal comparer in case the deserializer created a default dictionary.
         e.Effects = new Dictionary<string, EffectSettings>(
@@ -197,4 +263,27 @@ public sealed class SettingsStore
 
     private static double Clamp(double v, double min, double max, double fallback)
         => double.IsNaN(v) || double.IsInfinity(v) ? fallback : Math.Clamp(v, min, max);
+}
+
+/// <summary>Helpers for the v5 audio migration report (profiles whose stored legacy audio differs from the global settings).</summary>
+public static class AudioMigration
+{
+    /// <summary>Readable names of the preferences that differ (empty = equivalent for the user).</summary>
+    public static IReadOnlyList<string> Differences(GlobalAudioSettings global, GlobalAudioSettings legacy)
+    {
+        var d = new List<string>();
+        void Cmp<T>(string name, T a, T b) { if (!EqualityComparer<T>.Default.Equals(a, b)) d.Add($"{name}: {b} (global keeps {a})"); }
+        Cmp("audio enabled", global.Enabled, legacy.Enabled);
+        Cmp("mode", global.Mode, legacy.Mode);
+        Cmp("master volume", global.MasterVolume, legacy.MasterVolume);
+        Cmp("music volume", global.Mix.MusicVolume, legacy.Mix.MusicVolume);
+        Cmp("ambience volume", global.Mix.AmbientVolume, legacy.Mix.AmbientVolume);
+        Cmp("effects volume", global.Mix.EffectsVolume, legacy.Mix.EffectsVolume);
+        Cmp("music distortion", global.Distortion.Enabled, legacy.Distortion.Enabled);
+        Cmp("distortion strength", global.Distortion.Strength, legacy.Distortion.Strength);
+        Cmp("time dilation", global.Distortion.TimeDilation, legacy.Distortion.TimeDilation);
+        Cmp("sound pack", global.SoundPack, legacy.SoundPack);
+        Cmp("quiet mode", global.QuietMode, legacy.QuietMode);
+        return d;
+    }
 }

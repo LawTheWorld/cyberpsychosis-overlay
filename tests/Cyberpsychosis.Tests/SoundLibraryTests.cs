@@ -112,7 +112,7 @@ public class SoundLibraryTests
     public void Engine_PlaysLibraryCues_AndUnknownPackFallsBackToOriginal()
     {
         var engine = new AudioEngine(SoundBank.RenderAll().Concat(Families.Value).ToList(), new ManualAudioClock(), 3);
-        engine.ApplySettings(new AudioSettings { Enabled = true, SoundPack = AudioCueMap.LibraryPack });
+        engine.ApplySettings(new GlobalAudioSettings { Enabled = true, SoundPack = AudioCueMap.LibraryPack });
         Assert.Equal(TriggerResult.Played, engine.Trigger(AudioCueMap.Library.ForEffect("frame-collapse")!));
         Assert.Equal(TriggerResult.Played, engine.Trigger(AudioCueMap.Library.Resolve("breakdown")));
         Assert.Same(AudioCueMap.Original, AudioCueMap.For("something-else"));

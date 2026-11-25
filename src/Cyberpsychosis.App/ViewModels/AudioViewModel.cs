@@ -66,8 +66,8 @@ public sealed partial class EffectVolumeRow(AudioViewModel owner, string effectI
 }
 
 /// <summary>
-/// Audio Studio. Binding map: every control edits <c>Settings.Experience.Audio</c> (per profile) and calls
-/// <c>host.OnExperienceChanged()</c>, which re-applies settings to the audio engine and debounce-saves.
+/// Audio Studio. Binding map: every control edits <c>Settings.Audio</c> (GLOBAL — shared by every visual profile) and
+/// calls <c>host.OnAudioChanged()</c>, which re-applies the audio engine and debounce-saves without touching the profile.
 /// Previews play through the real mixer and device. Imports go to <see cref="AudioLibrary"/> after an explicit
 /// rights confirmation.
 /// </summary>
@@ -97,11 +97,11 @@ public sealed partial class AudioViewModel : PageViewModel
     }
 
     public override string Title => "AUDIO STUDIO";
-    public override string Subtitle => "Adaptive ambience, your own music and effect sounds as one mix that malfunctions with the visuals. Off by default; saved per profile; never changes Windows volume.";
+    public override string Subtitle => "Adaptive ambience, your own music and effect sounds as one mix that malfunctions with the visuals. Off by default; global — the same for every visual profile; never changes Windows volume.";
 
     internal new ApplicationHost Host => base.Host;
-    internal AudioSettings S => Host.Settings.Experience.Audio;
-    internal void Changed() { Host.OnExperienceChanged(); OnPropertyChanged(nameof(StatusText)); }
+    internal GlobalAudioSettings S => Host.Settings.Audio;
+    internal void Changed() { Host.OnAudioChanged(); OnPropertyChanged(nameof(StatusText)); }
 
     public bool Enabled { get => S.Enabled; set { S.Enabled = value; Changed(); OnPropertyChanged(); OnPropertyChanged(nameof(PreviewHint)); OnPropertyChanged(nameof(ModeDescription)); } }
     public double MasterVolume { get => S.MasterVolume * 100; set { S.MasterVolume = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }

@@ -55,6 +55,9 @@ public sealed class Mixer
     private volatile IBusSource? _music, _ambient;
     private volatile float _musicTarget, _ambientTarget, _effectsTarget = 1, _ducking = 0.5f, _boostTarget = 1;
     private float _musicCur, _ambientCur, _effectsCur = 1, _boostCur = 1, _duckEnv;
+    // Runtime automation (reactive volume, takeovers, Sandevistan): multiplies the slider gains, smoothed (~30 ms).
+    private volatile float _musicModTarget = 1, _ambientModTarget = 1;
+    private float _musicModCur = 1, _ambientModCur = 1;
     private volatile float _musicPeak, _ambientPeak, _duckGain = 1;
 
     /// <summary>Threshold where the compressor starts (linear).</summary>
@@ -77,6 +80,14 @@ public sealed class Mixer
     public float EffectsGain { get => _effectsTarget; set => _effectsTarget = Finite(value, 0, 1.5f); }
     /// <summary>Ducking depth 0..1: at full music level the ambience drops by up to 12 dB × depth.</summary>
     public float Ducking { get => _ducking; set => _ducking = Finite(value, 0, 1); }
+    /// <summary>Runtime music modifier 0..1.5 (× <see cref="MusicGain"/>). Never changes the slider; the bus keeps rendering
+    /// (the song keeps advancing) even at 0, so a takeover or dip never pauses or restarts the music.</summary>
+    public float MusicModifier { get => _musicModTarget; set => _musicModTarget = Finite(value, 0, 1.5f, 1); }
+    /// <summary>Runtime ambience modifier 0..1 (× <see cref="AmbientGain"/>): 0 while a takeover's spotlight is on.</summary>
+    public float AmbientModifier { get => _ambientModTarget; set => _ambientModTarget = Finite(value, 0, 1, 1); }
+    /// <summary>Smoothed modifiers actually applied (for meters/tests).</summary>
+    public float MusicModifierApplied => _musicModCur;
+    public float AmbientModifierApplied => _ambientModCur;
     /// <summary>Temporary ambience lift (linear, 1..2), smoothed over ~1 s.</summary>
     public float AmbientBoost { get => _boostTarget; set => _boostTarget = Finite(value, 1, 2); }
     public float MusicPeak => _musicPeak;
@@ -85,6 +96,7 @@ public sealed class Mixer
     public float DuckGain => _duckGain;
 
     private static float Finite(float v, float lo, float hi) => float.IsFinite(v) ? Math.Clamp(v, lo, hi) : lo;
+    private static float Finite(float v, float lo, float hi, float fallback) => float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
 
     public void SetCategoryGain(AudioCategory c, float gain) => Volatile.Write(ref _categoryGain[(int)c], float.IsFinite(gain) ? Math.Clamp(gain, 0, 2) : 1);
 
@@ -119,6 +131,7 @@ public sealed class Mixer
         var pauseStep = 1f / (0.08f * sr);    // 80 ms pause fade
         var busStep = 1f / (0.05f * sr);      // 50 ms bus ramps
         var boostStep = 1f / (1.0f * sr);
+        var modK = 1f - MathF.Exp(-1f / (0.03f * sr)); // one-pole, ~30 ms: control ticks (20 Hz) become smooth curves
         var release = MathF.Exp(-1f / (0.15f * sr));
         var duckAttack = 1f - MathF.Exp(-1f / (0.01f * sr));
         var duckRelease = 1f - MathF.Exp(-1f / (0.4f * sr));
@@ -166,8 +179,10 @@ public sealed class Mixer
                 if (musicOn)
                 {
                     _musicCur += Math.Clamp(_musicTarget - _musicCur, -busStep, busStep);
-                    var ml = _mL[k] * _musicCur;
-                    var mr = _mR[k] * _musicCur;
+                    _musicModCur += (_musicModTarget - _musicModCur) * modK;
+                    var mg = _musicCur * _musicModCur;
+                    var ml = _mL[k] * mg;
+                    var mr = _mR[k] * mg;
                     var mp = MathF.Max(MathF.Abs(ml), MathF.Abs(mr));
                     _duckEnv += (mp - _duckEnv) * (mp > _duckEnv ? duckAttack : duckRelease);
                     if (mp > musicPeak) musicPeak = mp;
@@ -179,7 +194,8 @@ public sealed class Mixer
                     _ambientCur += Math.Clamp(_ambientTarget - _ambientCur, -busStep, busStep);
                     _boostCur += Math.Clamp(_boostTarget - _boostCur, -boostStep, boostStep);
                     var duck = 1f - _ducking * 0.75f * MathF.Min(1f, _duckEnv / 0.3f);
-                    var g = _ambientCur * _boostCur * duck;
+                    _ambientModCur += (_ambientModTarget - _ambientModCur) * modK;
+                    var g = _ambientCur * _boostCur * duck * _ambientModCur;
                     var al = _aL[k] * g;
                     var ar = _aR[k] * g;
                     var ap = MathF.Max(MathF.Abs(al), MathF.Abs(ar));
@@ -230,6 +246,8 @@ public sealed class Mixer
                 _ambient?.Kill();
                 _musicCur = _ambientCur = 0;
                 _musicTarget = _ambientTarget = 0; // nothing resumes until the host sets the buses again
+                _musicModCur = _ambientModCur = 1;
+                _musicModTarget = _ambientModTarget = 1;
                 _duckEnv = 0;
                 _killed = false; // later commands may play again (after an explicit restart)
                 _env = 0;

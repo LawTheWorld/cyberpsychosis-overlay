@@ -50,12 +50,19 @@ public sealed class DistortionParams
 /// Real-time, reversible music distortion. Never touches the source file: it processes the decoded stream on the audio
 /// thread with fixed, pre-allocated buffers (no allocation, no locks, no IO per block).
 /// <para>
-/// Chain: granular time/pitch engine → stutter → bitcrush → dropout → stereo desync/sweep → saturation + filter → echo.
+/// Chain: granular time/pitch engine → stutter → bitcrush → dropout → stereo desync/sweep → saturation + filter → filter
+/// sweep → digital transients → volume instability → echo.
 /// The time/pitch engine reads a 5.5 s history through two Hann-windowed grains (64 ms, 50 % overlap). An anchor moves
 /// through the input at the <em>time rate</em> while grains read at the <em>pitch ratio</em>: equal rates give a coherent
 /// tape-style slowdown (speed and pitch together) and are sample-exact at 1×; a time rate below 1 with pitch ratio 1 is a
 /// pitch-preserving stretch, where each new grain is aligned to its predecessor by cross-correlation (WSOLA) to reduce
 /// phasing. Every processor has an attack/hold/release envelope, so effects ramp in and recover smoothly.
+/// </para>
+/// <para>
+/// Each envelope carries two numbers: its <em>value</em> (0..1, the attack/hold/release ramp — used as the wet mix) and
+/// its <em>amount</em> (the requested depth — how dramatic the processor is). Keeping them separate means a 60 % strength
+/// distortion is a fully wet, 60 %-intensity effect; before v0.11 both were the same number, so mid strengths were
+/// roughly squared (60 % bitcrush stayed near 10 bits at 54 % wet) and sounded almost inactive.
 /// </para>
 /// </summary>
 public sealed class MusicProcessor
@@ -69,8 +76,13 @@ public sealed class MusicProcessor
 
     private struct Env
     {
+        /// <summary>Ramp 0..1 (wet mix).</summary>
         public float Value, Target, Up, Down;
+        /// <summary>Depth 0..1 requested by the trigger (intensity).</summary>
+        public float Amount;
         public long HoldUntil;
+        /// <summary>Linear depth = value × amount (for processors whose intensity and mix are the same thing).</summary>
+        public readonly float Depth => Value * Amount;
     }
 
     private struct Grain
@@ -115,6 +127,15 @@ public sealed class MusicProcessor
     private Svf _svfL, _svfR;
     // echo
     private int _echoW;
+    // filter sweep
+    private Svf _fsL, _fsR;
+    private float _fsPhase;
+    // digital transients
+    private int _crackleLeft;
+    private float _crackleHold;
+    // volume instability
+    private float _wobPhase, _wobRate = 4f, _wobSm = 1f;
+    private int _wobTimer;
     private volatile float _activity;
     private volatile int _activeMask;
 
@@ -170,19 +191,19 @@ public sealed class MusicProcessor
                 if (e.Value <= 0 && e.Target <= 0) continue;
                 if (_frame >= e.HoldUntil) e.Target = 0;
                 e.Value = e.Value < e.Target ? MathF.Min(e.Target, e.Value + e.Up) : MathF.Max(e.Target, e.Value - e.Down);
-                if (e.Value > activity) activity = e.Value;
+                if (e.Depth > activity) activity = e.Depth;
                 if (e.Value > 0) mask |= 1 << k;
             }
-            var dTime = _env[(int)DistortionKind.TimeDilation].Value;
+            var dTime = _env[(int)DistortionKind.TimeDilation].Depth;
 
             // ---- time / pitch
             _sweepPhase += 2 * MathF.PI * 0.35f / _sr;
             if (_sweepPhase > 2 * MathF.PI) _sweepPhase -= 2 * MathF.PI;
             if (--_microTimer <= 0) { _microTimer = (int)(0.12f * _sr); _microTarget = _rng.Next() * 0.35f; }
             _micro += (_microTarget - _micro) * 0.0006f;
-            var semis = maxSemis * (_env[(int)DistortionKind.PitchRise].Value - _env[(int)DistortionKind.PitchDrop].Value
-                                    + _env[(int)DistortionKind.PitchSweep].Value * MathF.Sin(_sweepPhase)
-                                    + _env[(int)DistortionKind.MicroPitch].Value * _micro);
+            var semis = maxSemis * (_env[(int)DistortionKind.PitchRise].Depth - _env[(int)DistortionKind.PitchDrop].Depth
+                                    + _env[(int)DistortionKind.PitchSweep].Depth * MathF.Sin(_sweepPhase)
+                                    + _env[(int)DistortionKind.MicroPitch].Depth * _micro);
             var timeRate = 1f - (1f - slowdown) * dTime;
             var pitch = (pitchPreserving ? 1f : timeRate) * (semis == 0 ? 1f : MathF.Pow(2f, semis / 12f));
 
@@ -204,14 +225,17 @@ public sealed class MusicProcessor
             _outSincePrime++;
 
             // ---- stutter
-            Stutter(ref l, ref r, _env[(int)DistortionKind.Stutter].Value, p);
-            // ---- bitcrush
-            var dC = _env[(int)DistortionKind.Bitcrush].Value;
+            ref readonly var eSt = ref _env[(int)DistortionKind.Stutter];
+            Stutter(ref l, ref r, eSt.Value * (0.45f + 0.55f * eSt.Amount), eSt.Amount, p);
+            // ---- bitcrush (wet = ramp, bit/rate reduction = amount)
+            ref readonly var eC = ref _env[(int)DistortionKind.Bitcrush];
+            var dC = eC.Value;
             if (dC > 0.001f)
             {
-                if ((_frame & 63) == 0) _quant = MathF.Pow(2f, 15f - (15f - (p.BitDepth - 1)) * dC);
+                var aC = eC.Amount;
+                if ((_frame & 63) == 0) _quant = MathF.Pow(2f, 15f - (15f - (p.BitDepth - 1)) * aC);
                 _holdAcc += 1;
-                var ds = 1 + (p.DownsampleFactor - 1) * dC;
+                var ds = 1 + (p.DownsampleFactor - 1) * aC;
                 if (_holdAcc >= ds)
                 {
                     _holdAcc -= ds;
@@ -221,8 +245,9 @@ public sealed class MusicProcessor
                 l += (_heldL - l) * dC;
                 r += (_heldR - r) * dC;
             }
-            // ---- dropout
-            var dD = _env[(int)DistortionKind.Dropout].Value;
+            // ---- dropout (gate depth grows with the amount)
+            ref readonly var eD = ref _env[(int)DistortionKind.Dropout];
+            var dD = eD.Value * (0.55f + 0.45f * eD.Amount);
             if (dD > 0.001f)
             {
                 if (--_gateRemaining <= 0)
@@ -237,18 +262,19 @@ public sealed class MusicProcessor
             var gate = 1f - dD * (1f - _gateSm) * 0.97f;
             l *= gate; r *= gate;
             // ---- stereo desync / sweep
-            Stereo(ref l, ref r, _env[(int)DistortionKind.StereoDesync].Value, _env[(int)DistortionKind.StereoSweep].Value, p);
-            // ---- saturation + filter modulation
-            var dS = _env[(int)DistortionKind.Saturation].Value;
+            Stereo(ref l, ref r, _env[(int)DistortionKind.StereoDesync].Depth, _env[(int)DistortionKind.StereoSweep].Depth, p);
+            // ---- saturation + filter modulation (wet = ramp, drive = amount)
+            ref readonly var eS = ref _env[(int)DistortionKind.Saturation];
+            var dS = eS.Value;
             if (dS > 0.001f)
             {
-                var g = MathF.Pow(10f, p.DriveDb * dS / 20f);
+                var g = MathF.Pow(10f, p.DriveDb * (0.25f + 0.75f * eS.Amount) / 20f);
                 var comp = 1f / MathF.Sqrt(g);
                 var sl = MathF.Tanh(l * g) * comp;
                 var sr = MathF.Tanh(r * g) * comp;
                 _lfo3 += 2 * MathF.PI * 0.7f / _sr;
                 if (_lfo3 > 2 * MathF.PI) _lfo3 -= 2 * MathF.PI;
-                var cutoff = 9000f - 7800f * dS * (0.5f + 0.5f * MathF.Sin(_lfo3));
+                var cutoff = 9000f - 7800f * eS.Amount * (0.5f + 0.5f * MathF.Sin(_lfo3));
                 _svfL.Process(sl, cutoff, 1.4f);
                 _svfR.Process(sr, cutoff, 1.4f);
                 sl += (_svfL.Low - sl) * 0.6f * dS;
@@ -256,8 +282,54 @@ public sealed class MusicProcessor
                 l += (sl - l) * dS;
                 r += (sr - r) * dS;
             }
+            // ---- filter sweep (resonant low-pass down and back up, ~1.6 s per cycle)
+            ref readonly var eF = ref _env[(int)DistortionKind.FilterSweep];
+            if (eF.Value > 0.001f)
+            {
+                _fsPhase += 2 * MathF.PI * 0.6f / _sr;
+                if (_fsPhase > 2 * MathF.PI) _fsPhase -= 2 * MathF.PI;
+                var sweep = 0.5f - 0.5f * MathF.Cos(_fsPhase); // 0 → 1 → 0
+                var cutoff = 14000f * MathF.Pow(1f - 0.97f * eF.Amount * sweep, 2.2f) + 180f;
+                _fsL.Process(l, MathF.Min(cutoff, 7600f), 1.9f);
+                _fsR.Process(r, MathF.Min(cutoff, 7600f), 1.9f);
+                var wet = eF.Value * MathF.Min(1f, 0.35f + eF.Amount);
+                l += (_fsL.Low - l) * wet;
+                r += (_fsR.Low - r) * wet;
+            }
+            else _fsPhase = 0;
+            // ---- digital transients (short sample-and-hold crackle; level follows the music, capped)
+            var dT = _env[(int)DistortionKind.DigitalTransient].Depth;
+            if (dT > 0.001f)
+            {
+                if (_crackleLeft <= 0 && _rng.Unit() < dT * 0.0009f)
+                {
+                    _crackleLeft = (int)((1.5f + 5f * _rng.Unit()) * _sr / 1000f);
+                    _crackleHold = MathF.Max(0.05f, MathF.Min(0.35f, MathF.Abs(l) + MathF.Abs(r))) * (_rng.Next() < 0 ? -1 : 1);
+                }
+                if (_crackleLeft > 0)
+                {
+                    _crackleLeft--;
+                    if ((_crackleLeft & 7) == 0) _crackleHold = -_crackleHold * (0.6f + 0.4f * _rng.Unit());
+                    var c = _crackleHold * (0.4f + 0.6f * dT);
+                    l = l * (1 - 0.7f * dT) + c;
+                    r = r * (1 - 0.7f * dT) - c * 0.8f;
+                }
+            }
+            else _crackleLeft = 0;
+            // ---- volume instability (random-rate wobble, smoothed: no zipper)
+            var dV = _env[(int)DistortionKind.VolumeInstability].Depth;
+            if (dV > 0.001f)
+            {
+                if (--_wobTimer <= 0) { _wobTimer = (int)(0.28f * _sr); _wobRate = 2.5f + 6f * _rng.Unit(); }
+                _wobPhase += 2 * MathF.PI * _wobRate / _sr;
+                if (_wobPhase > 2 * MathF.PI) _wobPhase -= 2 * MathF.PI;
+                var target = 1f - dV * 0.6f * (0.5f + 0.5f * MathF.Sin(_wobPhase));
+                _wobSm += (target - _wobSm) * 0.004f;
+            }
+            else _wobSm += (1f - _wobSm) * 0.004f;
+            l *= _wobSm; r *= _wobSm;
             // ---- echo (short delayed fragments)
-            var dE = _env[(int)DistortionKind.Echo].Value;
+            var dE = _env[(int)DistortionKind.Echo].Depth;
             var ed = (int)(0.19f * _sr);
             var ri = (_echoW - ed + _echoL.Length) % _echoL.Length;
             var el = _echoL[ri];
@@ -297,9 +369,13 @@ public sealed class MusicProcessor
             {
                 ref var e = ref _env[(int)c.Kind];
                 var depth = Math.Clamp(c.Depth, 0, 1);
-                e.Target = MathF.Max(depth, e.Target);
-                e.Up = MathF.Max(1e-6f, MathF.Max(0, e.Target - e.Value) / MathF.Max(1, Math.Max(0.003f, c.Attack) * _sr));
-                e.Down = MathF.Max(1e-6f, MathF.Max(e.Target, e.Value) / MathF.Max(1, Math.Max(0.01f, c.Release) * _sr));
+                if (depth <= 0) break;
+                var running = e.Value > 0 || e.Target > 0;
+                // A deeper request raises the intensity; a shallower one never weakens a running effect.
+                e.Amount = running ? MathF.Max(e.Amount, depth) : depth;
+                e.Target = 1;
+                e.Up = MathF.Max(1e-6f, (1 - e.Value) / MathF.Max(1, Math.Max(0.003f, c.Attack) * _sr));
+                e.Down = MathF.Max(1e-6f, 1f / MathF.Max(1, Math.Max(0.01f, c.Release) * _sr));
                 e.HoldUntil = Math.Max(e.HoldUntil, _frame + (long)((Math.Max(0.003f, c.Attack) + Math.Max(0, c.Hold)) * _sr));
                 break;
             }
@@ -325,6 +401,9 @@ public sealed class MusicProcessor
         Array.Clear(_echoL); Array.Clear(_echoR);
         Array.Clear(_dlyL); Array.Clear(_dlyR);
         _svfL = default; _svfR = default;
+        _fsL = default; _fsR = default;
+        _crackleLeft = 0;
+        _wobSm = 1;
         _activity = 0;
         _activeMask = 0;
         _primed = false; // the next block restarts the time engine on fresh input (no stale history, no lag)
@@ -415,7 +494,7 @@ public sealed class MusicProcessor
         return ((c3 * t + c2) * t + c1) * t + y1;
     }
 
-    private void Stutter(ref float l, ref float r, float depth, DistortionParams p)
+    private void Stutter(ref float l, ref float r, float depth, float amount, DistortionParams p)
     {
         if (!_stuttering)
         {
@@ -426,13 +505,13 @@ public sealed class MusicProcessor
             else if (depth > 0.05f)
             {
                 var window = (int)(p.StutterLengthMs * _sr / 1000);
-                if (_rng.Unit() < p.StutterDensity)
+                if (_rng.Unit() < p.StutterDensity * (0.5f + 0.5f * amount))
                 {
                     var variation = _rng.Unit();
                     _sliceLen = Math.Clamp((int)(window * (variation < 0.33f ? 0.5f : variation < 0.66f ? 0.75f : 1f)), 256, _capL.Length / 2);
                     _sliceStart = (_capW - _sliceLen) & (_capL.Length - 1);
                     _slicePos = 0;
-                    _repeatsLeft = Math.Max(1, p.StutterRepeats);
+                    _repeatsLeft = Math.Max(1, (int)MathF.Round(p.StutterRepeats * (0.5f + 0.5f * amount)));
                     _stuttering = true;
                 }
                 else _stutterCooldown = window;

@@ -22,7 +22,7 @@ public sealed partial class AmbientBandRow(AudioViewModel owner, int band) : Obs
     public string Title => $"BAND {Band + 1} · {AmbientBandSelector.BandName(Band)}";
     public string Range => AmbientBandSelector.BandRange(Band);
     private AmbientTrackInfo Info => owner.Host.Audio.Catalog.Bands[Band];
-    private string Replacement => owner.Host.Settings.Global.AmbientTracks.Replacements[Band];
+    private string Replacement => owner.Host.Settings.Audio.AmbientTracks.Replacements[Band];
     public string Soundtrack => Replacement.Length > 0 ? "YOUR FILE: " + Path.GetFileName(Replacement)
         : Info.Name.Length > 0 ? Info.Name : "—";
     public string StatusText => Replacement.Length > 0 ? (File.Exists(Replacement) ? "REPLACED (LOCAL FILE)" : "REPLACEMENT MISSING") : Info.Status;
@@ -53,8 +53,8 @@ public sealed partial class AmbientBandRow(AudioViewModel owner, int band) : Obs
     {
         var dlg = new OpenFileDialog { Filter = "Audio (*.wav;*.mp3;*.flac;*.ogg;*.m4a)|*.wav;*.mp3;*.flac;*.ogg;*.m4a;*.aac;*.wma;*.aif;*.aiff|All files (*.*)|*.*" };
         if (dlg.ShowDialog() != true) return;
-        owner.Host.Settings.Global.AmbientTracks.Replacements[Band] = dlg.FileName;
-        owner.Host.OnGlobalChanged();
+        owner.Host.Settings.Audio.AmbientTracks.Replacements[Band] = dlg.FileName;
+        owner.Host.OnAudioChanged();
         owner.Status = $"Band {Band + 1} now uses '{Path.GetFileName(dlg.FileName)}' (a reference to the file on this PC; it is not copied or uploaded).";
         RefreshAll();
     }
@@ -62,8 +62,8 @@ public sealed partial class AmbientBandRow(AudioViewModel owner, int band) : Obs
     [RelayCommand]
     private void ResetReplacement()
     {
-        owner.Host.Settings.Global.AmbientTracks.Replacements[Band] = "";
-        owner.Host.OnGlobalChanged();
+        owner.Host.Settings.Audio.AmbientTracks.Replacements[Band] = "";
+        owner.Host.OnAudioChanged();
         owner.Status = $"Band {Band + 1} uses the bundled soundtrack again.";
         RefreshAll();
     }
@@ -127,8 +127,8 @@ public sealed record TrackRow(int Index, string Title, string Duration, bool Mis
 
 /// <summary>
 /// Custom music player panel. Binding map: transport → <see cref="MusicPlayer"/>; playlist list/import/remove/clear/
-/// new/save-as/load/delete → the player's playlist store; shuffle/repeat → Global.Music (saved). Music volume and
-/// distortion live in the profile's audio settings (<see cref="AudioViewModel"/>).
+/// new/save-as/load/delete → the player's playlist store; shuffle/repeat → Audio.Player (saved). Music volume and
+/// distortion live in the global audio settings (<see cref="AudioViewModel"/>).
 /// </summary>
 public sealed partial class MusicPlayerViewModel : ObservableObject
 {
@@ -370,6 +370,9 @@ public sealed partial class AudioViewModel
     // ---- distortion
     public bool DistortionEnabled { get => S.Distortion.Enabled; set { S.Distortion.Enabled = value; Changed(); OnPropertyChanged(); } }
     public double DistortionStrength { get => S.Distortion.Strength * 100; set { S.Distortion.Strength = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }
+    /// <summary>Simple-mode DISTORTION FREQUENCY: how often eligible visual moments distort the music (0–100 %).</summary>
+    public double DistortionFrequency { get => S.Distortion.Frequency * 100; set { S.Distortion.Frequency = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }
+    public double DistortionProbability { get => S.Distortion.Probability * 100; set { S.Distortion.Probability = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }
     public double AmbientDistortion { get => S.Distortion.AmbientAmount * 100; set { S.Distortion.AmbientAmount = Math.Clamp(Math.Round(value) / 100, 0, 1); Changed(); OnPropertyChanged(); } }
     public IReadOnlyList<Option<TimeDilationMode>> DilationModes { get; } =
     [
@@ -414,7 +417,7 @@ public sealed partial class AudioViewModel
             var a = Host.Settings.Experience.SandevistanAuto;
             a.Mode = value ? (a.Mode == SandevistanActivationMode.Disabled ? SandevistanActivationMode.Automatic : SandevistanActivationMode.Hybrid)
                            : (a.Mode == SandevistanActivationMode.Automatic ? SandevistanActivationMode.Manual : a.Mode == SandevistanActivationMode.Hybrid ? SandevistanActivationMode.Manual : a.Mode);
-            Changed();
+            Host.OnExperienceChanged(); // activation is visual automation: it belongs to the profile, not to the audio settings
             OnPropertyChanged();
         }
     }
@@ -423,20 +426,20 @@ public sealed partial class AudioViewModel
     public IReadOnlyList<OutputDeviceOption> Devices => _devices ??= Host.Audio.ListOutputDevices();
     public OutputDeviceOption? SelectedDevice
     {
-        get => Devices.FirstOrDefault(d => d.Id == Host.Settings.Global.AudioOutput.DeviceId) ?? Devices[0];
+        get => Devices.FirstOrDefault(d => d.Id == Host.Settings.Audio.Output.DeviceId) ?? Devices[0];
         set
         {
-            if (value is null || value.Id == Host.Settings.Global.AudioOutput.DeviceId) return;
-            Host.Settings.Global.AudioOutput.DeviceId = value.Id;
-            Host.OnGlobalChanged();
+            if (value is null || value.Id == Host.Settings.Audio.Output.DeviceId) return;
+            Host.Settings.Audio.Output.DeviceId = value.Id;
+            Host.OnAudioChanged();
             OnPropertyChanged();
             Status = $"Output: {value.Name}.";
         }
     }
     public double BufferMs
     {
-        get => Host.Settings.Global.AudioOutput.BufferMs;
-        set { Host.Settings.Global.AudioOutput.BufferMs = (int)Math.Clamp(Math.Round(value / 10) * 10, 20, 200); Host.OnGlobalChanged(); OnPropertyChanged(); }
+        get => Host.Settings.Audio.Output.BufferMs;
+        set { Host.Settings.Audio.Output.BufferMs = (int)Math.Clamp(Math.Round(value / 10) * 10, 20, 200); Host.OnAudioChanged(); OnPropertyChanged(); }
     }
     [RelayCommand] private void RefreshDevices() { _devices = null; OnPropertyChanged(nameof(Devices)); OnPropertyChanged(nameof(SelectedDevice)); }
 
@@ -457,6 +460,9 @@ public sealed partial class AudioViewModel
             new(this, DistortionKind.StereoSweep, "STEREO SWEEP", "Directional movement"),
             new(this, DistortionKind.Saturation, "DIGITAL DISTORTION", "Saturation + filter modulation (level-compensated)"),
             new(this, DistortionKind.Echo, "TEMPORAL ECHO", "Short delayed fragments"),
+            new(this, DistortionKind.FilterSweep, "FILTER SWEEP", "Resonant low-pass sweep down and back"),
+            new(this, DistortionKind.DigitalTransient, "DIGITAL TRANSIENTS", "Short, level-limited digital crackle"),
+            new(this, DistortionKind.VolumeInstability, "VOLUME INSTABILITY", "Unstable level wobble"),
         ]);
         Mappings = new(
         [
