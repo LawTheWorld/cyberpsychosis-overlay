@@ -37,7 +37,7 @@ public sealed class SandevistanEffect : EffectDefinition
         Code = "S1",
         Name = "Sandevistan",
         Description = "Manual time-dilation visual: chromatic activation pulse, red/cyan afterimage trails and optical desync, then a fast collapse. "
-                    + "Activated by its hotkey; never triggers on its own. Visual only — nothing is actually slowed down.",
+                    + "Activated by its hotkey, a timeline or episode event, or — only if you enable it — the automatic scheduler. Visual only — nothing is actually slowed down.",
         Category = EffectCategory.ScreenDistortion,
         ScreenWide = true,
         DefaultEnabled = false, // screen-wide: opt-in (presets MEDIUM+ enable it; LOW has no screen-wide effects)

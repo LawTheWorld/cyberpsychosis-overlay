@@ -170,7 +170,13 @@ public sealed class SandevistanController : ISandevistanControl
         lock (_gate) Step();
     }
 
-    public SandevistanRequestResult RequestActivate()
+    public SandevistanRequestResult RequestActivate() => RequestActivate(allowToggle: true);
+
+    /// <summary>
+    /// <paramref name="allowToggle"/> false = an engaged Sandevistan is never ended by this request (used by the
+    /// scheduler, timeline and episodes: an explicit or automatic trigger must not toggle off a running engagement).
+    /// </summary>
+    public SandevistanRequestResult RequestActivate(bool allowToggle)
     {
         lock (_gate)
         {
@@ -189,7 +195,7 @@ public sealed class SandevistanController : ISandevistanControl
                     return SandevistanRequestResult.Resumed;
                 case SandevistanPhase.Activating:
                 case SandevistanPhase.Active:
-                    if (!ToggleEndsEarly) return SandevistanRequestResult.Ignored;
+                    if (!ToggleEndsEarly || !allowToggle) return SandevistanRequestResult.Ignored;
                     BeginRelease();
                     return SandevistanRequestResult.Deactivating;
                 default:

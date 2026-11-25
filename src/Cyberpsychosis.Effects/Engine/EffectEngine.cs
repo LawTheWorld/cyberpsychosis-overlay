@@ -69,6 +69,14 @@ public sealed record EngineStats
     public MasterSource MasterSource { get; init; }
     public string? LastTimelineEvent { get; init; }
     public bool Recovering { get; init; }
+    /// <summary>Authoritative cyberpsychosis intensity 0..1 (timeline curve when it drives the master, else instability).</summary>
+    public double NeuralIntensity { get; init; }
+    /// <summary>Who started the current/last Sandevistan engagement.</summary>
+    public SandevistanSource SandevistanSource { get; init; }
+    public int AutoSandevistanCount { get; init; }
+    /// <summary>Seconds until the scheduler's next automatic attempt (NaN = none planned / auto off).</summary>
+    public double AutoSandevistanIn { get; init; } = double.NaN;
+    public string AutoSandevistanDecision { get; init; } = "";
     public int TrackedWindows { get; init; }
     public bool GamingActive { get; init; }
     public static readonly EngineStats Empty = new();
@@ -110,6 +118,12 @@ public sealed class EffectEngine
     private EpisodeDefinition? _audioEpisode;
     private EventTemplate? _audioEvent;
     private SandevistanPhase _audioSvPhase;
+    private readonly AutoSandevistanScheduler _autoSv;
+    private SandevistanSource _svSource;
+    private int _svClaimGeneration = -1;
+    private SandevistanSource _svClaimSource;
+    private double _neural, _timelineValue = double.NaN;
+    private volatile float _liveIntensity;
 
     /// <summary>Audio hook (set before the render thread starts). Null = silent.</summary>
     public IAudioEventSink? Audio { get; set; }
@@ -137,7 +151,13 @@ public sealed class EffectEngine
         _episodes = new EpisodeScheduler(_rng, initialConfig.EpisodeLibrary);
         _episodeSink = new EngineEpisodeSink(this, registry);
         _timelineSink = new TimelineSink(this);
+        _autoSv = new AutoSandevistanScheduler(_rng);
     }
+
+    /// <summary>Thread-safe: the authoritative cyberpsychosis intensity (0..1) for audio and UI polling.</summary>
+    public double LiveIntensity => _liveIntensity;
+    /// <summary>Automatic Sandevistan scheduler (render thread).</summary>
+    public AutoSandevistanScheduler AutoSandevistan => _autoSv;
 
     /// <summary>Timeline clock (render thread).</summary>
     public TimelinePlayer Timeline => _timeline;
@@ -251,7 +271,15 @@ public sealed class EffectEngine
         // Timeline: advances only while the session runs unpaused; then the intensity mapping is resolved.
         if (SessionActive && !Paused) _timeline.Advance(dt, _config.Timeline, _timelineSink);
         if (_now >= _sandevistanReleaseAt) { _sandevistanReleaseAt = double.PositiveInfinity; _sandevistanController?.RequestDeactivate(); }
+        // Activation mode DISABLED ends any engagement (whatever started it).
+        if (_config.SandevistanAuto.Mode == Core.Sandevistan.SandevistanActivationMode.Disabled
+            && _sandevistanController?.Phase is SandevistanPhase.Activating or SandevistanPhase.Active or SandevistanPhase.Paused)
+            _sandevistanController.RequestDeactivate();
         ResolveModulation();
+        // One authoritative intensity: a playing timeline's master curve is the explicit intensity automation; otherwise
+        // the instability level (manual slider, presets, progressive and randomized modes) is.
+        _neural = _masterSource == MasterSource.Timeline && double.IsFinite(_timelineValue) ? _timelineValue : _instability.Current / 100.0;
+        _liveIntensity = (float)_neural;
         _livePlayhead = (float)_timeline.Time;
         _liveMaster = (float)_master;
 
@@ -293,6 +321,7 @@ public sealed class EffectEngine
                     _episodes.Update(_now, dt, ModulatedEpisodes(), _instability.Current, _config.MasterFrequency, surfaces, _episodeSink);
                     Schedule(dt, surfaces);
                 }
+                UpdateAutoSandevistan();
             }
         }
 
@@ -347,6 +376,7 @@ public sealed class EffectEngine
                 _flashGuard.Reset();
                 _instability.Reset(_config.Instability);
                 _globalCooldownUntil = _now + 1.0; // brief calm before the first anomaly
+                _autoSv.Reset(_now, _config.SandevistanAuto);
                 break;
             case EngineCommandKind.StopSession:
                 StopSession();
@@ -583,7 +613,10 @@ public sealed class EffectEngine
             && ReferenceEquals(old.ActiveEpisode, _episodes.Active?.Name)
             && old.TimelineState == _timeline.State && Math.Abs(old.TimelineTime - _timeline.Time) < 0.25
             && Math.Abs(old.EffectiveMaster - _master) < 0.02 && old.MasterSource == _masterSource
-            && ReferenceEquals(old.LastTimelineEvent, _lastTimelineEvent) && old.Recovering == InRecovery)
+            && ReferenceEquals(old.LastTimelineEvent, _lastTimelineEvent) && old.Recovering == InRecovery
+            && Math.Abs(old.NeuralIntensity - _neural) < 0.02 && old.SandevistanSource == _svSource
+            && old.AutoSandevistanCount == _autoSv.SessionCount && ReferenceEquals(old.AutoSandevistanDecision, _autoSv.LastDecision)
+            && SameApprox(old.AutoSandevistanIn, AutoIn()))
             return; // avoid allocating a new snapshot every frame
         var ids = _instances.Count == 0 ? Array.Empty<string>() : _instances.Select(i => i.Id).Distinct().ToArray();
         _stats = new EngineStats
@@ -612,7 +645,64 @@ public sealed class EffectEngine
             MasterSource = _masterSource,
             LastTimelineEvent = _lastTimelineEvent,
             Recovering = InRecovery,
+            NeuralIntensity = _neural,
+            SandevistanSource = _svSource,
+            AutoSandevistanCount = _autoSv.SessionCount,
+            AutoSandevistanIn = AutoIn(),
+            AutoSandevistanDecision = _autoSv.LastDecision,
         };
+    }
+
+    private double AutoIn() => SessionActive && _config.SandevistanAuto.AutoAllowed && double.IsFinite(_autoSv.NextAttemptAt)
+        ? Math.Max(0, _autoSv.NextAttemptAt - _now) : double.NaN;
+
+    private static bool SameApprox(double a, double b) => double.IsNaN(a) ? double.IsNaN(b) : !double.IsNaN(b) && Math.Abs(a - b) < 0.5;
+
+    /// <summary>Automatic Sandevistan (render thread, running unpaused session only). Same controller and lifecycle as manual.</summary>
+    private void UpdateAutoSandevistan()
+    {
+        var s = _config.SandevistanAuto;
+        if (_sandevistanController is not { } c || !s.AutoAllowed) return;
+        var snap = c.Snapshot;
+        var running = 0;
+        foreach (var i in _instances) if (!i.IsPreview && !i.Cancelled) running++;
+        var ctx = new AutoSandevistanContext(
+            _now, _neural,
+            SandevistanIdle: snap.Phase == SandevistanPhase.Idle,
+            EpisodeOrEventActive: _episodes.Active is not null || _director.ActiveEvent is not null,
+            TimelinePlaying: _timeline.IsActive,
+            ExplicitSoon: ExplicitSandevistanWithin(20),
+            BudgetFree: running < Math.Min(16, _config.MaxSimultaneous + 4),
+            Recovering: InRecovery);
+        if (!_autoSv.Update(ctx, s)) return;
+        if (c.RequestActivate(allowToggle: false) != SandevistanRequestResult.Activated) return;
+        Claim(c, SandevistanSource.Automatic);
+        // Never longer than the card's own duration (the controller ends it then anyway).
+        _sandevistanReleaseAt = _now + Math.Min(s.DurationSeconds, c.Timing.DurationSeconds);
+        _lastTimelineEvent = "SANDEVISTAN AUTO-ENGAGED";
+    }
+
+    private void Claim(SandevistanController c, SandevistanSource source)
+    {
+        _svClaimGeneration = c.Snapshot.Generation;
+        _svClaimSource = source;
+    }
+
+    /// <summary>True if a playing timeline has a Sandevistan event within the next <paramref name="seconds"/> (allocation-free).</summary>
+    private bool ExplicitSandevistanWithin(double seconds)
+    {
+        if (!_timeline.IsActive) return false;
+        var t0 = _timeline.Time;
+        var tracks = _config.Timeline.Tracks;
+        for (var i = 0; i < tracks.Count; i++)
+        {
+            var tr = tracks[i];
+            if (tr.Muted || tr.Kind != TrackKind.Sandevistan) continue;
+            var evs = tr.Events;
+            for (var j = 0; j < evs.Count; j++)
+                if (evs[j].Time >= t0 && evs[j].Time - t0 <= seconds) return true;
+        }
+        return false;
     }
 
     private void EmitAudioTransitions()
@@ -633,8 +723,19 @@ public sealed class EffectEngine
         }
         if (_sandevistanController is { } c)
         {
-            var phase = c.Snapshot.Phase;
-            if (phase != _audioSvPhase) { a?.SandevistanPhaseChanged(phase); _audioSvPhase = phase; }
+            var snap = c.Snapshot;
+            var phase = snap.Phase;
+            if (phase != _audioSvPhase)
+            {
+                if (phase == SandevistanPhase.Activating && _audioSvPhase is SandevistanPhase.Idle or SandevistanPhase.Cooldown)
+                {
+                    // A new engagement: claimed by the engine (auto/timeline/episode) in this generation, else manual.
+                    _svSource = snap.Generation == _svClaimGeneration ? _svClaimSource : SandevistanSource.Manual;
+                    _autoSv.NotifyEngaged(_now, _config.SandevistanAuto);
+                }
+                a?.SandevistanPhaseChanged(phase);
+                _audioSvPhase = phase;
+            }
         }
     }
 
@@ -665,6 +766,7 @@ public sealed class EffectEngine
     {
         var tl = _config.Timeline;
         _effectMul.Clear();
+        _timelineValue = double.NaN;
         var active = _timeline.IsActive;
         var profileMaster = _config.MasterIntensity;
         _master = profileMaster;
@@ -684,6 +786,7 @@ public sealed class EffectEngine
         if (master is null || master.Muted || TimelineMath.Evaluate(master.Keyframes, _timeline.Time) is not { } mv) return;
         if (_manualOverride) { _masterSource = MasterSource.ManualOverride; return; }
         var m = Math.Clamp(mv / 100.0, 0, 1);
+        _timelineValue = m;
         var map = tl.Mapping;
         _masterSource = MasterSource.Timeline;
         _master = profileMaster + (m - profileMaster) * map.Strength;
@@ -714,7 +817,7 @@ public sealed class EffectEngine
     private static double Lerp(double a, double b, double t) => a + (b - a) * Math.Clamp(t, 0, 1);
 
     /// <summary>Sandevistan trigger from an episode (render thread): same rules as the timeline (cooldown, no stacking).</summary>
-    internal void EpisodeSandevistan(double duration) => _timelineSink.Sandevistan(duration);
+    internal void EpisodeSandevistan(double duration) => _timelineSink.Explicit(duration, SandevistanSource.Episode);
 
     /// <summary>Audio cue from an episode (render thread).</summary>
     internal void EpisodeAudioCue(string id)
@@ -726,14 +829,32 @@ public sealed class EffectEngine
     /// <summary>Timeline event actions. Conflicts are skipped (and reported), never queued up.</summary>
     private sealed class TimelineSink(EffectEngine e) : ITimelineSink
     {
-        public void Sandevistan(double duration)
+        public void Sandevistan(double duration) => Explicit(duration, SandevistanSource.Timeline);
+
+        /// <summary>
+        /// Explicit activation (timeline keyframe or episode). Never toggles a running engagement off. If an automatic
+        /// engagement is running, the explicit event takes it over (its duration applies); a manual one is left alone.
+        /// </summary>
+        public void Explicit(double duration, SandevistanSource source)
         {
             if (e._sandevistanController is not { } c) { e._lastTimelineEvent = "SANDEVISTAN — not available"; return; }
-            var r = c.RequestActivate();
+            if (e._config.SandevistanAuto.Mode == Core.Sandevistan.SandevistanActivationMode.Disabled)
+            {
+                e._lastTimelineEvent = "SANDEVISTAN SKIPPED (activation disabled)";
+                return;
+            }
+            var r = c.RequestActivate(allowToggle: false);
             if (r == SandevistanRequestResult.Activated)
             {
+                e.Claim(c, source);
                 e._sandevistanReleaseAt = duration > 0 ? e._now + duration : double.PositiveInfinity;
                 e._lastTimelineEvent = "SANDEVISTAN ENGAGED";
+            }
+            else if (r == SandevistanRequestResult.Ignored && e._svSource == SandevistanSource.Automatic && c.Snapshot.IsEngaged)
+            {
+                e._svSource = source;
+                e._sandevistanReleaseAt = duration > 0 ? e._now + duration : double.PositiveInfinity;
+                e._lastTimelineEvent = "SANDEVISTAN — EXPLICIT TAKES OVER AUTO";
             }
             else e._lastTimelineEvent = $"SANDEVISTAN SKIPPED ({r})";
         }

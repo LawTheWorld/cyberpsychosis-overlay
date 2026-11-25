@@ -64,6 +64,8 @@ public sealed class EngineConfig
     public double Coverage { get; init; } = 0.5;
     public Core.Episodes.EpisodeSettings Episodes { get; init; } = new();
     public Core.Timeline.IntensityTimeline Timeline { get; init; } = new();
+    /// <summary>Automatic Sandevistan scheduling (profile).</summary>
+    public Core.Sandevistan.SandevistanAutoSettings SandevistanAuto { get; init; } = new();
     /// <summary>Built-in + custom episodes (compiled on the UI thread). Swapped into the scheduler when it changes.</summary>
     public IReadOnlyList<Cyberpsychosis.Effects.Episodes.EpisodeDefinition> EpisodeLibrary { get; init; } = Cyberpsychosis.Effects.Episodes.EpisodeLibrary.All;
 
@@ -96,6 +98,7 @@ public sealed class EngineConfig
             Coverage = Math.Clamp(exp.Coverage, 0.1, 1),
             Episodes = (exp.Episodes ?? new()).Clone().Sanitize(),
             Timeline = (exp.Timeline ?? new()).Clone().Sanitize(),
+            SandevistanAuto = (exp.SandevistanAuto ?? new()).Clone().Sanitize(),
             EpisodeLibrary = episodeLibrary ?? Cyberpsychosis.Effects.Episodes.CustomEpisodeCompiler.Library(settings.CustomEpisodes),
         };
     }
