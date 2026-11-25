@@ -264,6 +264,7 @@ public sealed class MusicPlayerSettings
     public RepeatMode Repeat { get; set; } = RepeatMode.Playlist;
     /// <summary>Resume the last song when the app starts. Off by default: music never starts on its own.</summary>
     public bool ResumeOnStartup { get; set; }
+    public bool KeepPlayingAfterSession { get; set; }
 
     public MusicPlayerSettings Clone() => (MusicPlayerSettings)MemberwiseClone();
     public MusicPlayerSettings Sanitize()
@@ -456,9 +457,56 @@ public sealed class TakeoverStyleSettings
 /// Only runs in HYBRID mode while a song is actually playing (unless <see cref="RequireMusic"/> is off), never restarts or
 /// seeks the song, and is cancelled by pause, stop and emergency stop.
 /// </summary>
+public enum MixingFocus { Dynamic, MusicFocus, AmbientFocus, Custom }
+
+public sealed class DominanceSettings
+{
+    public double Shift { get; set; } = 0.8;
+    public MixingFocus Focus { get; set; } = MixingFocus.Dynamic;
+    public double Duck { get; set; } = 0.95;
+    public double Boost { get; set; } = 0.45;
+    public double MusicOut { get; set; } = 1.5;
+    public double MusicIn { get; set; } = 2;
+    public double AmbientOut { get; set; } = 2;
+    public double AmbientIn { get; set; } = 1.5;
+    public double Hold { get; set; } = 3;
+    public double MinimumMusic { get; set; } = 0.08;
+    public double MaximumAmbient { get; set; } = 1.5;
+    public RecoveryCurve Curve { get; set; } = RecoveryCurve.Smooth;
+    public Dictionary<string, MixingFocus> Overrides { get; set; } = new();
+
+    public DominanceSettings Clone()
+    {
+        var copy = (DominanceSettings)MemberwiseClone();
+        copy.Overrides = new(Overrides ?? new());
+        return copy;
+    }
+
+    public DominanceSettings Sanitize()
+    {
+        static double Clamp(double value, double min, double max, double fallback) =>
+            AudioMixSettings.Clamp(value, min, max, fallback);
+        Shift = Clamp(Shift, 0, 1, 0.8);
+        Duck = Clamp(Duck, 0, 1, 0.95);
+        Boost = Clamp(Boost, 0, 0.5, 0.45);
+        MusicOut = Clamp(MusicOut, 0.1, 10, 1.5);
+        MusicIn = Clamp(MusicIn, 0.1, 10, 2);
+        AmbientOut = Clamp(AmbientOut, 0.1, 10, 2);
+        AmbientIn = Clamp(AmbientIn, 0.1, 10, 1.5);
+        Hold = Clamp(Hold, 0.2, 20, 3);
+        MinimumMusic = Clamp(MinimumMusic, 0, 1, 0.08);
+        MaximumAmbient = Clamp(MaximumAmbient, 1, 1.5, 1.5);
+        if (!Enum.IsDefined(Focus)) Focus = MixingFocus.Dynamic;
+        if (!Enum.IsDefined(Curve)) Curve = RecoveryCurve.Smooth;
+        Overrides ??= new();
+        return this;
+    }
+}
+
 public sealed class MusicTakeoverSettings
 {
     public bool Enabled { get; set; } = true;
+    public DominanceSettings Dominance { get; set; } = new();
     public TakeoverStyle Style { get; set; } = TakeoverStyle.Cinematic;
     public TakeoverStyleSettings Cinematic { get; set; } = TakeoverStyleSettings.DefaultsFor(TakeoverStyle.Cinematic);
     public TakeoverStyleSettings GlitchCut { get; set; } = TakeoverStyleSettings.DefaultsFor(TakeoverStyle.GlitchCut);
@@ -487,7 +535,7 @@ public sealed class MusicTakeoverSettings
 
     public MusicTakeoverSettings Clone() => new()
     {
-        Enabled = Enabled, Style = Style, Cinematic = (Cinematic ?? new()).Clone(), GlitchCut = (GlitchCut ?? new()).Clone(),
+        Enabled = Enabled, Dominance = (Dominance ?? new()).Clone(), Style = Style, Cinematic = (Cinematic ?? new()).Clone(), GlitchCut = (GlitchCut ?? new()).Clone(),
         TotalBreakdown = (TotalBreakdown ?? new()).Clone(), Frequency = Frequency, CooldownSeconds = CooldownSeconds,
         TriggerOnMajorEpisodes = TriggerOnMajorEpisodes, MinEpisodeComplexity = MinEpisodeComplexity,
         TriggerOnCyberpsychoBand = TriggerOnCyberpsychoBand, RequireMusic = RequireMusic,
@@ -495,6 +543,7 @@ public sealed class MusicTakeoverSettings
 
     public MusicTakeoverSettings Sanitize()
     {
+        Dominance = (Dominance ?? new()).Sanitize();
         if (!Enum.IsDefined(Style)) Style = TakeoverStyle.Cinematic;
         Cinematic = (Cinematic ?? TakeoverStyleSettings.DefaultsFor(TakeoverStyle.Cinematic)).Sanitize(TakeoverStyle.Cinematic);
         GlitchCut = (GlitchCut ?? TakeoverStyleSettings.DefaultsFor(TakeoverStyle.GlitchCut)).Sanitize(TakeoverStyle.GlitchCut);

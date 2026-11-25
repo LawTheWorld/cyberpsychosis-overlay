@@ -44,7 +44,6 @@ public sealed partial class AmbientBandRow(AudioViewModel owner, int band) : Obs
     [RelayCommand]
     private void Preview()
     {
-        if (owner.Host.Audio.PreviewBand == Band) { owner.Host.Audio.StopAmbientPreview(); owner.Status = "Ambient preview stopped."; return; }
         owner.Status = owner.Host.Audio.PreviewAmbient(Band);
     }
 
@@ -68,7 +67,8 @@ public sealed partial class AmbientBandRow(AudioViewModel owner, int band) : Obs
         RefreshAll();
     }
 
-    public void RefreshLive() { OnPropertyChanged(nameof(IsLive)); OnPropertyChanged(nameof(LiveText)); }
+    public string PreviewLabel => owner.LabelFor($"band/{Band}");
+    public void RefreshLive() { OnPropertyChanged(nameof(PreviewLabel)); OnPropertyChanged(nameof(IsLive)); OnPropertyChanged(nameof(LiveText)); }
     public void RefreshAll() => OnPropertyChanged(string.Empty);
 }
 
@@ -89,6 +89,7 @@ public sealed partial class ProcessorRow(AudioViewModel owner, DistortionKind ki
             OnPropertyChanged();
         }
     }
+    public string PreviewLabel => owner.LabelFor($"processor/{Kind}");
     [RelayCommand] private void Preview() => owner.Status = owner.Host.Audio.PreviewDistortion(Kind);
     public void RefreshAll() => OnPropertyChanged(string.Empty);
 }
@@ -152,6 +153,10 @@ public sealed partial class MusicPlayerViewModel : ObservableObject
     public ObservableCollection<TrackRow> Tracks { get; } = new();
     public ObservableCollection<string> SavedPlaylists { get; } = new();
     [ObservableProperty] private TrackRow? _selectedTrack;
+    partial void OnSelectedTrackChanged(TrackRow? value)
+    {
+        if (value is not null) P.SelectWhenStopped(value.Index);
+    }
     [ObservableProperty] private string? _selectedPlaylist;
     [ObservableProperty] private string _newPlaylistName = "";
 
@@ -222,6 +227,8 @@ public sealed partial class MusicPlayerViewModel : ObservableObject
 
     [RelayCommand] private void ImportDropped(string[]? paths) { if (paths is { Length: > 0 }) ImportFiles(paths); }
     [RelayCommand] private void PlayPause() { if (!P.IsPlaying && SelectedTrack is { } t && t.Index != P.CurrentIndex) P.Play(t.Index); else P.TogglePlay(); }
+    public string SongPreviewLabel => _owner.LabelFor("song");
+    [RelayCommand] private void PreviewSong() => _owner.Host.Audio.PreviewSong(SelectedTrack is { } t ? P.Tracks.ElementAtOrDefault(t.Index)?.Path : P.Current?.Path);
     [RelayCommand] private void PlaySelected() { if (SelectedTrack is { } t) P.Play(t.Index); }
     [RelayCommand] private void Stop() => P.Stop();
     [RelayCommand] private void Next() => P.Next();
@@ -286,7 +293,7 @@ public sealed partial class MusicPlayerViewModel : ObservableObject
 
     public void Refresh()
     {
-        foreach (var p in new[] { nameof(TimeText), nameof(Position), nameof(Duration), nameof(StateText), nameof(PlayGlyph), nameof(PlayName), nameof(NowPlaying), nameof(ModeHint), nameof(Error) })
+        foreach (var p in new[] { nameof(SongPreviewLabel), nameof(TimeText), nameof(Position), nameof(Duration), nameof(StateText), nameof(PlayGlyph), nameof(PlayName), nameof(NowPlaying), nameof(ModeHint), nameof(Error) })
             OnPropertyChanged(p);
     }
 }
@@ -377,6 +384,38 @@ public sealed partial class AudioViewModel
 
     public bool MusicOn { get => S.MusicOn; set => SelectedMode = Modes.First(m => m.Value == AudioModes.Compose(value, S.AmbientOn)); }
     public bool AmbientOn { get => S.AmbientOn; set => SelectedMode = Modes.First(m => m.Value == AudioModes.Compose(S.MusicOn, value)); }
+    private DominanceSettings Dominance => S.Takeover.Dominance;
+    public IReadOnlyList<MixingFocus> FocusOptions { get; } = Enum.GetValues<MixingFocus>();
+    public MixingFocus MixFocus { get => Dominance.Focus; set { Dominance.Focus = value; Changed(); OnPropertyChanged(); } }
+    public RecoveryCurve MixCurve { get => Dominance.Curve; set { Dominance.Curve = value; Changed(); OnPropertyChanged(); } }
+    public IReadOnlyList<string> MixEvents { get; } = ["Cinematic", "GlitchCut", "TotalBreakdown", "terminal-psychosis", "neural-collapse-episode", "optical-overload", "breakdown", "sandevistan"];
+    private string _mixEvent = "terminal-psychosis";
+    public string MixEvent { get => _mixEvent; set { if (value == null) return; _mixEvent = value; OnPropertyChanged(); OnPropertyChanged(nameof(EventFocus)); } }
+    public MixingFocus EventFocus { get => Dominance.Overrides.GetValueOrDefault(MixEvent, MixFocus); set { Dominance.Overrides[MixEvent] = value; Changed(); OnPropertyChanged(); } }
+    [RelayCommand] private void ClearMixOverride() { Dominance.Overrides.Remove(MixEvent); Changed(); OnPropertyChanged(nameof(EventFocus)); }
+    public double MixShift { get => Dominance.Shift * 100; set { Dominance.Shift = value / 100; Changed(); OnPropertyChanged(); } }
+    public double MixDuck { get => Dominance.Duck * 100; set { Dominance.Duck = value / 100; Changed(); OnPropertyChanged(); } }
+    public double MixBoost { get => Dominance.Boost * 100; set { Dominance.Boost = value / 100; Changed(); OnPropertyChanged(); } }
+    public double MixMusicOut { get => Dominance.MusicOut * 1; set { Dominance.MusicOut = value / 1; Changed(); OnPropertyChanged(); } }
+    public double MixMusicIn { get => Dominance.MusicIn * 1; set { Dominance.MusicIn = value / 1; Changed(); OnPropertyChanged(); } }
+    public double MixAmbientOut { get => Dominance.AmbientOut * 1; set { Dominance.AmbientOut = value / 1; Changed(); OnPropertyChanged(); } }
+    public double MixAmbientIn { get => Dominance.AmbientIn * 1; set { Dominance.AmbientIn = value / 1; Changed(); OnPropertyChanged(); } }
+    public double MixHold { get => Dominance.Hold * 1; set { Dominance.Hold = value / 1; Changed(); OnPropertyChanged(); } }
+    public double MixMinimumMusic { get => Dominance.MinimumMusic * 100; set { Dominance.MinimumMusic = value / 100; Changed(); OnPropertyChanged(); } }
+    public double MixMaximumAmbient { get => Dominance.MaximumAmbient * 100; set { Dominance.MaximumAmbient = value / 100; Changed(); OnPropertyChanged(); } }
+    internal string LabelFor(string key, string idle = "▶ Preview Audio") => Host.Audio.PreviewKey == key ? "■ Stop Preview" : idle;
+    public string TakeoverLabel => LabelFor("takeover", "▶ Preview Takeover");
+    public string BreakdownLabel => LabelFor("breakdown", "▶ Preview Breakdown");
+    public double PreviewPercent => 100 * Host.Audio.PreviewProgress;
+    public string PreviewState => Host.Audio.PreviewStatus.Length > 0 ? Host.Audio.PreviewStatus : Host.Audio.PreviewKey switch
+    {
+        "takeover" or "breakdown" => Host.Audio.Coordinator.Phase.ToString(),
+        null => "",
+        _ => "Preview playing"
+    };
+    [RelayCommand] private void PreviewBreakdown() => Status = Host.Audio.PreviewTakeover(TakeoverStyle.TotalBreakdown, true);
+    private string? _lastPreview;
+    public bool KeepPlayingAfterSession { get => S.Player.KeepPlayingAfterSession; set { S.Player.KeepPlayingAfterSession = value; Changed(); OnPropertyChanged(); } }
     public bool ReactiveEnabled { get => S.Reactive.Enabled; set { S.Reactive.Enabled = value; Changed(); OnPropertyChanged(); } }
     public bool TakeoverEnabled { get => S.Takeover.Enabled; set { S.Takeover.Enabled = value; Changed(); OnPropertyChanged(); } }
     public IReadOnlyList<TakeoverStyle> Styles { get; } = Enum.GetValues<TakeoverStyle>();
@@ -532,6 +571,18 @@ public sealed partial class AudioViewModel
         foreach (var p in new[] { nameof(IntensityText), nameof(IntensityValue), nameof(BandText), nameof(MusicMeter), nameof(AmbientMeter),
                                   nameof(LiveMusicLevel), nameof(DistortionLive), nameof(CoordinatorText), nameof(ProfileText) })
             OnPropertyChanged(p);
+        OnPropertyChanged(nameof(PreviewPercent));
+        OnPropertyChanged(nameof(PreviewState));
+        if (_lastPreview != Host.Audio.PreviewKey)
+        {
+            _lastPreview = Host.Audio.PreviewKey;
+            OnPropertyChanged(nameof(ClipPreviewLabel));
+            OnPropertyChanged(nameof(TakeoverLabel));
+            OnPropertyChanged(nameof(BreakdownLabel));
+            foreach (var row in Categories) row.RefreshPreview();
+            foreach (var row in Cues) row.RefreshPreview();
+            foreach (var row in Processors) row.RefreshAll();
+        }
         foreach (var b in AmbientBands) b.RefreshLive();
         Music.Refresh();
     }

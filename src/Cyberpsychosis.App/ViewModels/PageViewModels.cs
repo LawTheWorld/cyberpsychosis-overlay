@@ -379,7 +379,13 @@ public sealed partial class ProfileItem : ObservableObject
         IsActive = active;
         IsStartup = startup;
     }
-    public Profile Profile { get; }
+    public Profile Profile { get; private set; }
+    public void RefreshProfile(Profile profile)
+    {
+        if (ReferenceEquals(Profile, profile)) return;
+        Profile = profile;
+        OnPropertyChanged(string.Empty);
+    }
     public string Name => Profile.Name;
     public string Description => string.IsNullOrWhiteSpace(Profile.Description) ? "Custom profile" : Profile.Description;
     public bool BuiltIn => Profile.BuiltIn;
@@ -430,7 +436,7 @@ public sealed partial class ProfilesViewModel : PageViewModel
         Reload();
     }
     public override string Title => "PROFILES";
-    public override string Subtitle => "Profiles store enabled effects, strengths, frequency, duration, colours, master intensity, instability, events, episodes, Sandevistan card and audio preferences.";
+    public override string Subtitle => "Choose a visual profile or save your own. Your audio mix applies across profiles.";
 
     public ObservableCollection<ProfileItem> Items { get; } = new();
     public System.ComponentModel.ICollectionView View { get; }
@@ -478,9 +484,17 @@ public sealed partial class ProfilesViewModel : PageViewModel
     {
         var keep = select ?? Selected?.Name;
         var startup = Host.Settings.Global.General.StartupProfile;
-        Items.Clear();
+        var index = 0;
         foreach (var p in Host.Profiles.GetAll())
-            Items.Add(new ProfileItem(p, p.Name == Host.Settings.ActiveProfile, string.Equals(p.Name, startup, StringComparison.OrdinalIgnoreCase)));
+        {
+            var row = new ProfileItem(p, p.Name == Host.Settings.ActiveProfile, string.Equals(p.Name, startup, StringComparison.OrdinalIgnoreCase));
+            if (index == Items.Count) Items.Add(row);
+            else if (Items[index].Name != row.Name || Items[index].IsActive != row.IsActive || Items[index].IsStartup != row.IsStartup
+                || Items[index].Kind != row.Kind) Items[index] = row;
+            else Items[index].RefreshProfile(p);
+            index++;
+        }
+        while (Items.Count > index) Items.RemoveAt(Items.Count - 1);
         Selected = Items.FirstOrDefault(i => i.Name == keep) ?? Items.FirstOrDefault(i => i.IsActive) ?? Items.FirstOrDefault();
         _lastModified = Host.Settings.ProfileModified;
         OnPropertyChanged(nameof(ActiveName));

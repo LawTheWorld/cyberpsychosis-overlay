@@ -28,7 +28,7 @@ public sealed record OutputDeviceOption(string Id, string Name);
 /// Windows/device volume) on the default or a chosen device; it exists only while something can sound and closes after
 /// 10 s idle. Default-device changes and device errors reopen the stream; persistent failure disables output with a status.
 /// </summary>
-public sealed class AudioService : IAudioEventSink, IDisposable
+public sealed partial class AudioService : IAudioEventSink, IDisposable
 {
     private readonly object _gate = new();
     private readonly AudioLibrary _library = new();
@@ -52,7 +52,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
     private int _failures;
     private int _ambientTarget = -1;
     private volatile int _previewBand = -1;
-    private DateTime _previewUntil;
+    private readonly StreamDeck _auditionDeck = new("preview");
     private double _lastTick;
     private int _controlBusy;
 
@@ -61,6 +61,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
         MusicDeck = new StreamDeck("music");
         _ambientDecks = Enumerable.Range(1, AmbientSettings.Bands).Select(i => new StreamDeck("ambient-" + i)).ToArray();
         _feeder.Register(MusicDeck);
+        _feeder.Register(_auditionDeck);
         foreach (var d in _ambientDecks) _feeder.Register(d);
         Ambient = new AmbientBandMixer(_ambientDecks);
         MusicFx = new MusicProcessor(11);
@@ -84,7 +85,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
                 foreach (var p in problems) Log.Warn($"Sound library: {p}");
                 if (library.Count > 0) Log.Info($"Sound library loaded: {library.Count} families, {library.Sum(f => f.Variations.Count)} files.");
                 var engine = new AudioEngine(bank.Concat(library).ToList());
-                engine.Mixer.MusicBus = new ProcessedBus(MusicDeck, MusicFx, MusicDeck.DropBuffered);
+                engine.Mixer.MusicBus = new ProcessedBus(new MusicInput(this), MusicFx, MusicDeck.DropBuffered);
                 engine.Mixer.AmbientBus = new ProcessedBus(Ambient, AmbientFx, Ambient.Kill);
                 lock (_gate)
                 {
@@ -131,6 +132,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
         {
             var previous = _settings;
             var s = settings.Clone().Sanitize();
+            if (!s.Enabled || s.Mode != previous.Mode) StopAudioPreview();
             _settings = s;
             _engine?.ApplySettings(s, _library.Resolve);
             MusicFx.Params.Apply(s.Distortion);
@@ -170,23 +172,34 @@ public sealed class AudioService : IAudioEventSink, IDisposable
 
     public void SessionStarted()
     {
+        StopAudioPreview();
         _session = true;
         _paused = false;
         Selector.Reset();
         lock (_gate) { if (_settings.Enabled) EnsureOutput(); _engine?.SessionStarted(); }
+        EnsureSessionMusic();
+    }
+
+    public void EnsureSessionMusic()
+    {
+        var s = _settings;
+        if (_session && !_paused && s.Enabled && s.Mode.HasMusic() && s.MasterVolume > 0
+            && !Player.IsPlaying && Player.Current is not null) Player.Play();
     }
 
     public void SessionStopped()
     {
+        var wasRunning = _session;
+        StopAudioPreview();
         _session = false;
         _paused = false;
         _engine?.Stop();
         StopSandevistanLoop();
         Coordinator.RecoverAll(0.4f);
-        // User music keeps playing (it is the user's player); the ambience fades out with the session.
+        if (wasRunning && !_settings.Player.KeepPlayingAfterSession) Player.Pause();
     }
 
-    public void Pause() { _paused = true; Coordinator.RecoverAll(0.2f); _engine?.Pause(); }
+    public void Pause() { StopAudioPreview(); _paused = true; Coordinator.RecoverAll(0.2f); _engine?.Pause(); }
     public void Resume() { _paused = false; _engine?.Resume(); }
 
     /// <summary>Thread-safe and non-blocking: silences the next audio block (effects, ambience and music).</summary>
@@ -197,57 +210,11 @@ public sealed class AudioService : IAudioEventSink, IDisposable
         _sandevistanLoop = 0;
         _previewBand = -1;
         _engine?.EmergencyStop();
+        StopAudioPreview();
         Coordinator.Reset();
         Player.EmergencyStop();
         Ambient.SetTarget(-1, 0.05f, CrossfadeCurve.Linear);
         _ambientTarget = -1;
-    }
-
-    /// <summary>Audio Studio preview: plays one cue now (audio must be enabled).</summary>
-    public TriggerResult Preview(string cueId)
-    {
-        lock (_gate)
-        {
-            if (_engine is null) return TriggerResult.UnknownCue;
-            if (!_settings.Enabled) return TriggerResult.Disabled;
-            EnsureOutput();
-        }
-        _lastSound = DateTime.UtcNow;
-        return _engine.Trigger(cueId, preview: true, priority: 4);
-    }
-
-    /// <summary>Plays one ambient band for up to 60 s without a session or overlay. Returns a status message.</summary>
-    public string PreviewAmbient(int band)
-    {
-        lock (_gate)
-        {
-            if (!_settings.Enabled) return "Turn audio on to preview the ambience.";
-            if (_settings.Mode == AudioMode.Muted) return "Audio mode is MUTED.";
-            if (TrackPath(band) is null) return $"Band {band + 1} has no approved soundtrack yet.";
-            _previewBand = band;
-            _previewUntil = DateTime.UtcNow.AddSeconds(60);
-            EnsureOutput();
-        }
-        _lastSound = DateTime.UtcNow;
-        return $"Previewing band {band + 1} — {AmbientBandSelector.BandName(band)}.";
-    }
-
-    public string PreviewTakeover(TakeoverStyle? style = null)
-    {
-        if (!_settings.Enabled) return "Turn audio on first.";
-        Coordinator.MusicPlaying = Player.IsPlaying && _settings.Mode.HasMusic();
-        return Coordinator.PreviewTakeover(style);
-    }
-
-    public void StopAmbientPreview() => _previewBand = -1;
-
-    /// <summary>Distortion preview on whatever is playing (music and/or ambience).</summary>
-    public string PreviewDistortion(DistortionKind k)
-    {
-        if (!_settings.Enabled) return "Turn audio on first.";
-        if (!Player.IsPlaying && _ambientTarget < 0) return "Play a song (or preview an ambient band) to hear the distortion.";
-        Coordinator.Preview(k);
-        return $"Previewing {k}.";
     }
 
     /// <summary>Bundled approved track or the user's replacement for a band (null = none available).</summary>
@@ -273,11 +240,11 @@ public sealed class AudioService : IAudioEventSink, IDisposable
             var s = _settings;
             var mixer = _engine?.Mixer;
             Player.Poll();
-            Coordinator.MusicPlaying = s.Enabled && s.Mode.HasMusic() && Player.IsPlaying;
+            Coordinator.MusicPlaying = s.Enabled && s.Mode.HasMusic() && (Player.IsPlaying || _auditioning);
             Coordinator.Tick();
 
             // ---- ambient band
-            if (_previewBand >= 0 && DateTime.UtcNow > _previewUntil) _previewBand = -1;
+            PollPreview();
             var preview = _previewBand;
             var wantSession = s.Enabled && s.Mode.HasAmbience() && _session && !_paused;
             int target;
@@ -318,12 +285,12 @@ public sealed class AudioService : IAudioEventSink, IDisposable
             {
                 var on = s.Enabled && s.Mode != AudioMode.Muted;
                 mixer.AmbientGain = on && target >= 0 ? (float)s.Mix.AmbientVolume : 0f;
-                mixer.MusicGain = on && s.Mode.HasMusic() && Player.IsPlaying ? (float)s.Mix.MusicVolume : 0f;
+                mixer.MusicGain = on && ((_auditioning) || (s.Mode.HasMusic() && Player.IsPlaying)) ? (float)s.Mix.MusicVolume : 0f;
                 mixer.MusicModifier = Coordinator.MusicGain;
                 mixer.AmbientModifier = Coordinator.AmbientGain;
                 mixer.Ducking = (float)s.Mix.Ducking;
                 mixer.AmbientBoost = Coordinator.AmbientBoost(s.Mix.EpisodeBoostDb);
-                if ((Player.IsPlaying || target >= 0) && on) { _lastSound = DateTime.UtcNow; if (_out is null) lock (_gate) EnsureOutput(); }
+                if ((Player.IsPlaying || _auditioning || target >= 0) && on) { _lastSound = DateTime.UtcNow; if (_out is null) lock (_gate) EnsureOutput(); }
             }
         }
         catch (Exception ex) { Log.Warn($"Audio control tick: {ex.Message}"); }
@@ -366,7 +333,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
 
     public void EpisodeStarted(string episodeId, int complexity)
     {
-        Coordinator.OnEpisodeStarted(complexity);
+        Coordinator.OnEpisodeStarted(complexity, episodeId);
         var c = Cues;
         Play(episodeId.StartsWith("neural-collapse", StringComparison.Ordinal) ? c.NeuralCollapseStart
             : complexity >= 3 ? c.EpisodeHeavyStart : c.EpisodeStart, null, 0, 2, false);
@@ -376,7 +343,11 @@ public sealed class AudioService : IAudioEventSink, IDisposable
     public void DirectorEventStarted(string name) { Coordinator.OnDirectorEvent(); Play(Cues.EventStart, null, 0, 2, false); }
     public void Stabilized() { Coordinator.OnStabilized(); Play(Cues.Recovery, null, 0, 2, false); }
     // Timeline/episode audio lanes store original-pack ids; the active pack translates them.
-    public void TimelineCue(string cueId) => Play(Cues.Resolve(cueId), null, 0, 3, false);
+    public void TimelineCue(string cueId)
+    {
+        if (cueId == "breakdown") Coordinator.OnTimelineBreakdown();
+        Play(Cues.Resolve(cueId), null, 0, 3, false);
+    }
 
     public void SandevistanPhaseChanged(SandevistanPhase phase) => SandevistanPhaseChanged(phase, SandevistanSource.Manual);
 
@@ -519,7 +490,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
     {
         lock (_gate)
         {
-            if (_out is not null && !_session && !Player.IsPlaying && _ambientTarget < 0 && ActiveVoices == 0
+            if (_out is not null && !_session && !Player.IsPlaying && _previewKey == null && _ambientTarget < 0 && ActiveVoices == 0
                 && DateTime.UtcNow - _lastSound > TimeSpan.FromSeconds(10))
                 CloseOutput(_settings.Enabled ? "READY — device released while idle" : "OFF");
         }
@@ -527,6 +498,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
 
     public void Dispose()
     {
+        StopAudioPreview();
         _idleTimer.Dispose();
         _controlTimer.Dispose();
         _engine?.EmergencyStop();
@@ -537,6 +509,7 @@ public sealed class AudioService : IAudioEventSink, IDisposable
             try { if (_notifications is not null) _enumerator?.UnregisterEndpointNotificationCallback(_notifications); } catch { }
             _enumerator?.Dispose();
         }
+        _auditionDeck.Unload();
         MusicDeck.Unload();
         foreach (var d in _ambientDecks) d.Unload();
         _feeder.Dispose();  // joins the feeder thread …

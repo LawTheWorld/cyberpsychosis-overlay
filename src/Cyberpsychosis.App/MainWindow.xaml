@@ -183,7 +183,13 @@
                         </ItemsControl>
                         <Rectangle Height="1" Fill="{StaticResource B.CrimsonGlow}" Margin="0,8,0,0" HorizontalAlignment="Stretch"/>
                     </StackPanel>
-                    <ScrollViewer x:Name="PageScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="20,0,14,20">
+                    <ScrollViewer x:Name="PageScroller" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" Padding="20,0,14,20">
+                        <ScrollViewer.Style><Style TargetType="ScrollViewer">
+                            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+                            <Style.Triggers><DataTrigger Binding="{Binding SelectedNav.Key}" Value="profiles">
+                                <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                            </DataTrigger></Style.Triggers>
+                        </Style></ScrollViewer.Style>
                         <ContentControl Content="{Binding CurrentPage}" Focusable="False"/>
                     </ScrollViewer>
                 </Grid>

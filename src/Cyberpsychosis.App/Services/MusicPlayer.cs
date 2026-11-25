@@ -245,6 +245,17 @@ public sealed class MusicPlayer : IDisposable
         Changed?.Invoke();
     }
 
+    public void SelectWhenStopped(int index)
+    {
+        lock (_gate)
+        {
+            if (_playing || _loadedIndex >= 0 || index < 0 || index >= _playlist.Tracks.Count || _ps.LastTrackIndex == index) return;
+            _ps.LastTrackIndex = index;
+            _queue.Select(index);
+        }
+        PreferencesChanged?.Invoke();
+    }
+
     public void SetShuffle(bool on)
     {
         lock (_gate)

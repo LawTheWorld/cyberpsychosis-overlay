@@ -161,6 +161,10 @@ public sealed class AudioCoordinator
     private double _toStart = double.NaN;
     private TakeoverStyleSettings _toStyle = new();
     private TakeoverStyle _toKind;
+    private MixingFocus _focus;
+    private bool _manualTakeover;
+    private DistortionPriority _takeoverPriority;
+    private int _takeoverAmbientMask;
     private bool _svPreempted;
 
     /// <param name="random">Uniform [0,1) source for frequency rolls (tests pass a deterministic one).</param>
@@ -195,7 +199,7 @@ public sealed class AudioCoordinator
     /// <summary>Linear ambience lift wanted right now (episodes / director events), 1 = none.</summary>
     public float AmbientBoost(double episodeBoostDb)
     {
-        lock (_gate) return _episode || _clock.Now < _boostUntil ? MathF.Pow(10, (float)episodeBoostDb / 20f) : 1f;
+        lock (_gate) return PhaseAt(_clock.Now) == TakeoverPhase.None && (_episode || _clock.Now < _boostUntil) ? MathF.Pow(10, (float)episodeBoostDb / 20f) : 1f;
     }
 
     public void Apply(MusicDistortionSettings settings, AudioMode mode)
@@ -218,6 +222,7 @@ public sealed class AudioCoordinator
             _t = takeover.Clone().Sanitize();
             _sv = sandevistan.Clone().Sanitize();
             _musicLane.Floor = _r.MinLevel;
+            _ambientLane.Ceiling = _t.Dominance.MaximumAmbient;
             _musicLane.Ceiling = 1 + _r.MaxLift;
             if (!_t.Enabled && PhaseAt(_clock.Now) != TakeoverPhase.None) CancelTakeoverLocked(0.8);
         }
@@ -256,6 +261,8 @@ public sealed class AudioCoordinator
         lock (_gate)
         {
             var now = _clock.Now;
+            if (effectId == "optical-overload" && _t.TriggerOnMajorEpisodes)
+                TryStartTakeoverLocked(now, false, TakeoverStyle.GlitchCut, effectId);
             React(effectId, now);
             if (!Active) return false;
             if (now - _lastEffectAt < _s.EffectiveCooldown) return false;
@@ -301,14 +308,14 @@ public sealed class AudioCoordinator
 
     /// <summary>A cyberpsychosis episode started: a staged breakdown (one stage every ~1.4 s), ambience lifted until it ends.
     /// Major episodes may become a music takeover.</summary>
-    public void OnEpisodeStarted(int complexity)
+    public void OnEpisodeStarted(int complexity, string? episodeId = null)
     {
         lock (_gate)
         {
             _episode = true;
             var now = _clock.Now;
             if (_r.Enabled && _r.Strength > 0.001 && _mode.HasMusic()) StartReaction(VolumeReaction.Breakdown, now, DistortionPriority.Episode, TagEpisode);
-            if (_t.TriggerOnMajorEpisodes && complexity >= _t.MinEpisodeComplexity && TryStartTakeoverLocked(now, preview: false, null)) return;
+            if (_t.TriggerOnMajorEpisodes && complexity >= _t.MinEpisodeComplexity && TryStartTakeoverLocked(now, preview: false, null, episodeId)) return;
             if (!Active) return;
             var map = Mapping(EpisodeSource);
             var severity = Math.Clamp(0.55f + 0.15f * complexity, 0.5f, 1f);
@@ -390,7 +397,7 @@ public sealed class AudioCoordinator
             var now = _clock.Now;
             if (PhaseAt(now) != TakeoverPhase.None)
             {
-                if (_svPriority <= DistortionPriority.Takeover) { _svPreempted = true; LastEvent = "SANDEVISTAN (WAITING FOR TAKEOVER)"; return; }
+                if (_manualTakeover || _svPriority <= DistortionPriority.Takeover) { _svPreempted = true; LastEvent = "SANDEVISTAN (WAITING FOR TAKEOVER)"; return; }
                 CancelTakeoverLocked(_sv.TransitionSeconds); // an explicit engagement outranks the takeover
             }
             EngageSandevistanLocked(now);
@@ -401,8 +408,23 @@ public sealed class AudioCoordinator
     {
         var p = (int)_svPriority;
         var t = _sv.TransitionSeconds;
-        if (_mode.HasMusic()) _musicLane.Add(now, p, 1 - _sv.MusicLevel, t, double.PositiveInfinity, t, RecoveryCurve.Smooth, tag: TagSandevistan);
-        if (_mode.HasAmbience()) _ambientLane.Add(now, p, 1 - _sv.AmbientLevel, t, double.PositiveInfinity, t, RecoveryCurve.Smooth, tag: TagSandevistan);
+        var musicDepth = 1 - _sv.MusicLevel;
+        var ambientDepth = 1 - _sv.AmbientLevel;
+        if (_mode == AudioMode.Hybrid)
+        {
+            var d = _t.Dominance;
+            var focus = d.Overrides.GetValueOrDefault("sandevistan", d.Focus);
+            if (focus == MixingFocus.MusicFocus) musicDepth = 0;
+            if (focus is MixingFocus.AmbientFocus or MixingFocus.Custom)
+            {
+                musicDepth = Math.Min(d.Duck, 1 - d.MinimumMusic);
+                ambientDepth = -Math.Min(d.Boost, d.MaximumAmbient - 1);
+            }
+            musicDepth *= d.Shift;
+            ambientDepth *= d.Shift;
+        }
+        if (_mode.HasMusic()) _musicLane.Add(now, p, musicDepth, t, double.PositiveInfinity, t, RecoveryCurve.Smooth, tag: TagSandevistan);
+        if (_mode.HasAmbience()) _ambientLane.Add(now, p, ambientDepth, t, double.PositiveInfinity, t, RecoveryCurve.Smooth, tag: TagSandevistan);
         if (!Active) return;
         foreach (var k in Mapping(SandevistanSource))
         {
@@ -433,17 +455,34 @@ public sealed class AudioCoordinator
     // ------------------------------------------------------------------ takeover
 
     /// <summary>Plays the takeover now (Audio Studio PREVIEW): ignores frequency, cooldown and triggers, not the safety rules.</summary>
-    public string PreviewTakeover(TakeoverStyle? style = null)
+    public string PreviewTakeover(TakeoverStyle? style = null, string? eventId = null)
     {
         lock (_gate)
         {
             if (!(_mode.HasMusic() && _mode.HasAmbience())) return "Takeover needs HYBRID mode (music + ambience).";
             if (_t.RequireMusic && !MusicPlaying) return "Play a song first — the takeover lets your music lead.";
-            return TryStartTakeoverLocked(_clock.Now, preview: true, style) ? $"Previewing {(style ?? _t.Style).ToString().ToUpperInvariant()} takeover." : "A higher-priority audio event is running.";
+            return TryStartTakeoverLocked(_clock.Now, preview: true, style, eventId) ? $"Previewing {(style ?? _t.Style).ToString().ToUpperInvariant()} takeover." : "A higher-priority audio event is running.";
         }
     }
 
-    public void CancelTakeover() { lock (_gate) CancelTakeoverLocked(0.8); }
+    public void StopProcessorPreview(DistortionKind kind)
+    {
+        lock (_gate)
+        {
+            if (_busyPriority[(int)kind] != DistortionPriority.Preview) return;
+            var stop = new DistortionCommand(DistortionOp.Release, kind, Release: 0.025f);
+            _music(stop);
+            _ambient(stop);
+            _busyUntil[(int)kind] = _clock.Now;
+        }
+    }
+
+    public bool ManualPreviewActive { get { lock (_gate) return _manualTakeover && PhaseAt(_clock.Now) != TakeoverPhase.None; } }
+    public void CancelTakeover() { lock (_gate) CancelTakeoverLocked(0.025); }
+    public void OnTimelineBreakdown()
+    {
+        lock (_gate) TryStartTakeoverLocked(_clock.Now, false, TakeoverStyle.TotalBreakdown, "breakdown", timeline: true);
+    }
 
     private TakeoverPhase PhaseAt(double now)
     {
@@ -456,9 +495,10 @@ public sealed class AudioCoordinator
         return TakeoverPhase.None;
     }
 
-    private bool TryStartTakeoverLocked(double now, bool preview, TakeoverStyle? styleOverride)
+    private bool TryStartTakeoverLocked(double now, bool preview, TakeoverStyle? styleOverride, string? eventId = null, bool timeline = false)
     {
-        if (!preview)
+        if (timeline && !_t.Enabled) return false;
+        if (!preview && !timeline)
         {
             if (!_t.Enabled) return false;
             if (now - _lastTakeoverAt < _t.CooldownSeconds) return false;
@@ -466,12 +506,29 @@ public sealed class AudioCoordinator
         }
         if (!(_mode.HasMusic() && _mode.HasAmbience())) return false;           // Hybrid only
         if (_t.RequireMusic && !MusicPlaying) return false;                       // never create silence by surprise
-        if (PhaseAt(now) != TakeoverPhase.None) return false;                     // never two takeovers at once
-        var p = (int)DistortionPriority.Takeover;
+        var priority = preview ? DistortionPriority.Preview : timeline ? DistortionPriority.Explicit : DistortionPriority.Takeover;
+        if (PhaseAt(now) != TakeoverPhase.None)
+        {
+            if (priority <= _takeoverPriority) return false;
+            CancelTakeoverLocked(0.025);
+        }
+        var p = (int)priority;
         if (_musicLane.HighestPriority(now) > p || _ambientLane.HighestPriority(now) > p) { Dropped++; return false; }
 
         _toKind = styleOverride ?? _t.Style;
         _toStyle = _t.For(_toKind).Clone().Sanitize(_toKind);
+        _focus = _t.Dominance.Overrides.GetValueOrDefault(eventId ?? _toKind.ToString(), _t.Dominance.Focus);
+        if (_focus == MixingFocus.Dynamic && eventId is "terminal-psychosis" or "neural-collapse-episode" or "neural-collapse" or "breakdown") _focus = MixingFocus.AmbientFocus;
+        if (_focus == MixingFocus.Custom)
+        {
+            var d = _t.Dominance;
+            _toStyle.FadeOutSeconds = Math.Max(d.MusicOut, d.AmbientIn);
+            _toStyle.SpotlightSeconds = d.Hold;
+            _toStyle.FadeInSeconds = Math.Max(d.MusicIn, d.AmbientOut);
+        }
+        _takeoverPriority = priority;
+        _takeoverAmbientMask = 0;
+        _manualTakeover = preview;
         _toStart = now;
         _lastTakeoverAt = now;
         Takeovers++;
@@ -483,11 +540,50 @@ public sealed class AudioCoordinator
         return true;
     }
 
+    public double TakeoverDuration { get { lock (_gate) return _toStyle.TotalSeconds; } }
+
+    private void ScheduleDominance(double now)
+    {
+        var d = _t.Dominance;
+        var shift = d.Shift;
+        var st = _toStyle;
+        var attack = st.FadeOutSeconds;
+        var hold = st.SpotlightSeconds;
+        var release = st.FadeInSeconds;
+        var curve = st.Recovery;
+        var priority = (int)_takeoverPriority;
+        void Lane(VolumeLane lane, double depth, double a, double h, double r, double delay = 0, double wobble = 0) =>
+            lane.Add(now, priority, depth * shift, a, h, r, curve, wobble: wobble * shift, wobbleRate: 3, tag: TagTakeover, delay: delay);
+
+        if (_focus == MixingFocus.MusicFocus || (_focus == MixingFocus.Dynamic && _toKind == TakeoverStyle.Cinematic))
+        {
+            Lane(_ambientLane, 1, attack, hold, release);
+            Lane(_musicLane, -0.05, attack, hold, release, wobble: st.VolumeFluctuation * 0.05);
+            return;
+        }
+        if (_focus == MixingFocus.Dynamic && _toKind == TakeoverStyle.GlitchCut)
+        {
+            Lane(_ambientLane, 1, attack, hold * 0.45, 0.08);
+            var cut = attack + hold * 0.55;
+            Lane(_musicLane, 0.8 + 0.2 * st.DuckDepth, 0.08, hold * 0.3, release, cut, st.VolumeFluctuation * 0.2);
+            Lane(_ambientLane, -0.45, 0.08, hold * 0.3, release, cut);
+            return;
+        }
+        var custom = _focus == MixingFocus.Custom;
+        if (custom) curve = d.Curve;
+        var musicAttack = custom ? d.MusicOut : attack;
+        var ambientAttack = custom ? d.AmbientIn : attack;
+        Lane(_musicLane, Math.Min(d.Duck, 1 - d.MinimumMusic), musicAttack, attack - musicAttack + hold,
+            custom ? d.MusicIn : release, wobble: _toKind == TakeoverStyle.TotalBreakdown ? st.VolumeFluctuation * 0.1 : 0);
+        Lane(_ambientLane, -Math.Min(d.Boost, d.MaximumAmbient - 1), ambientAttack, attack - ambientAttack + hold, custom ? d.AmbientOut : release);
+        if (_toKind == TakeoverStyle.TotalBreakdown)
+            Lane(_ambientLane, 0.85, 0.12, 0.1, Math.Min(0.5, release), attack + hold * 0.82);
+    }
+
     private void ScheduleTakeoverLocked(double now)
     {
         var st = _toStyle;
         double F = st.FadeOutSeconds, S = st.SpotlightSeconds, I = st.FadeInSeconds;
-        var p = (int)DistortionPriority.Takeover;
         var d = (float)st.DistortionStrength;
         var spot = now + F;
         var end = spot + S;
@@ -500,16 +596,14 @@ public sealed class AudioCoordinator
                 _staged.Add(new(at, k, depth, attack, hold, release, DistortionPriority.Takeover, bus));
         }
 
+        ScheduleDominance(now);
         switch (_toKind)
         {
             case TakeoverStyle.GlitchCut:
-                _ambientLane.Add(now, p, 1, F, S, I, RecoveryCurve.Linear, tag: TagTakeover);
                 Stage(now, DistortionKind.Stutter, 0.9f, 0.01f, (float)F, 0.08f, Bus.Ambient);
                 Stage(now, DistortionKind.Dropout, 0.9f, 0.01f, (float)F, 0.08f, Bus.Ambient);
                 Stage(end, DistortionKind.Bitcrush, 0.7f, 0.02f, (float)I * 0.8f, 0.2f, Bus.Ambient);
                 Stage(end, DistortionKind.Dropout, 0.6f, 0.02f, (float)I * 0.6f, 0.15f, Bus.Ambient);
-                _musicLane.Add(now, p, st.DuckDepth, 0.03, 0.25, 0.4, RecoveryCurve.Snap, tag: TagTakeover);
-                _musicLane.Add(now, p, 0, 0.1, S, I, st.Recovery, wobble: st.VolumeFluctuation * 0.4, wobbleRate: 6, tag: TagTakeover, delay: F);
                 if (st.Distortion)
                 {
                     Stage(spot, DistortionKind.Stutter, d * (0.6f + 0.4f * (float)st.StutterDensity), 0.01f, 0.7f, 0.12f);
@@ -523,14 +617,10 @@ public sealed class AudioCoordinator
 
             case TakeoverStyle.TotalBreakdown:
                 // The ambience becomes unstable, then collapses.
-                _ambientLane.Add(now, p, 0.2, 0.15, F * 0.6, 0.2, RecoveryCurve.Linear, wobble: 0.8, wobbleRate: 5, tag: TagTakeover);
-                _ambientLane.Add(now, p, 1, F, S, I, RecoveryCurve.Exponential, tag: TagTakeover);
                 Stage(now, DistortionKind.VolumeInstability, 0.9f, 0.1f, (float)F, 0.2f, Bus.Ambient);
                 Stage(now, DistortionKind.Saturation, 0.6f, 0.2f, (float)F, 0.3f, Bus.Ambient);
                 Stage(end, DistortionKind.FilterSweep, 0.6f, 0.1f, (float)I * 0.7f, (float)I * 0.3f, Bus.Ambient);
                 // The song: strong instability, a sequenced chain, then a drop to a lower level and the recovery.
-                _musicLane.Add(now, p, 0.05, F, S * 0.6, 1.0, RecoveryCurve.Smooth, wobble: st.VolumeFluctuation * 0.8, wobbleRate: 3.5, lift: 0.04, tag: TagTakeover);
-                _musicLane.Add(now, p, st.DuckDepth, 0.6, S * 0.25, I, st.Recovery, tag: TagTakeover, delay: F + S * 0.6);
                 if (st.Distortion)
                 {
                     Stage(now + F * 0.5, DistortionKind.Saturation, d * 0.8f, 0.3f, (float)(S * 0.5), 0.6f);
@@ -545,9 +635,7 @@ public sealed class AudioCoordinator
                 break;
 
             default: // Cinematic
-                _ambientLane.Add(now, p, 1, F, S, I, st.Recovery, tag: TagTakeover);
                 Stage(now, DistortionKind.FilterSweep, 0.7f, (float)F, (float)S, (float)I, Bus.Ambient);
-                _musicLane.Add(now, p, st.DuckDepth * 0.5, F, S, I, st.Recovery, wobble: st.VolumeFluctuation * 0.25, wobbleRate: 0.45, tag: TagTakeover);
                 if (st.Distortion)
                 {
                     Stage(spot + 0.4, DistortionKind.TimeDilation, dil, 0.8f, (float)(S * 0.35), 1.0f);
@@ -566,16 +654,29 @@ public sealed class AudioCoordinator
         var now = _clock.Now;
         _toStart = double.NaN;
         _staged.RemoveAll(s => s.Priority == DistortionPriority.Takeover);
+        if (seconds <= 0.025)
+        {
+            _musicLane.ClearTag(TagTakeover);
+            _ambientLane.ClearTag(TagTakeover);
+        }
         _musicLane.ReleaseTag(now, TagTakeover, seconds);
         _ambientLane.ReleaseTag(now, TagTakeover, seconds);
-        RecoverLocked((float)seconds, DistortionPriority.Takeover);
+        for (var i = 0; i < KindCount; i++)
+        {
+            var stop = new DistortionCommand(DistortionOp.Release, (DistortionKind)i, Release: (float)seconds);
+            if ((_takeoverAmbientMask & (1 << i)) != 0) _ambient(stop);
+            if (_busyPriority[i] != _takeoverPriority || _busyUntil[i] <= now) continue;
+            _music(stop);
+            _busyUntil[i] = now;
+        }
+        if (_sandevistan && _svPreempted) { _svPreempted = false; EngageSandevistanLocked(now); }
         LastEvent = "TAKEOVER CANCELLED";
     }
 
     // ------------------------------------------------------------------ previews
 
     /// <summary>Audio Studio preview: one processor at full configured depth, ignoring cooldowns and the mode's bus choice.</summary>
-    public void Preview(DistortionKind k)
+    public double Preview(DistortionKind k)
     {
         lock (_gate)
         {
@@ -590,6 +691,7 @@ public sealed class AudioCoordinator
             _busyUntil[(int)k] = now + attack + hold + release;
             _busyPriority[(int)k] = DistortionPriority.Preview;
             LastEvent = "PREVIEW " + k.ToString().ToUpperInvariant();
+            return attack + hold + release;
         }
     }
 
@@ -646,13 +748,18 @@ public sealed class AudioCoordinator
                 if (s.Priority == DistortionPriority.Takeover)
                 {
                     if (!Active) continue;
-                    if (running == 0) for (var j = 0; j < KindCount; j++) if (_busyUntil[j] > now && _busyPriority[j] == DistortionPriority.Takeover) running++;
+                    if (running == 0) for (var j = 0; j < KindCount; j++) if (_busyUntil[j] > now && _busyPriority[j] == _takeoverPriority) running++;
                     if (s.Bus != Bus.Ambient && running >= _toStyle.MaxConcurrent && _busyUntil[(int)s.Kind] <= now) { Dropped++; continue; }
-                    if (FireTo(s.Kind, s.Depth * (float)_s.Strength, s.Attack, Math.Min(s.Hold, (float)_s.MaxEffectSeconds), s.Release, s.Priority, now, s.Bus) && s.Bus != Bus.Ambient) running++;
+                    if (FireTo(s.Kind, s.Depth * (float)_s.Strength, s.Attack, Math.Min(s.Hold, (float)_s.MaxEffectSeconds), s.Release, _takeoverPriority, now, s.Bus))
+                    {
+                        if (s.Bus == Bus.Ambient) _takeoverAmbientMask |= 1 << (int)s.Kind;
+                        else running++;
+                    }
                 }
                 else if (Active) Fire(s.Kind, s.Depth, s.Hold, s.Priority, now, s.Attack, s.Release);
             }
         }
+        _musicLane.Floor = phase != TakeoverPhase.None ? _t.Dominance.MinimumMusic : _r.MinLevel;
         MusicGain = (float)_musicLane.Update(now);
         AmbientGain = (float)_ambientLane.Update(now);
     }

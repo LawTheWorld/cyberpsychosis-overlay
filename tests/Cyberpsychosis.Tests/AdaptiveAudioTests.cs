@@ -551,7 +551,7 @@ public class AudioCoordinatorTests
     public void TakeoverKeepsMusicRunningAndRestoresBothGains(TakeoverStyle style)
     {
         var c = Create();
-        var settings = new MusicTakeoverSettings { Style = style };
+        var settings = new MusicTakeoverSettings { Style = style, Dominance = new() { Focus = MixingFocus.MusicFocus, Shift = 1 } };
         c.ApplyAutomation(new(), settings, new());
         c.PreviewTakeover();
         Assert.Equal(0, c.Takeovers);
@@ -581,7 +581,7 @@ public class AudioCoordinatorTests
         var c = Create();
         c.MusicPlaying = true;
         c.ApplyAutomation(new(), new(), new());
-        c.PreviewTakeover();
+        Assert.True(c.OnCyberpsychoBand());
         _music.Clear();
         c.OnSandevistanEngaged(manual);
         Assert.Equal(manual, c.Phase == TakeoverPhase.None);
@@ -609,7 +609,7 @@ public class AudioCoordinatorTests
         c.PreviewTakeover(TakeoverStyle.TotalBreakdown);
         _clock.Now = 1;
         c.Tick();
-        Assert.True(c.AmbientGain < 1);
+        Assert.True(c.AmbientGain > 1);
         if (emergency) c.Reset(); else c.RecoverAll(0.2f);
         if (emergency) Assert.Equal(1f, c.AmbientGain);
         _music.Clear();
@@ -641,6 +641,64 @@ public class AudioCoordinatorTests
         Assert.Equal(0.8, settings.Mix.MusicVolume);
     }
 
+    [Theory]
+    [InlineData(0.0, 1.0, 1.0)]
+    [InlineData(0.25, 0.7625, 1.1125)]
+    [InlineData(0.8, 0.24, 1.36)]
+    [InlineData(1.0, 0.05, 1.45)]
+    public void DominanceScalesBothBusesAndRecovers(double shift, double music, double ambient)
+    {
+        var c = Create();
+        c.MusicPlaying = true;
+        var settings = new MusicTakeoverSettings { Dominance = new() { Shift = shift, Focus = MixingFocus.AmbientFocus, MinimumMusic = 0 } };
+        var saved = System.Text.Json.JsonSerializer.Serialize(settings);
+        c.ApplyAutomation(new(), settings, new());
+        c.PreviewTakeover();
+        _clock.Now = settings.Cinematic.FadeOutSeconds + 0.2;
+        c.Tick();
+        Assert.Equal(music, c.MusicGain, 4);
+        Assert.Equal(ambient, c.AmbientGain, 4);
+        if (shift >= 0.8) Assert.True(0.3 * c.AmbientGain > 0.75 * c.MusicGain);
+        c.CancelTakeover();
+        _clock.Now += 0.1;
+        c.Tick();
+        Assert.Equal(1f, c.MusicGain);
+        Assert.Equal(1f, c.AmbientGain);
+        Assert.Equal(saved, System.Text.Json.JsonSerializer.Serialize(settings));
+    }
+
+    [Fact]
+    public void ManualPreviewReplacesAutomaticSequenceAndDefersTimelineAndSandevistan()
+    {
+        var c = Create();
+        c.MusicPlaying = true;
+        c.ApplyAutomation(new(), new(), new());
+        Assert.True(c.OnCyberpsychoBand());
+        c.PreviewTakeover(TakeoverStyle.GlitchCut);
+        Assert.True(c.ManualPreviewActive);
+        c.OnTimelineBreakdown();
+        c.OnSandevistanEngaged(true);
+        Assert.Equal(TakeoverStyle.GlitchCut, c.ActiveTakeoverStyle);
+        c.CancelTakeover();
+        Assert.Contains(DistortionKind.TimeDilation, Triggered(_music));
+    }
+
+    [Fact]
+    public void DynamicGlitchCutReversesTheSpotlightDuringItsSecondHalf()
+    {
+        var c = Create();
+        c.MusicPlaying = true;
+        var t = new MusicTakeoverSettings { Dominance = new() { Shift = 1 } };
+        c.ApplyAutomation(new(), t, new());
+        c.PreviewTakeover(TakeoverStyle.GlitchCut);
+        _clock.Now = t.GlitchCut.FadeOutSeconds + 0.1;
+        c.Tick();
+        Assert.Equal(0f, c.AmbientGain);
+        _clock.Now += t.GlitchCut.SpotlightSeconds * 0.7;
+        c.Tick();
+        Assert.True(c.MusicGain * 0.75 < c.AmbientGain * 0.30);
+    }
+
     [Fact]
     public void FourHourSessionRecoversAfterRepeatedEpisodesAndTakeovers()
     {
@@ -656,7 +714,7 @@ public class AudioCoordinatorTests
             if (tick % 1200 == 180) c.OnEpisodeEnded();
             if (tick % 17 == 0) c.OnEffect("scanlines");
             c.Tick();
-            Assert.InRange(c.AmbientGain, 0f, 1f);
+            Assert.InRange(c.AmbientGain, 0f, 1.5f);
             Assert.InRange(c.MusicGain, 0.24f, 1.07f);
         }
         Assert.True(c.Takeovers > 100);

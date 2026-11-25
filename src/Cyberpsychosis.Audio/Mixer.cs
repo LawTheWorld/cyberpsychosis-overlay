@@ -84,7 +84,7 @@ public sealed class Mixer
     /// (the song keeps advancing) even at 0, so a takeover or dip never pauses or restarts the music.</summary>
     public float MusicModifier { get => _musicModTarget; set => _musicModTarget = Finite(value, 0, 1.5f, 1); }
     /// <summary>Runtime ambience modifier 0..1 (× <see cref="AmbientGain"/>): 0 while a takeover's spotlight is on.</summary>
-    public float AmbientModifier { get => _ambientModTarget; set => _ambientModTarget = Finite(value, 0, 1, 1); }
+    public float AmbientModifier { get => _ambientModTarget; set => _ambientModTarget = Finite(value, 0, 1.5f, 1); }
     /// <summary>Smoothed modifiers actually applied (for meters/tests).</summary>
     public float MusicModifierApplied => _musicModCur;
     public float AmbientModifierApplied => _ambientModCur;

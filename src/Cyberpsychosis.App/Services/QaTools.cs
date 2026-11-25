@@ -68,8 +68,74 @@ public static class QaTools
             await Idle(window, 100);
             Save(root, Path.Combine(dir, $"compact-audio-{percent}.png"));
         }
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CYBERPSYCHOSIS_HOME")))
+            await CheckProfileScrolling(window, vm, dir);
         root.LayoutTransform = Transform.Identity;
         vm.AdvancedMode = savedMode;
+    }
+
+    private static T? Descendant<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match) return match;
+            if (Descendant<T>(child) is { } nested) return nested;
+        }
+        return null;
+    }
+
+    private static async Task CheckProfileScrolling(MainWindow window, MainViewModel vm, string dir)
+    {
+        using var report = File.CreateText(Path.Combine(dir, "profiles-scroll.txt"));
+        vm.NavigateCommand.Execute("profiles");
+        var profiles = (ProfilesViewModel)vm.CurrentPage;
+        var root = (FrameworkElement)window.Content;
+        var added = new List<ProfileItem>();
+        for (var i = 0; i < 48; i++)
+        {
+            var p = new Core.Profiles.Profile { Name = $"Scroll QA {i:00} — custom profile with a long descriptive name", Experience = new() };
+            var row = new ProfileItem(p, false, false);
+            profiles.Items.Add(row);
+            added.Add(row);
+        }
+        var outer = (System.Windows.Controls.ScrollViewer)window.FindName("PageScroller");
+        foreach (var width in new[] { 1360, 1080 })
+        foreach (var percent in new[] { 100, 125, 150 })
+        {
+            window.Width = width;
+            window.Height = width == 1360 ? 900 : window.MinHeight;
+            root.LayoutTransform = new ScaleTransform(percent / 100.0, percent / 100.0);
+            await Idle(window, 80);
+            var list = Descendant<System.Windows.Controls.ListBox>(outer)!;
+            var scroll = Descendant<System.Windows.Controls.ScrollViewer>(list)!;
+            scroll.ScrollToTop();
+            window.UpdateLayout();
+            var card = Descendant<System.Windows.Controls.ListBoxItem>(list)!;
+            var selection = list.SelectedItem;
+            static void Wheel(UIElement source, int delta) =>
+                source.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                    Environment.TickCount, delta) { RoutedEvent = System.Windows.Input.Mouse.MouseWheelEvent });
+            Wheel(card, -120);
+            window.UpdateLayout();
+            var down = scroll.VerticalOffset;
+            var selectionKept = ReferenceEquals(list.SelectedItem, selection);
+            Wheel(scroll, 120);
+            window.UpdateLayout();
+            var up = scroll.VerticalOffset < down;
+            list.SelectedItem = added[^1];
+            list.ScrollIntoView(added[^1]);
+            await Idle(window, 50);
+            var afterSelection = scroll.VerticalOffset;
+            Wheel(scroll, 120);
+            window.UpdateLayout();
+            var pass = scroll.ComputedVerticalScrollBarVisibility == Visibility.Visible && down > 0 && up && selectionKept
+                && afterSelection > 0 && scroll.VerticalOffset < afterSelection && outer.ScrollableHeight == 0;
+            report.WriteLine($"{(pass ? "PASS" : "FAIL")} {width} at {percent}%: card {down:0}, selected {afterSelection:0}, extent {scroll.ScrollableHeight:0}");
+            Save(root, Path.Combine(dir, $"profiles-{width}-{percent}.png"));
+        }
+        foreach (var row in added) profiles.Items.Remove(row);
+        await Idle(window, 50);
     }
 
     public static string RunSelfTest(ApplicationHost host, MainViewModel vm)
@@ -367,7 +433,12 @@ public static class QaTools
             audio.MasterVolume = 0;
             player.NewPlaylist("Profile continuity QA");
             player.Import([testSong!]);
-            player.Play(0);
+            // Start the audio session independently of the overlay and silence the device during this QA run.
+            audio.MasterVolume = 1;
+            host.Audio.Engine!.Mixer.MasterGain = 0;
+            host.Audio.SessionStarted();
+            Check("session starts selected music", player.IsPlaying);
+            audio.MasterVolume = 0;
             Check("imported song decoder feeds playback", SpinWait.SpinUntil(() => player.Position > 0, 5000));
             player.Seek(30);
             Check("music transport reached the seek point", SpinWait.SpinUntil(() => player.Position >= 30, 3000));
@@ -399,6 +470,31 @@ public static class QaTools
             var reopenPosition = player.Position;
             Check("audio output reopens and continues the same song", player.IsPlaying && ReferenceEquals(originalTrack, player.Current)
                 && SpinWait.SpinUntil(() => player.Position > reopenPosition, 3000));
+            foreach (var previewStyle in Enum.GetValues<Core.Model.TakeoverStyle>())
+            {
+                host.Audio.PreviewTakeover(previewStyle);
+                Check($"{previewStyle} preview owns the mix", host.Audio.PreviewKey == "takeover" && host.Audio.Coordinator.ManualPreviewActive);
+                host.Audio.PreviewTakeover(previewStyle);
+                Check($"{previewStyle} toggle cancels and keeps song", host.Audio.PreviewKey == null && player.IsPlaying && ReferenceEquals(originalTrack, player.Current));
+            }
+            host.Audio.PreviewAmbient(0);
+            host.Audio.PreviewCue(host.Audio.Cues.SandevistanActivate, "qa-sv");
+            Check("cue preview replaces ambience", host.Audio.PreviewKey == "qa-sv" && host.Audio.PreviewBand == -1);
+            Check("cue completes naturally", SpinWait.SpinUntil(() => host.Audio.PreviewKey == null, 12000));
+            host.Audio.PreviewSong(testSong);
+            host.Audio.PreviewSong(testSong);
+            Check("rapid preview cancellation leaves the original song running", host.Audio.PreviewKey == null && player.IsPlaying);
+            host.Audio.PreviewSong(Path.Combine(Core.Settings.AppPaths.Root, "missing-song.wav"));
+            Check("missing audition file reports an error", host.Audio.PreviewKey == null && host.Audio.PreviewStatus.Length > 0);
+            host.Audio.Pause();
+            Thread.Sleep(200);
+            var frozen = player.Position;
+            Thread.Sleep(120);
+            Check("pause holds song position", player.Position == frozen);
+            host.Audio.Resume();
+            Check("resume advances same song", SpinWait.SpinUntil(() => player.Position > frozen, 1500));
+            host.Audio.SessionStopped();
+            Check("session stop holds music", !player.IsPlaying && player.Position > 0);
             player.Stop();
         }
         Check("audio edits never mark the visual profile modified", !host.Settings.ProfileModified);

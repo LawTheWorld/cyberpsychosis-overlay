@@ -415,6 +415,7 @@ public sealed class ApplicationHost : IDisposable
                 if (SessionRequested)
                 {
                     SessionRequested = false;
+                    Audio.SessionStopped();
                     SessionStateChanged?.Invoke();
                 }
                 Notification?.Invoke("Overlay stopped after an error", LastOverlayError ?? "See diagnostics for details.");
@@ -443,6 +444,7 @@ public sealed class ApplicationHost : IDisposable
         if (_sessionConfirmed && st.SessionLimitReached && !st.SessionActive)
         {
             SessionRequested = false;
+            Audio?.SessionStopped();
             SessionStateChanged?.Invoke();
             Notification?.Invoke("Session duration reached", "Effects stopped automatically. Change the session duration on the Dashboard or under Settings.");
         }
@@ -774,7 +776,10 @@ public sealed class ApplicationHost : IDisposable
         PublishConfig();
         // Profile switch: the new profile's timeline starts from 0 (or stops if it has none enabled).
         if (SessionRequested)
+        {
             Engine.Enqueue(new EngineCommand(Settings.Experience.Timeline.Enabled ? EngineCommandKind.TimelineRestart : EngineCommandKind.TimelineStop));
+            Audio.EnsureSessionMusic();
+        }
         SaveNow();
         Log.Info($"Applied profile '{p.Name}'.");
         SettingsReplaced?.Invoke();

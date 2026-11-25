@@ -68,7 +68,7 @@ public sealed class VolumeLane
             Used = true, Priority = priority, Tag = tag, Start = start, Attack = attack,
             HoldUntil = double.IsPositiveInfinity(hold) ? double.PositiveInfinity : start + attack + Math.Max(0, hold),
             Release = Math.Max(0.02, release), ReleaseAt = double.NaN,
-            Depth = Math.Clamp(depth, 0, 1), Wobble = Math.Clamp(wobble, 0, 1), WobbleRate = Math.Max(0, wobbleRate), Lift = Math.Clamp(lift, 0, 0.5),
+            Depth = Math.Clamp(depth, -0.5, 1), Wobble = Math.Clamp(wobble, 0, 1), WobbleRate = Math.Max(0, wobbleRate), Lift = Math.Clamp(lift, 0, 0.5),
             Curve = curve,
         };
         return true;
@@ -89,6 +89,12 @@ public sealed class VolumeLane
     }
 
     /// <summary>Emergency: back to exactly 1 now.</summary>
+    public void ClearTag(int tag)
+    {
+        for (var i = 0; i < Capacity; i++)
+            if (_e[i].Tag == tag) _e[i].Used = false;
+    }
+
     public void Clear()
     {
         Array.Clear(_e);

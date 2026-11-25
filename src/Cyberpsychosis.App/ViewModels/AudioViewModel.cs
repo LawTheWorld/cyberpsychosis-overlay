@@ -23,7 +23,9 @@ public sealed partial class CategoryRow(AudioViewModel owner, AudioCategory cate
         get => owner.S.CategoryVolumes.TryGetValue(Category.ToString(), out var v) ? v * 100 : 100;
         set { owner.S.CategoryVolumes[Category.ToString()] = Math.Clamp(Math.Round(value) / 100, 0, 1.5); owner.Changed(); OnPropertyChanged(); }
     }
-    [RelayCommand] private void Preview() => owner.PreviewCue(owner.Host.Audio.Cues.Resolve(previewCue));
+    public string PreviewLabel => owner.LabelFor("category/" + Category);
+    public void RefreshPreview() => OnPropertyChanged(nameof(PreviewLabel));
+    [RelayCommand] private void Preview() => owner.Host.Audio.PreviewCue(owner.Host.Audio.Cues.Resolve(previewCue), "category/" + Category);
     public void RefreshVolume() => OnPropertyChanged(nameof(Volume));
 }
 
@@ -47,7 +49,9 @@ public sealed partial class CueRow(AudioViewModel owner, SoundFamily family) : O
             OnPropertyChanged();
         }
     }
-    [RelayCommand] private void Preview() => owner.PreviewCue(Id);
+    public string PreviewLabel => owner.LabelFor("cue/" + Id);
+    public void RefreshPreview() => OnPropertyChanged(nameof(PreviewLabel));
+    [RelayCommand] private void Preview() => owner.Host.Audio.PreviewCue(Id, "cue/" + Id);
     public void RefreshSources() { OnPropertyChanged(nameof(Sources)); OnPropertyChanged(nameof(Source)); }
 }
 
@@ -148,6 +152,9 @@ public sealed partial class AudioViewModel : PageViewModel
     public ObservableCollection<EffectVolumeRow> EffectVolumes { get; }
     public ObservableCollection<ImportedClip> Clips { get; } = new();
     public IReadOnlyList<ClipOption> Sources { get; private set; } = [new("", "PACK SOUND (default)")];
+    public string ClipPreviewLabel => LabelFor("clip");
+    [RelayCommand] private void PreviewClip() => Host.Audio.PreviewSong(SelectedClip is { } clip ?
+        System.IO.Path.Combine(AudioLibrary.Directory, System.IO.Path.GetFileName(clip.File)) : null, "clip");
     [ObservableProperty] private ImportedClip? _selectedClip;
     [ObservableProperty] private string _status = "";
 
@@ -155,18 +162,6 @@ public sealed partial class AudioViewModel : PageViewModel
     public string VoicesText => $"{Host.Audio.ActiveVoices} / {S.MaxVoices} VOICES";
     public double PeakValue => Math.Min(100, Host.Audio.Peak / AudioFormat.Ceiling * 100);
     public string LibraryProblems => string.Join("\n", Host.Audio.Library.Problems);
-
-    internal void PreviewCue(string cue)
-    {
-        var r = Host.Audio.Preview(cue);
-        Status = r switch
-        {
-            TriggerResult.Played => $"Previewing {cue}.",
-            TriggerResult.Disabled => "Turn audio on to preview sounds.",
-            TriggerResult.UnknownCue => Host.Audio.Ready ? $"Unknown cue {cue}." : "The sound pack is still being generated…",
-            _ => $"Not played ({r}).",
-        };
-    }
 
     [RelayCommand]
     private void Import()

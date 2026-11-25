@@ -105,6 +105,18 @@ public sealed class AudioEngine
         }
     }
 
+    public (int Handle, double Seconds) PreviewCue(string id)
+    {
+        lock (_gate)
+        {
+            if (!_settings.Enabled || !_families.TryGetValue(id, out var family)) return default;
+            var data = ResolveData(family, id, out _);
+            var handle = _nextHandle++;
+            Mixer.Play(data, 1, 1, 0, false, handle, family.Category, 4);
+            return (handle, data.Length / (double)AudioFormat.SampleRate);
+        }
+    }
+
     /// <summary>Starts a looping cue (e.g. the Sandevistan active loop). Returns a handle for <see cref="StopLoop"/>, 0 if not played.</summary>
     public int StartLoop(string cueId, float gain = 1)
     {

@@ -172,6 +172,8 @@ public sealed partial class SandevistanViewModel : PageViewModel
     }
 
     [RelayCommand] private void EndNow() { Host.DeactivateSandevistan(); Refresh(); }
+    public string AudioPreviewLabel => Host.Audio.PreviewKey == "sv-cue" ? "■ Stop Preview" : "▶ Preview Audio";
+    [RelayCommand] private void PreviewAudio() => Host.Audio.PreviewCue(Host.Audio.Cues.SandevistanActivate, "sv-cue");
     [RelayCommand] private void PreviewVisual() => Host.Preview(SandevistanEffect.Id);
 
     [RelayCommand]
@@ -192,7 +194,7 @@ public sealed partial class SandevistanViewModel : PageViewModel
 
     public override void Refresh()
     {
-        foreach (var p in new[] { nameof(PhaseText), nameof(IsEngaged), nameof(LevelValue), nameof(TimeText), nameof(TimeScaleText), nameof(HotkeyText), nameof(CardStateText) })
+        foreach (var p in new[] { nameof(AudioPreviewLabel), nameof(PhaseText), nameof(IsEngaged), nameof(LevelValue), nameof(TimeText), nameof(TimeScaleText), nameof(HotkeyText), nameof(CardStateText) })
             OnPropertyChanged(p);
         Card?.RefreshAll();
         RefreshAuto();
