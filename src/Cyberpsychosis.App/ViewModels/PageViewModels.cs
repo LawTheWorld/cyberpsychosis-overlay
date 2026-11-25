@@ -794,8 +794,11 @@ public sealed record PaletteOption(string Name, string Primary, string Secondary
 public sealed partial class DisplaysViewModel : PageViewModel
 {
     public DisplaysViewModel(ApplicationHost host) : base(host) { RefreshMonitors(); }
-    public override string Title => "APPEARANCE & DISPLAYS";
-    public override string Subtitle => "Which displays receive effects, and the colour language of every effect.";
+    public override string Title => "DISPLAY";
+    public override string Subtitle => "Which displays receive effects, how effects follow windows, and game mode.";
+    /// <summary>Game mode rules, shown on this page in Advanced Mode.</summary>
+    public GamingModeViewModel? Gaming { get; init; }
+    public override void Refresh() { base.Refresh(); Gaming?.Refresh(); }
 
     public ObservableCollection<MonitorItem> Monitors { get; } = new();
 
@@ -856,7 +859,10 @@ public sealed partial class PerformanceViewModel : PageViewModel
 {
     public PerformanceViewModel(ApplicationHost host) : base(host) { }
     public override string Title => "PERFORMANCE";
-    public override string Subtitle => "Frame-rate cap, motion and live renderer metrics. Rendering fidelity lives on the Graphics Quality page.";
+    public override string Subtitle => "Rendering quality, frame rate and live renderer metrics. Quality never changes intensity.";
+    /// <summary>Graphics quality, shown at the top of this page.</summary>
+    public GraphicsQualityViewModel? Graphics { get; init; }
+    public override void OnNavigatedTo() { Graphics?.OnNavigatedTo(); base.OnNavigatedTo(); }
 
     private PerformanceSettings Perf => Host.Settings.Global.Performance;
 
@@ -899,6 +905,7 @@ public sealed partial class PerformanceViewModel : PageViewModel
         OnPropertyChanged(nameof(QualityNow));
         OnPropertyChanged(nameof(Quads));
         OnPropertyChanged(nameof(Adapter));
+        Graphics?.Refresh();
     }
 }
 
@@ -913,7 +920,20 @@ public sealed partial class SettingsViewModel : PageViewModel
         Duration = new SessionDurationViewModel(host);
     }
     public override string Title => "SETTINGS";
-    public override string Subtitle => "Emergency stop, session duration, safety and accessibility, startup. Advanced Settings adds hotkeys, data and diagnostics.";
+    public override string Subtitle => "General preferences: startup, tray and the interface mode.";
+
+    // ---- Links to other pages (Hotkeys shows the Sandevistan hotkey, which lives with its controls)
+    private SandevistanViewModel? _sandevistan;
+    private Action<string>? _navigate;
+    public void Attach(SandevistanViewModel sandevistan, Action<string> navigate) { _sandevistan = sandevistan; _navigate = navigate; }
+    public string SandevistanHotkeyText => _sandevistan?.HotkeyText ?? "—";
+    [RelayCommand] private void Go(string key) => _navigate?.Invoke(key);
+
+    public string VersionText => "Version " + (System.Reflection.CustomAttributeExtensions
+        .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(SettingsViewModel).Assembly)?.InformationalVersion ?? "?");
+    public string StartupProfileText => string.IsNullOrWhiteSpace(G.General.StartupProfile)
+        ? "At launch the last session's settings are restored. Choose a launch profile on the Profiles page."
+        : $"At launch '{G.General.StartupProfile}' is loaded (Profiles page). Effects never start automatically.";
 
     public SessionDurationViewModel Duration { get; }
     public override void Refresh() { base.Refresh(); Duration.Refresh(); }

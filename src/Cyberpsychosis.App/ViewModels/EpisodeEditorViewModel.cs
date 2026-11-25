@@ -560,6 +560,7 @@ public sealed partial class EpisodeEditorViewModel : PageViewModel, ITimelineEdi
     {
         base.OnSettingsReplaced();
         Reload(Selected?.Model.Id);
+        RefreshProfileEpisodes();
     }
 
     public override void Refresh() => OnPropertyChanged(nameof(PreviewStateText));

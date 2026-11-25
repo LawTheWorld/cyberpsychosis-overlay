@@ -638,7 +638,7 @@ public static class QaTools
         Check("episode studio: deleting removes it from the engine", host.Engine.Episodes.Library.All(d => d.Id != created.Id));
 
         // M8 pages: Gaming Mode, Graphics Quality, Sandevistan (settings reach the engine / overlay options; nothing drawn).
-        var gaming = vm.Nav.Select(n => n.Page).OfType<GamingModeViewModel>().Single();
+        var gaming = vm.Gaming;
         gaming.AutoSwitch = true;
         gaming.IntensityScale = 50;
         gaming.OverrideFps = true;
@@ -652,7 +652,7 @@ public static class QaTools
         gaming.YieldToExclusive = true;
         gaming.AutoSwitch = false;
         gaming.OverrideFps = false;
-        var gfx = vm.Nav.Select(n => n.Page).OfType<GraphicsQualityViewModel>().Single();
+        var gfx = vm.Graphics;
         gfx.SetQualityCommand.Execute("15");
         Check("graphics quality: PERFORMANCE tier lowers render scale and detail",
               Core.Rendering.RenderQuality.Resolve(host.Settings.Global.Performance) is { RenderScale: < 1f, AaSamples: 1 } q1 && q1.Detail < 0.7);
@@ -667,8 +667,8 @@ public static class QaTools
         sv.ToggleEndsEarly = !sv.ToggleEndsEarly;
         Check("sandevistan page: toggle-ends-early reaches the controller", host.Sandevistan.ToggleEndsEarly == host.Settings.Global.Sandevistan.ToggleEndsEarly);
         sv.ToggleEndsEarly = !sv.ToggleEndsEarly;
-        Check("navigation: six primary sections, thirteen destinations, Ctrl+1..6 on the sections",
-            vm.Sections.Count == 6 && vm.Nav.Count == 13 && vm.Sections.Select(n => n.Shortcut).SequenceEqual(Enumerable.Range(1, 6).Select(i => "Ctrl+" + i)));
+        Check("navigation: six primary sections, sixteen destinations, Ctrl+1..6 on the sections",
+            vm.Sections.Count == 6 && vm.Nav.Count == 16 && vm.Sections.Select(n => n.Shortcut).SequenceEqual(Enumerable.Range(1, 6).Select(i => "Ctrl+" + i)));
         Check("slider value box: typed numbers parse with a unit or a comma decimal",
             Controls.SliderRow.TryParse("42 %", out var p1) && p1 == 42 && Controls.SliderRow.TryParse("1,5", out var p2) && p2 == 1.5
             && Controls.SliderRow.TryParse("-3dB", out var p3) && p3 == -3 && !Controls.SliderRow.TryParse("abc", out _) && !Controls.SliderRow.TryParse("", out _));
@@ -693,6 +693,17 @@ public static class QaTools
             Controls.AdaptiveGrid.Resolve(1100, 5, 140, 16, "5,1") == 5 && Controls.AdaptiveGrid.Resolve(700, 5, 140, 16, "5,1") == 1
             && Controls.AdaptiveGrid.Resolve(1100, 3, 280, 16, "") == 3 && Controls.AdaptiveGrid.Resolve(764, 3, 280, 16, "") == 2
             && Controls.AdaptiveGrid.Resolve(300, 4, 112, 8, "4,2") == 2);
+        // ---- Episodes: profile scheduling (UI 2.0 exposes Experience.Episodes)
+        var episodesPage = vm.AllNav.Select(n => n.Page).OfType<EpisodeEditorViewModel>().Single();
+        var epBefore = host.Settings.Experience.Episodes.Clone();
+        episodesPage.ProfileEpisodesEnabled = true;
+        episodesPage.ProfileEpisodeFrequency = 9;      // clamped to 3
+        episodesPage.ProfileEpisodeComplexity = 3;
+        Check("episodes: profile scheduling writes the visual profile (clamped)",
+            host.Settings.Experience.Episodes is { Enabled: true, Frequency: 3, MaxComplexity: 3 } && host.Settings.ProfileModified);
+        Check("episodes: profile scheduling reaches the engine config", Effects.Engine.EngineConfig.Build(host.Settings, host.Registry).Episodes.Enabled);
+        host.Settings.Experience.Episodes = epBefore; host.OnExperienceChanged();
+
         // ---- Audio studio sections (UI 2.0)
         var audioPage = (AudioViewModel)vm.AllNav.First(n => n.Key == "audio").Page;
         var modeBeforeSections = vm.AdvancedMode;
@@ -707,8 +718,14 @@ public static class QaTools
         vm.AdvancedMode = modeBeforeSections;
         Check("audio: mode labels are plain language", audioPage.Modes.Select(m => m.Label).SequenceEqual(["Hybrid", "Adaptive ambience", "Custom music", "Effects only", "Muted"]));
         Check("navigation: section order", vm.Sections.Select(n => n.Label).SequenceEqual(["Dashboard", "Effects", "Profiles", "Studio", "Audio", "Settings"]));
-        vm.NavigateCommand.Execute("graphics");
-        Check("navigation: a tab belongs to its section", vm.ActiveSection.Key == "settings" && vm.SectionPages.Count == 5 && vm.HasSubpages);
+        vm.NavigateCommand.Execute("performance");
+        Check("navigation: a tab belongs to its section", vm.ActiveSection.Key == "settings" && vm.SectionPages.Count == 8 && vm.HasSubpages);
+        Check("settings: eight categories in order", vm.SectionPages.Select(n => n.TabLabel).SequenceEqual(["General", "Display", "Performance", "Session", "Hotkeys", "Audio devices", "Advanced", "About"]));
+        Check("settings: performance embeds graphics quality and display embeds game mode",
+            ((PerformanceViewModel)vm.AllNav.First(n => n.Key == "performance").Page).Graphics == vm.Graphics
+            && ((DisplaysViewModel)vm.AllNav.First(n => n.Key == "display").Page).Gaming == vm.Gaming);
+        Check("settings: facets reuse the owning view-models",
+            vm.AllNav.Where(n => n.Page is SettingsFacetViewModel).All(n => ((SettingsFacetViewModel)n.Page).Owner is SettingsViewModel or AudioViewModel));
         vm.NavigateIndexCommand.Execute("3");
         Check("navigation: Ctrl+3 opens Profiles", vm.SelectedNav.Key == "profiles");
         vm.NavigateIndexCommand.Execute("1");

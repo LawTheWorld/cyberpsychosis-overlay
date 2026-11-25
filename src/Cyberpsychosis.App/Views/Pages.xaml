@@ -816,44 +816,44 @@
         <StackPanel MaxWidth="980" HorizontalAlignment="Left">
             <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="// OPERATING MODE" Style="{StaticResource T.Section}"/>
+                    <TextBlock Text="Operating mode" Style="{StaticResource T.Heading}"/>
                     <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
-                        <RadioButton Style="{StaticResource Chip}" Content="MANUAL" IsChecked="{Binding IsManual}" GroupName="mode"/>
-                        <RadioButton Style="{StaticResource Chip}" Content="PROGRESSIVE" IsChecked="{Binding IsProgressive}" GroupName="mode"/>
-                        <RadioButton Style="{StaticResource Chip}" Content="RANDOMIZED" IsChecked="{Binding IsRandomized}" GroupName="mode"/>
+                        <RadioButton Style="{StaticResource Chip}" Content="Manual" IsChecked="{Binding IsManual}" GroupName="mode"/>
+                        <RadioButton Style="{StaticResource Chip}" Content="Progressive" IsChecked="{Binding IsProgressive}" GroupName="mode"/>
+                        <RadioButton Style="{StaticResource Chip}" Content="Randomized" IsChecked="{Binding IsRandomized}" GroupName="mode"/>
                     </StackPanel>
                     <StackPanel Visibility="{Binding IsManual, Converter={StaticResource BoolVis}}">
                         <TextBlock Style="{StaticResource T.Body}" Text="Instability stays exactly where you put it." Margin="0,0,0,6"/>
-                        <c:SliderRow Label="INSTABILITY LEVEL" Value="{Binding Level}" Maximum="100" LabelWidth="190"/>
+                        <c:SliderRow Label="Instability level" Value="{Binding Level}" Maximum="100" LabelWidth="190"/>
                         <TextBlock Text="{Binding LevelTier}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.Crimson}" Margin="198,0,0,0"/>
                     </StackPanel>
                     <StackPanel Visibility="{Binding IsProgressive, Converter={StaticResource BoolVis}}">
                         <TextBlock Style="{StaticResource T.Body}" Text="Instability climbs smoothly from the start level to the maximum over the progression time, then holds." Margin="0,0,0,6"/>
-                        <c:SliderRow Label="START LEVEL" Value="{Binding ProgressiveStart}" Maximum="100" LabelWidth="190"/>
-                        <c:SliderRow Label="MAXIMUM LEVEL" Value="{Binding ProgressiveMax}" Maximum="100" LabelWidth="190"/>
-                        <c:SliderRow Label="PROGRESSION TIME" Value="{Binding ProgressiveMinutes}" Minimum="1" Maximum="240" Unit="min" LabelWidth="190"/>
+                        <c:SliderRow Label="Start level" Value="{Binding ProgressiveStart}" Maximum="100" LabelWidth="190"/>
+                        <c:SliderRow Label="Maximum level" Value="{Binding ProgressiveMax}" Maximum="100" LabelWidth="190"/>
+                        <c:SliderRow Label="Progression time" Value="{Binding ProgressiveMinutes}" Minimum="1" Maximum="240" Unit="min" LabelWidth="190"/>
                     </StackPanel>
                     <StackPanel Visibility="{Binding IsRandomized, Converter={StaticResource BoolVis}}">
                         <TextBlock Style="{StaticResource T.Body}" Text="Instability drifts unpredictably between the minimum and maximum, gliding to a new target every so often." Margin="0,0,0,6"/>
-                        <c:SliderRow Label="MINIMUM LEVEL" Value="{Binding RandomMin}" Maximum="100" LabelWidth="190"/>
-                        <c:SliderRow Label="MAXIMUM LEVEL" Value="{Binding RandomMax}" Maximum="100" LabelWidth="190"/>
-                        <c:SliderRow Label="AVG. CHANGE INTERVAL" Value="{Binding RandomChangeSeconds}" Minimum="5" Maximum="600" Step="5" Unit="s" LabelWidth="190"/>
+                        <c:SliderRow Label="Minimum level" Value="{Binding RandomMin}" Maximum="100" LabelWidth="190"/>
+                        <c:SliderRow Label="Maximum level" Value="{Binding RandomMax}" Maximum="100" LabelWidth="190"/>
+                        <c:SliderRow Label="Avg. change interval" Value="{Binding RandomChangeSeconds}" Minimum="5" Maximum="600" Step="5" Unit="s" LabelWidth="190"/>
                     </StackPanel>
                 </StackPanel>
             </c:ChamferBorder>
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="// SCHEDULING" Style="{StaticResource T.Section}"/>
-                    <c:SliderRow Label="MASTER FREQUENCY" Value="{Binding MasterFrequency}" Maximum="200" Unit="%" LabelWidth="190" Hint="Master frequency multiplier for every effect."/>
-                    <c:SliderRow Label="MAX SIMULTANEOUS" Value="{Binding MaxSimultaneous}" Minimum="1" Maximum="16" LabelWidth="190" Hint="Upper limit of anomalies on screen at once (scaled down further by adaptive quality)."/>
-                    <c:SliderRow Label="GLOBAL COOLDOWN" Value="{Binding GlobalCooldown}" Maximum="30" Step="0.5" Format="0.0" Unit="s" LabelWidth="190" Hint="Minimum time between any two anomalies."/>
-                    <c:SliderRow Label="TRANSITION SMOOTHING" Value="{Binding TransitionSeconds}" Minimum="0.5" Maximum="60" Step="0.5" Format="0.0" Unit="s" LabelWidth="190" Hint="How gradually the level glides to a new value."/>
+                    <TextBlock Text="Scheduling" Style="{StaticResource T.Heading}"/>
+                    <c:SliderRow Label="Master frequency" Value="{Binding MasterFrequency}" Maximum="200" Unit="%" LabelWidth="190" Hint="Master frequency multiplier for every effect."/>
+                    <c:SliderRow Label="Max simultaneous" Value="{Binding MaxSimultaneous}" Minimum="1" Maximum="16" LabelWidth="190" Hint="Upper limit of anomalies on screen at once (scaled down further by adaptive quality)."/>
+                    <c:SliderRow Label="Global cooldown" Value="{Binding GlobalCooldown}" Maximum="30" Step="0.5" Format="0.0" Unit="s" LabelWidth="190" Hint="Minimum time between any two anomalies."/>
+                    <c:SliderRow Label="Transition smoothing" Value="{Binding TransitionSeconds}" Minimum="0.5" Maximum="60" Step="0.5" Format="0.0" Unit="s" LabelWidth="190" Hint="How gradually the level glides to a new value."/>
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.CyanDim}" Margin="0,8,0,0"/>
                 </StackPanel>
             </c:ChamferBorder>
             <c:ChamferBorder Style="{StaticResource Panel}">
                 <StackPanel>
-                    <TextBlock Text="// LIVE" Style="{StaticResource T.Section}"/>
+                    <TextBlock Text="Live" Style="{StaticResource T.Heading}"/>
                     <TextBlock Text="{Binding LiveText}" Style="{StaticResource T.Mono}" FontSize="14" Margin="0,0,0,8"/>
                     <c:SegmentMeter Value="{Binding LiveNormalized}" Height="10" Segments="50"/>
                     <TextBlock Style="{StaticResource T.Body}" Margin="0,10,0,0"
@@ -862,22 +862,22 @@
             </c:ChamferBorder>
             <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="// ANOMALY DIRECTOR — COORDINATED EVENTS" Style="{StaticResource T.Section}"/>
+                    <TextBlock Text="Anomaly director — coordinated events" Style="{StaticResource T.Heading}"/>
                     <TextBlock Style="{StaticResource T.Body}" Margin="0,0,0,8" TextWrapping="Wrap"
                                Text="Events chain several effects into staged sequences focused on one window or region, then snap the screen back to stable. Normal scheduling pauses while an event runs and during its recovery."/>
                     <TextBlock Text="{Binding LiveEventText}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.Crimson}" Margin="0,0,0,8"/>
                     <CheckBox Content="Enable coordinated events" IsChecked="{Binding EventsEnabled}" Margin="0,0,0,6"/>
                     <CheckBox Content="Breakdown pacing (calm → escalation → full collapse → sudden stabilisation, repeating)" IsChecked="{Binding Pacing}" Margin="0,0,0,8"/>
-                    <c:SliderRow Label="EVENT FREQUENCY" Value="{Binding EventFrequency}" Minimum="0" Maximum="6" Step="0.1" Unit="/min" LabelWidth="190"
+                    <c:SliderRow Label="Event frequency" Value="{Binding EventFrequency}" Minimum="0" Maximum="6" Step="0.1" Unit="/min" LabelWidth="190"
                                  Hint="Average events per minute at instability 50 and master frequency 100%."/>
-                    <c:SliderRow Label="EVENT INTENSITY" Value="{Binding EventIntensity}" Minimum="20" Maximum="150" Unit="%" LabelWidth="190"
+                    <c:SliderRow Label="Event intensity" Value="{Binding EventIntensity}" Minimum="20" Maximum="150" Unit="%" LabelWidth="190"
                                  Hint="Strength multiplier for effects spawned by events (still capped by the safety limits)."/>
-                    <c:SliderRow Label="EVENT COMPLEXITY" Value="{Binding EventComplexity}" Minimum="1" Maximum="4" Step="1" LabelWidth="190"
+                    <c:SliderRow Label="Event complexity" Value="{Binding EventComplexity}" Minimum="1" Maximum="4" Step="1" LabelWidth="190"
                                  Hint="Highest template tier allowed. Higher tiers chain more stages and effects."/>
                     <TextBlock Text="{Binding ComplexityText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}" Margin="190,0,0,8" TextWrapping="Wrap"/>
-                    <c:SliderRow Label="SCREEN COVERAGE" Value="{Binding Coverage}" Minimum="10" Maximum="100" Unit="%" LabelWidth="190"
+                    <c:SliderRow Label="Screen coverage" Value="{Binding Coverage}" Minimum="10" Maximum="100" Unit="%" LabelWidth="190"
                                  Hint="Size of the regions effects corrupt when they are not attached to a window."/>
-                    <TextBlock Text="TRIGGER NOW" Style="{StaticResource T.Label}" Margin="0,10,0,6"/>
+                    <TextBlock Text="Trigger now" Style="{StaticResource T.Label}" Margin="0,10,0,6"/>
                     <ItemsControl ItemsSource="{Binding Templates}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -1064,11 +1064,11 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="▶ PLAY" Style="{StaticResource Btn.Primary}" Command="{Binding PlayCommand}" MinWidth="92" Margin="0,0,6,0"
+                        <Button Content="▶ Play" Style="{StaticResource Btn.Primary}" Command="{Binding PlayCommand}" MinWidth="92" Margin="0,0,6,0"
                                 ToolTip="Play the timeline (Ctrl+Space). Starts effects if they are off." AutomationProperties.Name="Play timeline"/>
-                        <Button Content="❚❚ PAUSE" Command="{Binding PauseCommand}" MinWidth="86" Margin="0,0,6,0" AutomationProperties.Name="Pause timeline"/>
-                        <Button Content="■ STOP" Command="{Binding StopCommand}" MinWidth="80" Margin="0,0,6,0" ToolTip="Stop the timeline: the profile baseline applies again. Effects keep running." AutomationProperties.Name="Stop timeline"/>
-                        <Button Content="↺ RESTART" Command="{Binding RestartCommand}" MinWidth="92" AutomationProperties.Name="Restart timeline"/>
+                        <Button Content="❚❚ Pause" Command="{Binding PauseCommand}" MinWidth="86" Margin="0,0,6,0" AutomationProperties.Name="Pause timeline"/>
+                        <Button Content="■ Stop" Command="{Binding StopCommand}" MinWidth="80" Margin="0,0,6,0" ToolTip="Stop the timeline: the profile baseline applies again. Effects keep running." AutomationProperties.Name="Stop timeline"/>
+                        <Button Content="↺ Restart" Command="{Binding RestartCommand}" MinWidth="92" AutomationProperties.Name="Restart timeline"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Margin="22,0,12,0" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
@@ -1079,7 +1079,7 @@
                         <TextBlock Text="{Binding LastEventText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="150">
-                        <TextBlock Text="EFFECTIVE INTENSITY" Style="{StaticResource T.Section}" Margin="0"/>
+                        <TextBlock Text="Effective intensity" Style="{StaticResource T.Section}" Margin="0"/>
                         <TextBlock Text="{Binding IntensityText}" Style="{StaticResource T.Readout}" FontSize="30"/>
                         <c:SegmentMeter Value="{Binding IntensityValue}" Height="8" Margin="0,4,0,0"/>
                     </StackPanel>
@@ -1094,26 +1094,26 @@
                                   AutomationProperties.Name="New track type" ToolTip="Type of track to add"/>
                         <ComboBox ItemsSource="{Binding EffectOptions}" SelectedItem="{Binding NewTrackEffect}" DisplayMemberPath="Label" Width="190" Margin="0,0,6,6"
                                   Visibility="{Binding NeedsEffect, Converter={StaticResource BoolVis}}" AutomationProperties.Name="Effect for strength track"/>
-                        <Button Content="+ ADD TRACK" Style="{StaticResource Btn.Cyan}" Command="{Binding AddTrackCommand}" Margin="0,0,6,6"/>
-                        <Button Content="REMOVE TRACK" Command="{Binding RemoveTrackCommand}" Margin="0,0,18,6" ToolTip="Remove the selected track (click its name to select it)"/>
-                        <Button Content="UNDO" Command="{Binding UndoCommand}" Margin="0,0,6,6" ToolTip="Ctrl+Z"/>
-                        <Button Content="REDO" Command="{Binding RedoCommand}" Margin="0,0,18,6" ToolTip="Ctrl+Y"/>
-                        <Button Content="COPY" Command="{Binding CopyCommand}" Margin="0,0,6,6" ToolTip="Ctrl+C — copy selected keyframes"/>
-                        <Button Content="PASTE" Command="{Binding PasteCommand}" Margin="0,0,6,6" ToolTip="Ctrl+V — paste at the playhead into the selected curve track"/>
-                        <Button Content="DUPLICATE" Command="{Binding DuplicateCommand}" Margin="0,0,6,6" ToolTip="Ctrl+D — repeat the selected section right after it"/>
-                        <Button Content="DELETE" Command="{Binding DeleteCommand}" Margin="0,0,6,6" ToolTip="Delete — remove the selection"/>
+                        <Button Content="+ Add track" Style="{StaticResource Btn.Cyan}" Command="{Binding AddTrackCommand}" Margin="0,0,6,6"/>
+                        <Button Content="Remove track" Command="{Binding RemoveTrackCommand}" Margin="0,0,18,6" ToolTip="Remove the selected track (click its name to select it)"/>
+                        <Button Content="Undo" Command="{Binding UndoCommand}" Margin="0,0,6,6" ToolTip="Ctrl+Z"/>
+                        <Button Content="Redo" Command="{Binding RedoCommand}" Margin="0,0,18,6" ToolTip="Ctrl+Y"/>
+                        <Button Content="Copy" Command="{Binding CopyCommand}" Margin="0,0,6,6" ToolTip="Ctrl+C — copy selected keyframes"/>
+                        <Button Content="Paste" Command="{Binding PasteCommand}" Margin="0,0,6,6" ToolTip="Ctrl+V — paste at the playhead into the selected curve track"/>
+                        <Button Content="Duplicate" Command="{Binding DuplicateCommand}" Margin="0,0,6,6" ToolTip="Ctrl+D — repeat the selected section right after it"/>
+                        <Button Content="Delete" Command="{Binding DeleteCommand}" Margin="0,0,6,6" ToolTip="Delete — remove the selection"/>
                     </WrapPanel>
                     <WrapPanel>
                         <Button Content="−" Command="{Binding ZoomOutCommand}" MinWidth="34" Margin="0,0,4,0" ToolTip="Zoom out (Ctrl+wheel)" AutomationProperties.Name="Zoom out"/>
                         <Button Content="+" Command="{Binding ZoomInCommand}" MinWidth="34" Margin="0,0,4,0" ToolTip="Zoom in (Ctrl+wheel)" AutomationProperties.Name="Zoom in"/>
-                        <Button Content="FIT" Command="{Binding FitCommand}" Margin="0,0,14,0" ToolTip="Show the whole timeline"/>
-                        <TextBlock Text="SNAP" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <Button Content="Fit" Command="{Binding FitCommand}" Margin="0,0,14,0" ToolTip="Show the whole timeline"/>
+                        <TextBlock Text="Snap" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <ComboBox ItemsSource="{Binding SnapOptions}" SelectedItem="{Binding SnapSeconds}" Width="70" Margin="0,0,4,0" ItemStringFormat="0.## s" AutomationProperties.Name="Snap grid seconds"
                                   ToolTip="Snap grid for adding and dragging (hold Alt while dragging to ignore it)"/>
-                        <c:SliderRow Label="DURATION" Value="{Binding Duration}" Minimum="5" Maximum="600" Unit=" s" LabelWidth="80" Width="330" Margin="10,0,0,0"
+                        <c:SliderRow Label="Duration" Value="{Binding Duration}" Minimum="5" Maximum="600" Unit=" s" LabelWidth="80" Width="330" Margin="10,0,0,0"
                                      Hint="Timeline length. Shortening it moves later items onto the new end; nothing is deleted."/>
-                        <Button Content="LOAD EXAMPLE" Style="{StaticResource Btn.Ghost}" Command="{Binding LoadExampleCommand}" Margin="10,0,6,0"/>
-                        <Button Content="CLEAR" Style="{StaticResource Btn.Ghost}" Command="{Binding ClearCommand}"/>
+                        <Button Content="Load example" Style="{StaticResource Btn.Ghost}" Command="{Binding LoadExampleCommand}" Margin="10,0,6,0"/>
+                        <Button Content="Clear" Style="{StaticResource Btn.Ghost}" Command="{Binding ClearCommand}"/>
                     </WrapPanel>
                 </StackPanel>
             </c:ChamferBorder>
@@ -1136,32 +1136,32 @@
                 </Grid.ColumnDefinitions>
                 <c:ChamferBorder Style="{StaticResource Panel}">
                     <StackPanel>
-                        <TextBlock Text="// INSPECTOR" Style="{StaticResource T.Section}"/>
+                        <TextBlock Text="Inspector" Style="{StaticResource T.Heading}"/>
                         <TextBlock Text="{Binding SelectionText}" Style="{StaticResource T.Readout}" FontSize="16" Margin="0,0,0,8"/>
                         <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolVis}}">
-                            <c:SliderRow Label="TIME" Value="{Binding SelTime}" Minimum="0" Maximum="{Binding Duration}" Step="0.05" Format="0.00" Unit=" s" LabelWidth="120"
+                            <c:SliderRow Label="Time" Value="{Binding SelTime}" Minimum="0" Maximum="{Binding Duration}" Step="0.05" Format="0.00" Unit=" s" LabelWidth="120"
                                          Hint="Exact time. With several keyframes selected, moves them together."/>
                         </StackPanel>
                         <StackPanel Visibility="{Binding HasKey, Converter={StaticResource BoolVis}}">
-                            <c:SliderRow Label="VALUE" Value="{Binding SelValue}" Minimum="0" Maximum="100" Step="0.5" Format="0.#" Unit=" %" LabelWidth="120"/>
+                            <c:SliderRow Label="Value" Value="{Binding SelValue}" Minimum="0" Maximum="100" Step="0.5" Format="0.#" Unit=" %" LabelWidth="120"/>
                             <Grid Margin="0,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="120"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="TRANSITION" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                                <TextBlock Text="Transition" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
                                 <ComboBox Grid.Column="1" ItemsSource="{Binding InterpolationModes}" SelectedItem="{Binding SelInterpolation}" Width="180" HorizontalAlignment="Left" Margin="8,0,0,0"
                                           AutomationProperties.Name="Transition to the next keyframe"
                                           ToolTip="How the value travels to the NEXT keyframe: Instant (hold, then jump), Linear, Smooth, Exponential, Stepped, Glitch (random jumps that settle)."/>
                             </Grid>
                         </StackPanel>
                         <StackPanel Visibility="{Binding HasDuration, Converter={StaticResource BoolVis}}">
-                            <c:SliderRow Label="DURATION" Value="{Binding SelDuration}" Minimum="0" Maximum="60" Step="0.5" Format="0.#" Unit=" s" LabelWidth="120" Hint="{Binding DurationHint}"/>
+                            <c:SliderRow Label="Duration" Value="{Binding SelDuration}" Minimum="0" Maximum="60" Step="0.5" Format="0.#" Unit=" s" LabelWidth="120" Hint="{Binding DurationHint}"/>
                         </StackPanel>
                         <StackPanel Visibility="{Binding IsCue, Converter={StaticResource BoolVis}}">
-                            <c:SliderRow Label="STRENGTH" Value="{Binding SelStrength}" Minimum="10" Maximum="150" Step="5" Format="0" Unit=" %" LabelWidth="120"/>
-                            <c:SliderRow Label="COUNT" Value="{Binding SelCount}" Minimum="1" Maximum="6" Step="1" Format="0" LabelWidth="120"/>
-                            <c:SliderRow Label="CHANCE" Value="{Binding SelChance}" Minimum="0" Maximum="100" Step="5" Format="0" Unit=" %" LabelWidth="120" Hint="Probability the cue fires on each pass."/>
+                            <c:SliderRow Label="Strength" Value="{Binding SelStrength}" Minimum="10" Maximum="150" Step="5" Format="0" Unit=" %" LabelWidth="120"/>
+                            <c:SliderRow Label="Count" Value="{Binding SelCount}" Minimum="1" Maximum="6" Step="1" Format="0" LabelWidth="120"/>
+                            <c:SliderRow Label="Chance" Value="{Binding SelChance}" Minimum="0" Maximum="100" Step="5" Format="0" Unit=" %" LabelWidth="120" Hint="Probability the cue fires on each pass."/>
                             <CheckBox Content="Spawn on every display" IsChecked="{Binding SelAllDisplays}" Margin="0,4,0,0"/>
                         </StackPanel>
                         <Grid Margin="0,6" Visibility="{Binding HasTarget, Converter={StaticResource BoolVis}}">
@@ -1169,7 +1169,7 @@
                                 <ColumnDefinition Width="120"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="TARGET" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Target" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
                             <ComboBox Grid.Column="1" ItemsSource="{Binding TargetOptions}" SelectedItem="{Binding SelTarget}" DisplayMemberPath="Label" Width="260" HorizontalAlignment="Left" Margin="8,0,0,0"
                                       AutomationProperties.Name="Event target"/>
                         </Grid>
@@ -1179,22 +1179,22 @@
                 </c:ChamferBorder>
                 <c:ChamferBorder Grid.Column="2" Style="{StaticResource Panel}">
                     <StackPanel>
-                        <TextBlock Text="// PLAYBACK" Style="{StaticResource T.Section}"/>
+                        <TextBlock Text="Playback" Style="{StaticResource T.Heading}"/>
                         <CheckBox Content="Play automatically whenever effects start" IsChecked="{Binding Enabled}" Margin="0,0,0,6"
                                   ToolTip="Off: the timeline only plays when you press PLAY. Either way it is saved with this profile."/>
                         <CheckBox Content="Loop" IsChecked="{Binding Loop}" Margin="0,0,0,6" ToolTip="Off: play once, then the profile baseline takes over."/>
-                        <c:SliderRow Label="SPEED" Value="{Binding Speed}" Minimum="25" Maximum="400" Step="5" Unit=" %" LabelWidth="120"/>
+                        <c:SliderRow Label="Speed" Value="{Binding Speed}" Minimum="25" Maximum="400" Step="5" Unit=" %" LabelWidth="120"/>
                         <CheckBox Content="Manual override — use the profile master instead of the master curve" IsChecked="{Binding ManualOverride}" Margin="0,8,0,0"
                                   ToolTip="Per-effect curves and event tracks keep running. Not saved: resets when the app restarts."/>
-                        <TextBlock Text="// INTENSITY MAPPING" Style="{StaticResource T.Section}" Margin="0,14,0,6"/>
+                        <TextBlock Text="Intensity mapping" Style="{StaticResource T.Heading}" Margin="0,14,0,6"/>
                         <TextBlock Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
                                    Text="How strongly each dimension follows the master curve. Each has its own response: low intensity means weaker, rarer, smaller effects with fewer at once — not everything multiplied by the same number."/>
-                        <c:SliderRow Label="STRENGTH" Value="{Binding MapStrength}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
-                        <c:SliderRow Label="FREQUENCY" Value="{Binding MapFrequency}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
-                        <c:SliderRow Label="COVERAGE" Value="{Binding MapCoverage}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
-                        <c:SliderRow Label="MAX SIMULTANEOUS" Value="{Binding MapMaxSimultaneous}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
-                        <c:SliderRow Label="EPISODE SEVERITY" Value="{Binding MapEpisodeSeverity}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
-                        <c:SliderRow Label="EPISODE PROBABILITY" Value="{Binding MapEpisodeProbability}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
+                        <c:SliderRow Label="Strength" Value="{Binding MapStrength}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
+                        <c:SliderRow Label="Frequency" Value="{Binding MapFrequency}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
+                        <c:SliderRow Label="Coverage" Value="{Binding MapCoverage}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
+                        <c:SliderRow Label="Max simultaneous" Value="{Binding MapMaxSimultaneous}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
+                        <c:SliderRow Label="Episode severity" Value="{Binding MapEpisodeSeverity}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
+                        <c:SliderRow Label="Episode probability" Value="{Binding MapEpisodeProbability}" Minimum="0" Maximum="100" Unit=" %" LabelWidth="160"/>
                         <TextBlock Text="{Binding PrecedenceText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" TextWrapping="Wrap" Margin="0,10,0,0"/>
                         <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Text="Audio cue events play through the audio engine when audio is enabled (Audio Studio). Effect cues use the stage path: flash guard and instance budget still apply."/>
@@ -1208,15 +1208,35 @@
     <DataTemplate DataType="{x:Type vm:EpisodeEditorViewModel}">
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="260"/>
-                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="16"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Library -->
+            <!-- This profile + library -->
+            <StackPanel VerticalAlignment="Top">
+            <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="This profile" Style="{StaticResource T.Heading}"/>
+                    <CheckBox Content="Schedule episodes automatically" IsChecked="{Binding ProfileEpisodesEnabled}" Margin="0,0,0,6"
+                              AutomationProperties.Name="Schedule episodes in this profile"
+                              ToolTip="Saved with the visual profile. Off: episodes only run from Preview, timeline events and manual triggers."/>
+                    <StackPanel IsEnabled="{Binding ProfileEpisodesEnabled}">
+                        <c:SliderRow Label="Frequency" Value="{Binding ProfileEpisodeFrequency}" Minimum="0" Maximum="3" Step="0.05" Format="0.00" Unit="/min" LabelWidth="96"
+                                     Hint="Average episodes per minute at instability 50 and master frequency 100 %."/>
+                        <c:SliderRow Label="Intensity" Value="{Binding ProfileEpisodeIntensity}" Minimum="20" Maximum="150" Unit="%" LabelWidth="96"
+                                     Hint="Strength multiplier for effects spawned by episodes (safety caps still apply)."/>
+                        <c:SliderRow Label="Complexity" Value="{Binding ProfileEpisodeComplexity}" Minimum="1" Maximum="4" Step="1" LabelWidth="96"
+                                     Hint="Highest episode complexity this profile schedules."/>
+                        <c:SliderRow Label="Recovery" Value="{Binding ProfileEpisodeRecovery}" Minimum="2" Maximum="120" Step="0.5" Format="0.0" Unit="s" LabelWidth="96"
+                                     Hint="Minimum calm time after an episode before another may start."/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding ProfileEpisodesSummary}" Style="{StaticResource T.Caption}" Margin="0,6,0,0"/>
+                </StackPanel>
+            </c:ChamferBorder>
             <c:ChamferBorder Style="{StaticResource Panel}" VerticalAlignment="Top">
                 <StackPanel>
-                    <TextBlock Text="// EPISODE LIBRARY" Style="{StaticResource T.Section}"/>
+                    <TextBlock Text="Episode library" Style="{StaticResource T.Heading}"/>
                     <ListBox ItemsSource="{Binding Episodes}" SelectedItem="{Binding Selected}" MinHeight="160" MaxHeight="360" Margin="0,0,0,8"
                              AutomationProperties.Name="Custom episodes">
                         <ListBox.ItemTemplate>
@@ -1231,18 +1251,19 @@
                     <TextBlock Text="No episodes yet. NEW creates one from a starter template." Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap"
                                Visibility="{Binding HasEpisode, Converter={StaticResource InvBoolVis}}" Margin="0,0,0,8"/>
                     <UniformGrid Columns="2">
-                        <Button Content="+ NEW" Style="{StaticResource Btn.Cyan}" Command="{Binding NewCommand}" Margin="0,0,4,4" ToolTip="New episode from the starter template (100 → 70 → 100 → 40 → 100 %)"/>
-                        <Button Content="BLANK" Command="{Binding NewBlankCommand}" Margin="0,0,0,4" ToolTip="New empty episode"/>
-                        <Button Content="DUPLICATE" Command="{Binding DuplicateCommand}" Margin="0,0,4,4"/>
-                        <Button Content="DELETE" Command="{Binding DeleteCommand}" Margin="0,0,0,4"/>
-                        <Button Content="IMPORT" Command="{Binding ImportCommand}" Margin="0,0,4,4" ToolTip="Import an episode JSON file"/>
-                        <Button Content="EXPORT" Command="{Binding ExportCommand}" Margin="0,0,0,4" ToolTip="Export the selected episode as JSON"/>
+                        <Button Content="+ New" Style="{StaticResource Btn.Cyan}" Command="{Binding NewCommand}" Margin="0,0,4,4" ToolTip="New episode from the starter template (100 → 70 → 100 → 40 → 100 %)"/>
+                        <Button Content="Blank" Command="{Binding NewBlankCommand}" Margin="0,0,0,4" ToolTip="New empty episode"/>
+                        <Button Content="Duplicate" Command="{Binding DuplicateCommand}" Margin="0,0,4,4"/>
+                        <Button Content="Delete" Command="{Binding DeleteCommand}" Margin="0,0,0,4"/>
+                        <Button Content="Import" Command="{Binding ImportCommand}" Margin="0,0,4,4" ToolTip="Import an episode JSON file"/>
+                        <Button Content="Export" Command="{Binding ExportCommand}" Margin="0,0,0,4" ToolTip="Export the selected episode as JSON"/>
                     </UniformGrid>
-                    <TextBlock Text="COPY A BUILT-IN" Style="{StaticResource T.Label}" Margin="0,10,0,4"/>
+                    <TextBlock Text="Copy a built-in" Style="{StaticResource T.Label}" Margin="0,10,0,4"/>
                     <ComboBox ItemsSource="{Binding BuiltIns}" SelectedItem="{Binding TemplateBuiltIn}" DisplayMemberPath="Label" Margin="0,0,0,4" AutomationProperties.Name="Built-in episode to copy"/>
-                    <Button Content="COPY AS EDITABLE" Command="{Binding FromBuiltInCommand}" ToolTip="Built-in episodes stay unchanged; this creates an editable copy"/>
+                    <Button Content="Copy as editable" Command="{Binding FromBuiltInCommand}" ToolTip="Built-in episodes stay unchanged; this creates an editable copy"/>
                 </StackPanel>
             </c:ChamferBorder>
+            </StackPanel>
 
             <!-- Editor -->
             <StackPanel Grid.Column="2" Visibility="{Binding HasEpisode, Converter={StaticResource BoolVis}}">
@@ -1256,10 +1277,10 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="▶ PREVIEW" Style="{StaticResource Btn.Primary}" Command="{Binding PreviewCommand}" MinWidth="110" Margin="0,0,6,0"
+                            <Button Content="▶ Preview" Style="{StaticResource Btn.Primary}" Command="{Binding PreviewCommand}" MinWidth="110" Margin="0,0,6,0"
                                     ToolTip="Run this episode on screen now (Ctrl+P). Starts effects if they are off." AutomationProperties.Name="Preview episode"/>
-                            <Button Content="■ STABILISE" Command="{Binding StopPreviewCommand}" MinWidth="110" Margin="0,0,10,0" ToolTip="End the running episode now; effects keep running"/>
-                            <CheckBox Content="LOOP PREVIEW" IsChecked="{Binding LoopPreview}" VerticalAlignment="Center"
+                            <Button Content="■ Stabilise" Command="{Binding StopPreviewCommand}" MinWidth="110" Margin="0,0,10,0" ToolTip="End the running episode now; effects keep running"/>
+                            <CheckBox Content="Loop preview" IsChecked="{Binding LoopPreview}" VerticalAlignment="Center"
                                       ToolTip="Re-run the episode after each run and its recovery period (stops when you leave this page)"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center">
@@ -1279,28 +1300,28 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="// EPISODE" Style="{StaticResource T.Section}"/>
+                            <TextBlock Text="Episode" Style="{StaticResource T.Heading}"/>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="120"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="NAME" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                                <TextBlock Text="Name" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
                                 <TextBox Grid.Column="1" Text="{Binding EpName, UpdateSourceTrigger=LostFocus}" MaxLength="40" Margin="8,0,0,0" AutomationProperties.Name="Episode name"/>
                             </Grid>
-                            <c:SliderRow Label="LENGTH" Value="{Binding EpLength}" Minimum="1" Maximum="120" Step="0.5" Format="0.0" Unit=" s" LabelWidth="120"
+                            <c:SliderRow Label="Length" Value="{Binding EpLength}" Minimum="1" Maximum="120" Step="0.5" Format="0.0" Unit=" s" LabelWidth="120"
                                          Hint="Shortening moves later items onto the new end; nothing is deleted."/>
-                            <c:SliderRow Label="RECOVERY" Value="{Binding EpRecovery}" Minimum="2" Maximum="60" Step="0.5" Format="0.0" Unit=" s" LabelWidth="120"
+                            <c:SliderRow Label="Recovery" Value="{Binding EpRecovery}" Minimum="2" Maximum="60" Step="0.5" Format="0.0" Unit=" s" LabelWidth="120"
                                          Hint="Calm period after the episode (±20 % per run)."/>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="// SCHEDULING" Style="{StaticResource T.Section}"/>
+                            <TextBlock Text="Scheduling" Style="{StaticResource T.Heading}"/>
                             <CheckBox Content="Include in random episode scheduling" IsChecked="{Binding EpScheduled}" Margin="0,0,0,6"
                                       ToolTip="Off: runs only from PREVIEW, Timeline Studio events or manual triggers."/>
-                            <c:SliderRow Label="COMPLEXITY" Value="{Binding EpComplexity}" Minimum="1" Maximum="4" Step="1" Format="0" LabelWidth="130"
+                            <c:SliderRow Label="Complexity" Value="{Binding EpComplexity}" Minimum="1" Maximum="4" Step="1" Format="0" LabelWidth="130"
                                          Hint="Profiles only schedule episodes up to their maximum complexity."/>
-                            <c:SliderRow Label="MIN INSTABILITY" Value="{Binding EpMinInstability}" Minimum="0" Maximum="100" Format="0" LabelWidth="130"/>
-                            <c:SliderRow Label="WEIGHT" Value="{Binding EpWeight}" Minimum="10" Maximum="300" Step="5" Format="0" Unit=" %" LabelWidth="130"
+                            <c:SliderRow Label="Min instability" Value="{Binding EpMinInstability}" Minimum="0" Maximum="100" Format="0" LabelWidth="130"/>
+                            <c:SliderRow Label="Weight" Value="{Binding EpWeight}" Minimum="10" Maximum="300" Step="5" Format="0" Unit=" %" LabelWidth="130"
                                          Hint="How often this episode is picked compared with others."/>
                         </StackPanel>
                     </Grid>
@@ -1312,18 +1333,18 @@
                         <ComboBox ItemsSource="{Binding TrackKinds}" SelectedItem="{Binding NewTrackKind}" DisplayMemberPath="Label" Width="230" Margin="0,0,6,6" AutomationProperties.Name="New lane type"/>
                         <ComboBox ItemsSource="{Binding EffectOptions}" SelectedItem="{Binding NewTrackEffect}" DisplayMemberPath="Label" Width="220" Margin="0,0,6,6"
                                   Visibility="{Binding NeedsEffect, Converter={StaticResource BoolVis}}" AutomationProperties.Name="Effect for the lane"/>
-                        <Button Content="+ ADD LANE" Style="{StaticResource Btn.Cyan}" Command="{Binding AddTrackCommand}" Margin="0,0,6,6"/>
-                        <Button Content="REMOVE LANE" Command="{Binding RemoveTrackCommand}" Margin="0,0,16,6"/>
-                        <Button Content="UNDO" Command="{Binding UndoCommand}" Margin="0,0,6,6" ToolTip="Ctrl+Z"/>
-                        <Button Content="REDO" Command="{Binding RedoCommand}" Margin="0,0,16,6" ToolTip="Ctrl+Y"/>
-                        <Button Content="COPY" Command="{Binding CopyCommand}" Margin="0,0,6,6"/>
-                        <Button Content="PASTE" Command="{Binding PasteCommand}" Margin="0,0,6,6"/>
-                        <Button Content="DUPLICATE" Command="{Binding DuplicateSectionCommand}" Margin="0,0,6,6" ToolTip="Ctrl+D — repeat the selected keyframes right after them"/>
-                        <Button Content="DELETE" Command="{Binding DeleteSelectionCommand}" Margin="0,0,16,6"/>
+                        <Button Content="+ Add lane" Style="{StaticResource Btn.Cyan}" Command="{Binding AddTrackCommand}" Margin="0,0,6,6"/>
+                        <Button Content="Remove lane" Command="{Binding RemoveTrackCommand}" Margin="0,0,16,6"/>
+                        <Button Content="Undo" Command="{Binding UndoCommand}" Margin="0,0,6,6" ToolTip="Ctrl+Z"/>
+                        <Button Content="Redo" Command="{Binding RedoCommand}" Margin="0,0,16,6" ToolTip="Ctrl+Y"/>
+                        <Button Content="Copy" Command="{Binding CopyCommand}" Margin="0,0,6,6"/>
+                        <Button Content="Paste" Command="{Binding PasteCommand}" Margin="0,0,6,6"/>
+                        <Button Content="Duplicate" Command="{Binding DuplicateSectionCommand}" Margin="0,0,6,6" ToolTip="Ctrl+D — repeat the selected keyframes right after them"/>
+                        <Button Content="Delete" Command="{Binding DeleteSelectionCommand}" Margin="0,0,16,6"/>
                         <Button Content="−" Command="{Binding ZoomOutCommand}" MinWidth="34" Margin="0,0,4,6" AutomationProperties.Name="Zoom out"/>
                         <Button Content="+" Command="{Binding ZoomInCommand}" MinWidth="34" Margin="0,0,4,6" AutomationProperties.Name="Zoom in"/>
-                        <Button Content="FIT" Command="{Binding FitCommand}" Margin="0,0,10,6"/>
-                        <TextBlock Text="SNAP" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                        <Button Content="Fit" Command="{Binding FitCommand}" Margin="0,0,10,6"/>
+                        <TextBlock Text="Snap" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="0,0,6,6"/>
                         <ComboBox ItemsSource="{Binding SnapOptions}" SelectedItem="{Binding SnapSeconds}" Width="70" Margin="0,0,4,6" ItemStringFormat="0.## s" AutomationProperties.Name="Snap grid seconds"/>
                     </WrapPanel>
                 </c:ChamferBorder>
@@ -1340,33 +1361,33 @@
                 <!-- Inspector -->
                 <c:ChamferBorder Style="{StaticResource Panel}">
                     <StackPanel>
-                        <TextBlock Text="// INSPECTOR" Style="{StaticResource T.Section}"/>
+                        <TextBlock Text="Inspector" Style="{StaticResource T.Heading}"/>
                         <TextBlock Text="{Binding SelectionText}" Style="{StaticResource T.Readout}" FontSize="16" Margin="0,0,0,8"/>
                         <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolVis}}">
-                            <c:SliderRow Label="TIME" Value="{Binding SelTime}" Minimum="0" Maximum="{Binding EpLength}" Step="0.05" Format="0.00" Unit=" s" LabelWidth="130"/>
+                            <c:SliderRow Label="Time" Value="{Binding SelTime}" Minimum="0" Maximum="{Binding EpLength}" Step="0.05" Format="0.00" Unit=" s" LabelWidth="130"/>
                         </StackPanel>
                         <StackPanel Visibility="{Binding HasKey, Converter={StaticResource BoolVis}}">
-                            <c:SliderRow Label="VALUE" Value="{Binding SelValue}" Minimum="0" Maximum="100" Step="0.5" Format="0.#" Unit=" %" LabelWidth="130"
+                            <c:SliderRow Label="Value" Value="{Binding SelValue}" Minimum="0" Maximum="100" Step="0.5" Format="0.#" Unit=" %" LabelWidth="130"
                                          Hint="Master: scales every cue's strength when it fires. Automation: scales this effect's cues."/>
                             <Grid Margin="0,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="130"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="TRANSITION" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                                <TextBlock Text="Transition" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
                                 <ComboBox Grid.Column="1" ItemsSource="{Binding InterpolationModes}" SelectedItem="{Binding SelInterpolation}" Width="180" HorizontalAlignment="Left" Margin="8,0,0,0"
                                           AutomationProperties.Name="Transition to the next keyframe"/>
                             </Grid>
                         </StackPanel>
                         <StackPanel Visibility="{Binding HasDuration, Converter={StaticResource BoolVis}}">
-                            <c:SliderRow Label="DURATION" Value="{Binding SelDuration}" Minimum="0" Maximum="20" Step="0.1" Format="0.0" Unit=" s" LabelWidth="130" Hint="{Binding DurationHint}"/>
+                            <c:SliderRow Label="Duration" Value="{Binding SelDuration}" Minimum="0" Maximum="20" Step="0.1" Format="0.0" Unit=" s" LabelWidth="130" Hint="{Binding DurationHint}"/>
                         </StackPanel>
                         <StackPanel Visibility="{Binding IsCue, Converter={StaticResource BoolVis}}">
-                            <c:SliderRow Label="STRENGTH" Value="{Binding SelStrength}" Minimum="10" Maximum="150" Step="5" Format="0" Unit=" %" LabelWidth="130"
+                            <c:SliderRow Label="Strength" Value="{Binding SelStrength}" Minimum="10" Maximum="150" Step="5" Format="0" Unit=" %" LabelWidth="130"
                                          Hint="Multiplied by the master keyframes, this effect's automation and the profile's episode intensity."/>
-                            <c:SliderRow Label="COUNT" Value="{Binding SelCount}" Minimum="1" Maximum="6" Step="1" Format="0" LabelWidth="130" Hint="Instances spawned (±1 per run when above 1)."/>
-                            <c:SliderRow Label="CHANCE" Value="{Binding SelChance}" Minimum="0" Maximum="100" Step="5" Format="0" Unit=" %" LabelWidth="130" Hint="Probability the cue fires in a run."/>
-                            <c:SliderRow Label="JITTER" Value="{Binding SelJitter}" Minimum="0" Maximum="2" Step="0.05" Format="0.00" Unit=" s" LabelWidth="130" Hint="Random timing offset per run."/>
+                            <c:SliderRow Label="Count" Value="{Binding SelCount}" Minimum="1" Maximum="6" Step="1" Format="0" LabelWidth="130" Hint="Instances spawned (±1 per run when above 1)."/>
+                            <c:SliderRow Label="Chance" Value="{Binding SelChance}" Minimum="0" Maximum="100" Step="5" Format="0" Unit=" %" LabelWidth="130" Hint="Probability the cue fires in a run."/>
+                            <c:SliderRow Label="Jitter" Value="{Binding SelJitter}" Minimum="0" Maximum="2" Step="0.05" Format="0.00" Unit=" s" LabelWidth="130" Hint="Random timing offset per run."/>
                             <CheckBox Content="Spawn on every display" IsChecked="{Binding SelAllDisplays}" Margin="0,4,0,6"/>
                             <Grid Margin="0,4">
                                 <Grid.ColumnDefinitions>
@@ -1374,11 +1395,11 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="ALTERNATIVE" Style="{StaticResource T.Label}" VerticalAlignment="Center"
+                                <TextBlock Text="Alternative" Style="{StaticResource T.Label}" VerticalAlignment="Center"
                                            ToolTip="Each run picks this lane's effect or the alternative at random."/>
                                 <ComboBox Grid.Column="1" ItemsSource="{Binding EffectOptions}" SelectedItem="{Binding SelAlternative}" DisplayMemberPath="Label" Margin="8,0,6,0"
                                           AutomationProperties.Name="Alternative effect"/>
-                                <Button Grid.Column="2" Content="NONE" Command="{Binding ClearAlternativeCommand}"/>
+                                <Button Grid.Column="2" Content="None" Command="{Binding ClearAlternativeCommand}"/>
                             </Grid>
                         </StackPanel>
                         <Grid Margin="0,6" Visibility="{Binding HasAudioTarget, Converter={StaticResource BoolVis}}">
@@ -1386,7 +1407,7 @@
                                 <ColumnDefinition Width="130"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="AUDIO CUE" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Audio cue" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
                             <ComboBox Grid.Column="1" ItemsSource="{Binding AudioCues}" SelectedItem="{Binding SelAudio}" DisplayMemberPath="Label" Width="280" HorizontalAlignment="Left" Margin="8,0,0,0"
                                       AutomationProperties.Name="Audio cue"/>
                         </Grid>
@@ -1400,10 +1421,10 @@
 
     <!-- ===================================================== DISPLAYS / APPEARANCE -->
     <DataTemplate DataType="{x:Type vm:DisplaysViewModel}">
-        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+        <StackPanel MaxWidth="1100" HorizontalAlignment="Left">
             <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="// WINDOW AWARENESS" Style="{StaticResource T.Section}"/>
+                    <TextBlock Text="Window awareness" Style="{StaticResource T.Heading}"/>
                     <CheckBox Content="Attach effects to windows and detect borderless-fullscreen apps (game mode)" IsChecked="{Binding TrackWindows}" Margin="0,2,0,6"/>
                     <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap"
                                Text="Reads only the position and size of visible top-level windows, about four times a second while effects run — never titles, contents, input or memory. When a captionless window covers a whole display (typical borderless game), window effects cover that display instead. Exclusive-fullscreen and protected apps may hide overlays; the overlay then pauses rather than trying to work around it."/>
@@ -1412,8 +1433,8 @@
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
                     <Grid>
-                        <TextBlock Text="// DISPLAYS RECEIVING EFFECTS" Style="{StaticResource T.Section}"/>
-                        <Button Content="REFRESH" Style="{StaticResource Btn.Ghost}" HorizontalAlignment="Right" Command="{Binding RefreshMonitorsCommand}" Margin="0,-6,0,0"/>
+                        <TextBlock Text="Displays receiving effects" Style="{StaticResource T.Heading}"/>
+                        <Button Content="Refresh" Style="{StaticResource Btn.Ghost}" HorizontalAlignment="Right" Command="{Binding RefreshMonitorsCommand}" Margin="0,-6,0,0"/>
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Monitors}">
                         <ItemsControl.ItemTemplate>
@@ -1435,33 +1456,14 @@
                     <TextBlock Style="{StaticResource T.Body}" Margin="0,8,0,0" Text="Each enabled display gets its own transparent, click-through overlay window sized in physical pixels (per-monitor DPI aware). Display changes are picked up automatically while effects run."/>
                 </StackPanel>
             </c:ChamferBorder>
-            <c:ChamferBorder Style="{StaticResource Panel}">
-                <StackPanel>
-                    <TextBlock Text="// COLOUR LANGUAGE" Style="{StaticResource T.Section}"/>
-                    <TextBlock Style="{StaticResource T.Body}" Text="Apply a palette to the primary and secondary colours of every effect. Fine-tune individual effects in the Effects Library." Margin="0,0,0,10"/>
-                    <ItemsControl ItemsSource="{Binding Palettes}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Margin="0,0,8,8" Padding="10,8" Command="{Binding DataContext.ApplyPaletteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Border Width="14" Height="14" Background="{Binding Primary}"/>
-                                        <Border Width="14" Height="14" Background="{Binding Secondary}" Margin="2,0,10,0"/>
-                                        <TextBlock Text="{Binding Name}"/>
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="{Binding Status}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
-                    <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextFaint}" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Text="HUD visibility, particle density and window-targeting preferences arrive with the HUD (Phase 3) and window-aware (Phase 4) effects."/>
-                </StackPanel>
+            <c:ChamferBorder Style="{StaticResource Banner.Info}" Margin="0,0,0,14">
+                <TextBlock Style="{StaticResource T.Caption}" Foreground="{StaticResource B.TextMuted}"
+                           Text="Colour palettes for every effect are in Effects › Colour palette. Game mode rules (Advanced Mode) follow below."/>
             </c:ChamferBorder>
+            <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                <TextBlock Text="Game mode" Style="{StaticResource T.Heading}" FontSize="19" Margin="0,4,0,10"/>
+                <ContentControl Content="{Binding Gaming}" Focusable="False"/>
+            </StackPanel>
         </StackPanel>
     </DataTemplate>
 
@@ -1476,11 +1478,11 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="◆ ENGAGE" Style="{StaticResource Btn.Cyan}" Command="{Binding EngageCommand}" MinWidth="120" Margin="0,0,6,0"
+                        <Button Content="◆ Engage" Style="{StaticResource Btn.Cyan}" Command="{Binding EngageCommand}" MinWidth="120" Margin="0,0,6,0"
                                 ToolTip="Same as the hotkey: engages if charged (cooldown applies) and starts the overlay." AutomationProperties.Name="Engage Sandevistan"/>
-                        <Button Content="END NOW" Command="{Binding EndNowCommand}" MinWidth="100" Margin="0,0,6,0" AutomationProperties.Name="End Sandevistan"/>
+                        <Button Content="End now" Command="{Binding EndNowCommand}" MinWidth="100" Margin="0,0,6,0" AutomationProperties.Name="End Sandevistan"/>
                         <Button Content="{Binding AudioPreviewLabel}" Command="{Binding PreviewAudioCommand}" Margin="0,0,6,6"/>
-                        <Button Content="PREVIEW VISUAL" Style="{StaticResource Btn.Ghost}" Command="{Binding PreviewVisualCommand}"
+                        <Button Content="Preview visual" Style="{StaticResource Btn.Ghost}" Command="{Binding PreviewVisualCommand}"
                                 ToolTip="Plays the visual once on the preview display without starting a session or a cooldown."/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Margin="22,0,12,0" VerticalAlignment="Center">
@@ -1492,9 +1494,9 @@
                                    Visibility="{Binding SourceText, Converter={StaticResource StrVis}}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" MinWidth="170" VerticalAlignment="Center">
-                        <TextBlock Text="TIME-DILATION LEVEL" Style="{StaticResource T.Section}" Margin="0"/>
+                        <TextBlock Text="Time-dilation level" Style="{StaticResource T.Section}" Margin="0"/>
                         <c:SegmentMeter Value="{Binding LevelValue}" Height="10" Margin="0,6,0,6"/>
-                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}"><Run Text="HOTKEY "/><Run Text="{Binding HotkeyText, Mode=OneWay}" Foreground="{StaticResource B.Cyan}"/></TextBlock>
+                        <TextBlock Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}"><Run Text="Hotkey "/><Run Text="{Binding HotkeyText, Mode=OneWay}" Foreground="{StaticResource B.Cyan}"/></TextBlock>
                     </StackPanel>
                 </Grid>
             </c:ChamferBorder>
@@ -1509,40 +1511,40 @@
                     <ColumnDefinition Width="360"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="// TIMING &amp; LOOK (SAVED WITH THE PROFILE)" Style="{StaticResource T.Section}" Margin="2,0,0,6"/>
+                    <TextBlock Text="Timing &amp; look (saved with the profile)" Style="{StaticResource T.Heading}" Margin="2,0,0,6"/>
                     <ContentControl Content="{Binding Card}" Focusable="False"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
                 <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="// ACTIVATION (SAVED WITH THE PROFILE)" Style="{StaticResource T.Section}"/>
+                        <TextBlock Text="Activation (saved with the profile)" Style="{StaticResource T.Heading}"/>
                         <CheckBox Content="Sandevistan on" IsChecked="{Binding SandevistanOn}" Margin="0,0,0,6" AutomationProperties.Name="Sandevistan on"
                                   ToolTip="The Sandevistan effect card's switch. Off = nothing engages it."/>
                         <CheckBox Content="Automatic activation" IsChecked="{Binding AutoEnabled}" Margin="0,0,0,6" AutomationProperties.Name="Automatic activation"
                                   ToolTip="Lets the scheduler engage it during a running session (manual engage keeps working: HYBRID)."/>
-                        <TextBlock Text="FREQUENCY" Style="{StaticResource T.Label}" Margin="0,4,0,2"/>
+                        <TextBlock Text="Frequency" Style="{StaticResource T.Label}" Margin="0,4,0,2"/>
                         <ComboBox ItemsSource="{Binding Frequencies}" SelectedItem="{Binding Frequency}" DisplayMemberPath="Label" HorizontalAlignment="Left" MinWidth="200"
                                   AutomationProperties.Name="Automatic frequency"/>
                         <TextBlock Text="{Binding AutoStatusText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Cyan}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                         <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}" Margin="0,10,0,0">
-                            <TextBlock Text="ACTIVATION MODE" Style="{StaticResource T.Label}" Margin="0,0,0,2"/>
+                            <TextBlock Text="Activation mode" Style="{StaticResource T.Label}" Margin="0,0,0,2"/>
                             <ComboBox ItemsSource="{Binding ActivationModes}" SelectedItem="{Binding ActivationMode}" DisplayMemberPath="Label" HorizontalAlignment="Left" MinWidth="200"
                                       AutomationProperties.Name="Activation mode"/>
                             <TextBlock Text="{Binding ModeDescription}" Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,8"/>
-                            <c:SliderRow Label="MIN GAP" Value="{Binding MinCooldown}" Minimum="10" Maximum="900" Step="5" Unit=" s" LabelWidth="120"
+                            <c:SliderRow Label="Min gap" Value="{Binding MinCooldown}" Minimum="10" Maximum="900" Step="5" Unit=" s" LabelWidth="120"
                                          Hint="Shortest time between two automatic engagements (any engagement restarts it)."/>
-                            <c:SliderRow Label="MAX GAP" Value="{Binding MaxCooldown}" Minimum="10" Maximum="1800" Step="5" Unit=" s" LabelWidth="120"
+                            <c:SliderRow Label="Max gap" Value="{Binding MaxCooldown}" Minimum="10" Maximum="1800" Step="5" Unit=" s" LabelWidth="120"
                                          Hint="Longest planned gap at NORMAL frequency; RARE doubles it, FREQUENT halves it (never below the minimum)."/>
-                            <c:SliderRow Label="PROBABILITY" Value="{Binding Probability}" Minimum="5" Maximum="100" Unit=" %" LabelWidth="120"
+                            <c:SliderRow Label="Probability" Value="{Binding Probability}" Minimum="5" Maximum="100" Unit=" %" LabelWidth="120"
                                          Hint="Chance a planned attempt actually engages; a failed roll retries a little later."/>
-                            <c:SliderRow Label="DURATION" Value="{Binding AutoDuration}" Minimum="1" Maximum="30" Step="0.5" Format="0.0" Unit=" s" LabelWidth="120"
+                            <c:SliderRow Label="Duration" Value="{Binding AutoDuration}" Minimum="1" Maximum="30" Step="0.5" Format="0.0" Unit=" s" LabelWidth="120"
                                          Hint="Engaged time of an automatic activation (never longer than the card's own duration)."/>
-                            <c:SliderRow Label="PER SESSION" Value="{Binding MaxPerSession}" Minimum="0" Maximum="100" LabelWidth="120"
+                            <c:SliderRow Label="Per session" Value="{Binding MaxPerSession}" Minimum="0" Maximum="100" LabelWidth="120"
                                          Hint="Automatic engagements per session; 0 = no limit."/>
                             <CheckBox Content="Allow during episodes and director events" IsChecked="{Binding DuringEpisodes}" Margin="0,6,0,4"/>
                             <CheckBox Content="Allow while a custom intensity timeline plays" IsChecked="{Binding DuringTimelines}" Margin="0,0,0,6"/>
                             <StackPanel Visibility="{Binding IsCustomFrequency, Converter={StaticResource BoolVis}}">
-                                <TextBlock Text="RATE PER INTENSITY BAND (CUSTOM)" Style="{StaticResource T.Label}" Margin="0,4,0,2"/>
+                                <TextBlock Text="Rate per intensity band (custom)" Style="{StaticResource T.Label}" Margin="0,4,0,2"/>
                                 <c:SliderRow Label="0–20 %" Value="{Binding Weight1}" Minimum="0" Maximum="200" Unit=" %" LabelWidth="120" Hint="0 = never at this intensity."/>
                                 <c:SliderRow Label="&gt;20–40 %" Value="{Binding Weight2}" Minimum="0" Maximum="200" Unit=" %" LabelWidth="120"/>
                                 <c:SliderRow Label="&gt;40–60 %" Value="{Binding Weight3}" Minimum="0" Maximum="200" Unit=" %" LabelWidth="120"/>
@@ -1550,7 +1552,7 @@
                                 <c:SliderRow Label="&gt;80–100 %" Value="{Binding Weight5}" Minimum="0" Maximum="200" Unit=" %" LabelWidth="120"/>
                             </StackPanel>
                         </StackPanel>
-                        <Button Content="TEST ACTIVATION" Command="{Binding TestActivationCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                        <Button Content="Test activation" Command="{Binding TestActivationCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"
                                 ToolTip="Engages once through the full lifecycle — visual, sound cue, music time dilation and recovery — whatever the mode (cooldown applies)."/>
                         <TextBlock Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
                                    Text="Automatic activations only happen while effects run (never paused or stopped), never restart a running engagement, and give way to timeline keyframes and episodes."/>
@@ -1558,11 +1560,11 @@
                 </c:ChamferBorder>
                 <c:ChamferBorder Style="{StaticResource Panel}" VerticalAlignment="Top">
                     <StackPanel>
-                        <TextBlock Text="// ACTIVATION HOTKEY" Style="{StaticResource T.Section}"/>
+                        <TextBlock Text="Activation hotkey" Style="{StaticResource T.Heading}"/>
                         <CheckBox Content="Global hotkey enabled" IsChecked="{Binding HotkeyEnabled}" Margin="0,0,0,8"
                                   ToolTip="Engaging from this page and the tray works either way."/>
                         <c:HotkeyBox Hotkey="{Binding CandidateHotkey}" Margin="0,0,0,6" AutomationProperties.Name="Sandevistan hotkey"/>
-                        <Button Content="APPLY HOTKEY" Command="{Binding ApplyHotkeyCommand}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                        <Button Content="Apply hotkey" Command="{Binding ApplyHotkeyCommand}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
                         <CheckBox Content="Pressing the hotkey while engaged ends it early" IsChecked="{Binding ToggleEndsEarly}"/>
                         <TextBlock Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"
                                    Text="Never the emergency-stop or pause combination; those always win. Emergency stop ends the Sandevistan instantly. Pausing the app holds it with its remaining time."/>
@@ -1589,7 +1591,7 @@
                         <TextBlock Text="{Binding DetectionText}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.Cyan}" Margin="0,4,0,0"/>
                         <TextBlock Text="{Binding OverlayText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Amber}" Visibility="{Binding OverlayText, Converter={StaticResource StrVis}}"/>
                     </StackPanel>
-                    <Button Grid.Column="1" Content="APPLY RECOMMENDED" Style="{StaticResource Btn.Cyan}" Command="{Binding ApplyRecommendedCommand}" VerticalAlignment="Center"
+                    <Button Grid.Column="1" Content="Apply recommended" Style="{StaticResource Btn.Cyan}" Command="{Binding ApplyRecommendedCommand}" VerticalAlignment="Center"
                             ToolTip="60 % intensity, 50 % frequency, no screen-wide effects, 30 FPS overlay, quiet audio"/>
                 </Grid>
             </c:ChamferBorder>
@@ -1597,16 +1599,16 @@
                        Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="// AUTO-SWITCH RULES" Style="{StaticResource T.Section}"/>
+                    <TextBlock Text="Auto-switch rules" Style="{StaticResource T.Heading}"/>
                     <CheckBox Content="Apply these rules while a borderless-fullscreen app has focus" IsChecked="{Binding AutoSwitch}" Margin="0,0,0,10"/>
                     <StackPanel IsEnabled="{Binding AutoSwitch}">
-                        <c:SliderRow Label="INTENSITY" Value="{Binding IntensityScale}" Minimum="10" Maximum="100" Step="5" Unit=" %" LabelWidth="190"
+                        <c:SliderRow Label="Intensity" Value="{Binding IntensityScale}" Minimum="10" Maximum="100" Step="5" Unit=" %" LabelWidth="190"
                                      Hint="Multiplies the profile's (or timeline's) master intensity while gaming."/>
-                        <c:SliderRow Label="FREQUENCY" Value="{Binding FrequencyScale}" Minimum="10" Maximum="100" Step="5" Unit=" %" LabelWidth="190"
+                        <c:SliderRow Label="Frequency" Value="{Binding FrequencyScale}" Minimum="10" Maximum="100" Step="5" Unit=" %" LabelWidth="190"
                                      Hint="Multiplies how often effects start while gaming."/>
                         <CheckBox Content="Suppress screen-wide effects (the manual Sandevistan is exempt)" IsChecked="{Binding BlockScreenWide}" Margin="0,8,0,6"/>
                         <CheckBox Content="Override the overlay frame-rate cap" IsChecked="{Binding OverrideFps}" Margin="0,4,0,4"/>
-                        <c:SliderRow Label="GAMING FPS CAP" Value="{Binding GamingFps}" Minimum="15" Maximum="144" LabelWidth="190" IsEnabled="{Binding OverrideFps}"
+                        <c:SliderRow Label="Gaming FPS cap" Value="{Binding GamingFps}" Minimum="15" Maximum="144" LabelWidth="190" IsEnabled="{Binding OverrideFps}"
                                      Hint="Lower = less GPU time taken from the game. The overlay never renders when nothing is visible."/>
                         <CheckBox Content="Force audio quiet mode (−12 dB, fewer voices)" IsChecked="{Binding QuietAudio}" Margin="0,8,0,0"/>
                     </StackPanel>
@@ -1614,8 +1616,7 @@
             </c:ChamferBorder>
             <c:ChamferBorder Style="{StaticResource Panel}">
                 <StackPanel>
-                    <TextBlock Text="// DETECTION &amp; COMPATIBILITY" Style="{StaticResource T.Section}"/>
-                    <CheckBox Content="Track window positions (bounds only) — required to detect borderless-fullscreen apps" IsChecked="{Binding TrackWindows}" Margin="0,0,0,6"/>
+                    <TextBlock Text="Detection &amp; compatibility" Style="{StaticResource T.Heading}"/>
                     <CheckBox Content="Pause the overlay completely while an exclusive-fullscreen app or presentation mode is active" IsChecked="{Binding YieldToExclusive}"/>
                     <TextBlock Style="{StaticResource T.Body}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"
                                Text="The overlay is a click-through, non-activating window: mouse and keyboard always reach the game. Some games with anti-cheat or exclusive fullscreen may hide overlays; nothing is injected to get around that. Not yet verified against real games."/>
@@ -1629,24 +1630,24 @@
         <StackPanel MaxWidth="980" HorizontalAlignment="Left">
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="// VISUAL QUALITY" Style="{StaticResource T.Section}"/>
+                    <TextBlock Text="Visual quality" Style="{StaticResource T.Heading}"/>
                     <TextBlock Style="{StaticResource T.Body}" Margin="0,0,0,10" TextWrapping="Wrap"
                                Text="Quality controls how sharply effects are rendered (resolution, anti-aliasing, grain, dithering, fragment and afterimage detail). It never changes intensity: strength, frequency, coverage and the number of simultaneous effects come from the profile. CYBERPSYCHO at 100 % intensity runs at any quality."/>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock Text="TIER" Style="{StaticResource T.Label}" Width="190" VerticalAlignment="Center"/>
-                        <Button Content="PERFORMANCE" Command="{Binding SetQualityCommand}" CommandParameter="15" Margin="0,0,6,0" MinWidth="54" AutomationProperties.Name="Quality tier Performance"/>
-                        <Button Content="BALANCED" Command="{Binding SetQualityCommand}" CommandParameter="40" Margin="0,0,6,0" MinWidth="54" AutomationProperties.Name="Quality tier Balanced"/>
-                        <Button Content="HIGH" Command="{Binding SetQualityCommand}" CommandParameter="65" Margin="0,0,6,0" MinWidth="54" AutomationProperties.Name="Quality tier High"/>
-                        <Button Content="ULTRA" Command="{Binding SetQualityCommand}" CommandParameter="85" Margin="0,0,6,0" MinWidth="54" AutomationProperties.Name="Quality tier Ultra"/>
-                        <Button Content="CINEMATIC" Command="{Binding SetQualityCommand}" CommandParameter="100" MinWidth="54" AutomationProperties.Name="Quality tier Cinematic"/>
+                        <TextBlock Text="Tier" Style="{StaticResource T.Label}" Width="190" VerticalAlignment="Center"/>
+                        <Button Content="Performance" Command="{Binding SetQualityCommand}" CommandParameter="15" Margin="0,0,6,0" MinWidth="54" AutomationProperties.Name="Quality tier Performance"/>
+                        <Button Content="Balanced" Command="{Binding SetQualityCommand}" CommandParameter="40" Margin="0,0,6,0" MinWidth="54" AutomationProperties.Name="Quality tier Balanced"/>
+                        <Button Content="High" Command="{Binding SetQualityCommand}" CommandParameter="65" Margin="0,0,6,0" MinWidth="54" AutomationProperties.Name="Quality tier High"/>
+                        <Button Content="Ultra" Command="{Binding SetQualityCommand}" CommandParameter="85" Margin="0,0,6,0" MinWidth="54" AutomationProperties.Name="Quality tier Ultra"/>
+                        <Button Content="Cinematic" Command="{Binding SetQualityCommand}" CommandParameter="100" MinWidth="54" AutomationProperties.Name="Quality tier Cinematic"/>
                     </StackPanel>
-                    <c:SliderRow Label="VISUAL QUALITY" Value="{Binding VisualQuality}" Minimum="0" Maximum="100" Unit="%" LabelWidth="190" AutomationProperties.Name="Visual quality"
+                    <c:SliderRow Label="Visual quality" Value="{Binding VisualQuality}" Minimum="0" Maximum="100" Unit="%" LabelWidth="190" AutomationProperties.Name="Visual quality"
                                  Hint="0–24 PERFORMANCE · 25–49 BALANCED · 50–74 HIGH · 75–94 ULTRA · 95–100 CINEMATIC"/>
                     <StackPanel Orientation="Horizontal" Margin="190,4,0,0">
                         <TextBlock Text="{Binding TierText}" Style="{StaticResource T.Readout}" Margin="0,0,14,0" VerticalAlignment="Center"/>
                         <TextBlock Text="{Binding ResolvedText}" Style="{StaticResource T.Mono}" Foreground="{StaticResource B.TextMuted}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="640"/>
                     </StackPanel>
-                    <TextBlock Text="// RESOLVED RENDERING" Style="{StaticResource T.Section}" Margin="0,16,0,6"/>
+                    <TextBlock Text="Resolved rendering" Style="{StaticResource T.Heading}" Margin="0,16,0,6"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="190"/>
@@ -1655,40 +1656,40 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="RESOLUTION" Style="{StaticResource T.Label}" Margin="0,4"/>
+                        <TextBlock Text="Resolution" Style="{StaticResource T.Label}" Margin="0,4"/>
                         <c:SegmentMeter Grid.Column="1" Value="{Binding MeterResolution}" Height="8" Margin="8,6,0,6" ToolTip="Back-buffer scale (native from BALANCED up)"/>
-                        <TextBlock Grid.Row="1" Text="EDGE SAMPLING" Style="{StaticResource T.Label}" Margin="0,4"/>
+                        <TextBlock Grid.Row="1" Text="Edge sampling" Style="{StaticResource T.Label}" Margin="0,4"/>
                         <c:SegmentMeter Grid.Row="1" Grid.Column="1" Value="{Binding MeterAa}" Height="8" Margin="8,6,0,6" ToolTip="1, 4 or 8 supersampling taps on hard-edged patterns"/>
-                        <TextBlock Grid.Row="2" Text="GRAIN FIDELITY" Style="{StaticResource T.Label}" Margin="0,4"/>
+                        <TextBlock Grid.Row="2" Text="Grain fidelity" Style="{StaticResource T.Label}" Margin="0,4"/>
                         <c:SegmentMeter Grid.Row="2" Grid.Column="1" Value="{Binding MeterGrain}" Height="8" Margin="8,6,0,6"/>
-                        <TextBlock Grid.Row="3" Text="GEOMETRIC DETAIL" Style="{StaticResource T.Label}" Margin="0,4"/>
+                        <TextBlock Grid.Row="3" Text="Geometric detail" Style="{StaticResource T.Label}" Margin="0,4"/>
                         <c:SegmentMeter Grid.Row="3" Grid.Column="1" Value="{Binding MeterDetail}" Height="8" Margin="8,6,0,6" ToolTip="Fragments, shards, slices, particles per effect"/>
-                        <TextBlock Grid.Row="4" Text="TEMPORAL DETAIL" Style="{StaticResource T.Label}" Margin="0,4"/>
+                        <TextBlock Grid.Row="4" Text="Temporal detail" Style="{StaticResource T.Label}" Margin="0,4"/>
                         <c:SegmentMeter Grid.Row="4" Grid.Column="1" Value="{Binding MeterTemporal}" Height="8" Margin="8,6,0,6" ToolTip="Afterimage / echo / trail samples"/>
                     </Grid>
                     <TextBlock Text="{Binding FineLayersText}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.Cyan}" Margin="0,8,0,0"/>
                     <TextBlock Text="{Binding LiveQuality}" Style="{StaticResource T.Mono}" FontSize="10" Foreground="{StaticResource B.TextMuted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     <CheckBox Content="Adaptive quality — when frames get expensive, lower sampling, then resolution, temporal and particle detail; effect density only as a last resort" IsChecked="{Binding AutoQuality}" Margin="0,12,0,0"/>
-                    <Expander Header="ADVANCED GRAPHICS" Margin="0,12,0,0" Foreground="{StaticResource B.TextMuted}">
+                    <Expander Header="Advanced graphics" Margin="0,12,0,0" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                         <StackPanel Margin="0,8,0,0">
                             <CheckBox Content="Override the values derived from the Visual Quality slider" IsChecked="{Binding AdvancedGraphics}" Margin="0,0,0,8"/>
                             <StackPanel IsEnabled="{Binding AdvancedGraphics}">
-                                <c:SliderRow Label="RENDER SCALE" Value="{Binding RenderScale}" Minimum="50" Maximum="100" Step="5" Unit="%" LabelWidth="190"
+                                <c:SliderRow Label="Render scale" Value="{Binding RenderScale}" Minimum="50" Maximum="100" Step="5" Unit="%" LabelWidth="190"
                                              Hint="Overlay back-buffer resolution. 100 % = native. Lower values cut GPU fill cost roughly with the square of the scale but look softer (bilinear upscale)."/>
                                 <Grid Margin="0,6">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="190"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="ANTI-ALIASING" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Anti-aliasing" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
                                     <ComboBox Grid.Column="1" ItemsSource="{Binding AntiAliasingModes}" SelectedItem="{Binding AntiAliasing}" HorizontalAlignment="Left" Width="180" Margin="8,0,0,0"
                                               AutomationProperties.Name="Anti-aliasing" ToolTip="Supersampling taps for hard-edged digital patterns (blocks, grids, frames, HUD glyphs). 8× costs about twice 4× on those pixels only."/>
                                 </Grid>
-                                <c:SliderRow Label="SHADER QUALITY" Value="{Binding ShaderQuality}" Minimum="0" Maximum="100" Unit="%" LabelWidth="190"
+                                <c:SliderRow Label="Shader quality" Value="{Binding ShaderQuality}" Minimum="0" Maximum="100" Unit="%" LabelWidth="190"
                                              Hint="Grain fidelity of soft effects (waves, bands, edge interference): low = coarse 4 px cells, high = fine interpolated grain. Small cost."/>
-                                <c:SliderRow Label="PARTICLE DETAIL" Value="{Binding ParticleDetail}" Minimum="0" Maximum="100" Unit="%" LabelWidth="190"
+                                <c:SliderRow Label="Particle detail" Value="{Binding ParticleDetail}" Minimum="0" Maximum="100" Unit="%" LabelWidth="190"
                                              Hint="Fragments, shards, slices and particles drawn per effect. Higher = more quads (CPU + GPU)."/>
-                                <c:SliderRow Label="TEMPORAL / AFTERIMAGE" Value="{Binding TemporalQuality}" Minimum="0" Maximum="100" Unit="%" LabelWidth="190"
+                                <c:SliderRow Label="Temporal / afterimage" Value="{Binding TemporalQuality}" Minimum="0" Maximum="100" Unit="%" LabelWidth="190"
                                              Hint="Afterimage, echo and trail samples (Sandevistan, Temporal Echo, ghosting). Higher = smoother trails, more quads."/>
                                 <CheckBox Content="Dither soft gradients (removes banding, negligible cost)" IsChecked="{Binding Dither}" Margin="0,8,0,0"/>
                             </StackPanel>
@@ -1701,24 +1702,24 @@
 
     <!-- ===================================================== PERFORMANCE -->
     <DataTemplate DataType="{x:Type vm:PerformanceViewModel}">
-        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
-            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
+        <StackPanel MaxWidth="1100" HorizontalAlignment="Left">
+            <ContentControl Content="{Binding Graphics}" Focusable="False"/>
+            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                 <StackPanel>
-                    <TextBlock Text="// FRAME RATE &amp; MOTION" Style="{StaticResource T.Section}"/>
+                    <TextBlock Text="Frame rate" Style="{StaticResource T.Heading}"/>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock Text="FPS PRESET" Style="{StaticResource T.Label}" Width="190" VerticalAlignment="Center"/>
+                        <TextBlock Text="FPS preset" Style="{StaticResource T.Label}" Width="190" VerticalAlignment="Center"/>
                         <Button Content="30" Command="{Binding SetFpsCommand}" CommandParameter="30" Margin="0,0,6,0" MinWidth="54"/>
                         <Button Content="60" Command="{Binding SetFpsCommand}" CommandParameter="60" Margin="0,0,6,0" MinWidth="54"/>
                         <Button Content="120" Command="{Binding SetFpsCommand}" CommandParameter="120" MinWidth="54"/>
                     </StackPanel>
-                    <c:SliderRow Label="FPS CAP (CUSTOM)" Value="{Binding FpsCap}" Minimum="15" Maximum="144" LabelWidth="190"
+                    <c:SliderRow Label="FPS cap (custom)" Value="{Binding FpsCap}" Minimum="15" Maximum="144" LabelWidth="190"
                                  Hint="Upper limit for the overlay renderer. 30 halves GPU work; nothing is rendered at all while no effect is visible."/>
-                    <CheckBox Content="Reduced motion — no jitter or scrolling, slower and softer animation" IsChecked="{Binding ReducedMotion}" Margin="0,10,0,0"/>
-                    <TextBlock Style="{StaticResource T.Body}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
-                               Text="Rendering fidelity (resolution, anti-aliasing, detail) and adaptive quality are on the GRAPHICS QUALITY page; per-game frame caps on GAMING MODE."/>
+                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,8,0,0"
+                               Text="Per-game frame caps are in Display › Game mode. Reduced motion is in Session."/>
                 </StackPanel>
             </c:ChamferBorder>
-            <c:ChamferBorder Style="{StaticResource Panel}">
+            <c:ChamferBorder Style="{StaticResource Panel}" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="190"/>
@@ -1734,18 +1735,18 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.ColumnSpan="2" Text="// LIVE METRICS" Style="{StaticResource T.Section}"/>
-                    <TextBlock Grid.Row="1" Text="FRAMES / SECOND" Style="{StaticResource T.Label}" Margin="0,3"/>
+                    <TextBlock Grid.ColumnSpan="2" Text="Live metrics" Style="{StaticResource T.Heading}"/>
+                    <TextBlock Grid.Row="1" Text="Frames / second" Style="{StaticResource T.Label}" Margin="0,3"/>
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Fps}" Style="{StaticResource T.Mono}" Margin="0,3"/>
-                    <TextBlock Grid.Row="2" Text="CPU TIME / FRAME" Style="{StaticResource T.Label}" Margin="0,3"/>
+                    <TextBlock Grid.Row="2" Text="CPU time / frame" Style="{StaticResource T.Label}" Margin="0,3"/>
                     <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding FrameMs}" Style="{StaticResource T.Mono}" Margin="0,3"/>
-                    <TextBlock Grid.Row="3" Text="EFFECTIVE QUALITY" Style="{StaticResource T.Label}" Margin="0,3"/>
+                    <TextBlock Grid.Row="3" Text="Effective quality" Style="{StaticResource T.Label}" Margin="0,3"/>
                     <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding QualityNow}" Style="{StaticResource T.Mono}" Margin="0,3"/>
-                    <TextBlock Grid.Row="4" Text="GPU QUADS / FRAME" Style="{StaticResource T.Label}" Margin="0,3"/>
+                    <TextBlock Grid.Row="4" Text="GPU quads / frame" Style="{StaticResource T.Label}" Margin="0,3"/>
                     <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Quads}" Style="{StaticResource T.Mono}" Margin="0,3"/>
-                    <TextBlock Grid.Row="5" Text="ADAPTER" Style="{StaticResource T.Label}" Margin="0,3"/>
+                    <TextBlock Grid.Row="5" Text="Adapter" Style="{StaticResource T.Label}" Margin="0,3"/>
                     <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Adapter}" Style="{StaticResource T.Mono}" Margin="0,3"/>
-                    <TextBlock Grid.Row="6" Text="GPU USAGE" Style="{StaticResource T.Label}" Margin="0,3"/>
+                    <TextBlock Grid.Row="6" Text="GPU usage" Style="{StaticResource T.Label}" Margin="0,3"/>
                     <TextBlock Grid.Row="6" Grid.Column="1" Text="Not measured yet (planned: Windows GPU engine counters)." Style="{StaticResource T.Mono}" Foreground="{StaticResource B.TextFaint}" Margin="0,3"/>
                     <TextBlock Grid.Row="7" Grid.ColumnSpan="2" Style="{StaticResource T.Body}" Margin="0,10,0,0"
                                Text="When nothing is on screen the renderer presents no frames at all and wakes ten times a second only to schedule. The overlay pauses while an exclusive-fullscreen Direct3D application or presentation mode is active."/>
@@ -2372,115 +2373,236 @@
     </DataTemplate>
 
     <!-- ===================================================== SETTINGS -->
+    <!-- ===================================================== SETTINGS · GENERAL -->
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
-        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
-            <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
+        <c:AdaptiveGrid Columns="2" MinColumnWidth="420" MaxWidth="1200" HorizontalAlignment="Left">
+            <c:ChamferBorder Style="{StaticResource Panel}">
                 <StackPanel>
-                    <TextBlock Text="// EMERGENCY STOP" Style="{StaticResource T.Section}"/>
-                    <TextBlock Style="{StaticResource T.Body}" Text="A global hotkey that instantly removes every effect and overlay window, from any application. It runs on its own thread so it works even if the renderer stalls." Margin="0,0,0,10"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="ACTIVE" Style="{StaticResource T.Label}" Width="120" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding ActiveHotkey}" Style="{StaticResource T.Mono}" FontSize="16" Foreground="{StaticResource B.Crimson}"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="NEW" Style="{StaticResource T.Label}" Width="120" VerticalAlignment="Center"/>
-                        <c:HotkeyBox Hotkey="{Binding CandidateHotkey}" Width="230"/>
-                        <Button Content="APPLY" Style="{StaticResource Btn.Cyan}" Command="{Binding ApplyHotkeyCommand}" Margin="8,0,0,0"/>
-                        <Button Content="DEFAULT" Style="{StaticResource Btn.Ghost}" Command="{Binding RestoreDefaultHotkeyCommand}" Margin="8,0,0,0"/>
-                    </StackPanel>
-                    <TextBlock Text="{Binding HotkeyStatus}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="120,6,0,0" Visibility="{Binding HotkeyStatus, Converter={StaticResource StrVis}}"/>
-                </StackPanel>
-            </c:ChamferBorder>
-
-            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
-                <StackPanel>
-                    <TextBlock Text="// SESSION DURATION" Style="{StaticResource T.Section}"/>
-                    <ContentControl Content="{Binding Duration}" Focusable="False"/>
-                </StackPanel>
-            </c:ChamferBorder>
-
-            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
-                <StackPanel>
-                    <TextBlock Text="// PAUSE / RESUME HOTKEY" Style="{StaticResource T.Section}"/>
-                    <TextBlock Style="{StaticResource T.Body}" Text="Hides effects instantly and freezes the session; press again to continue. Registered with RegisterHotKey — it never intercepts other keys." Margin="0,0,0,10"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="ACTIVE" Style="{StaticResource T.Label}" Width="120" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding ActivePauseHotkey}" Style="{StaticResource T.Mono}" FontSize="16" Foreground="{StaticResource B.Cyan}"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="NEW" Style="{StaticResource T.Label}" Width="120" VerticalAlignment="Center"/>
-                        <c:HotkeyBox Hotkey="{Binding CandidatePauseHotkey}" Width="230"/>
-                        <Button Content="APPLY" Style="{StaticResource Btn.Cyan}" Command="{Binding ApplyPauseHotkeyCommand}" Margin="8,0,0,0"/>
-                    </StackPanel>
-                    <TextBlock Text="{Binding PauseHotkeyStatus}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="120,6,0,0" Visibility="{Binding PauseHotkeyStatus, Converter={StaticResource StrVis}}"/>
-                </StackPanel>
-            </c:ChamferBorder>
-
-            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
-                <StackPanel>
-                    <TextBlock Text="// SAFETY &amp; ACCESSIBILITY" Style="{StaticResource T.Section}"/>
-                    <CheckBox Content="Reduced motion (no jitter or scrolling, slower and softer animation)" IsChecked="{Binding ReducedMotion}" Margin="0,2,0,8"/>
-                    <CheckBox Content="Allow screen-wide effects (scanlines, neural pulse, peripheral interference)" IsChecked="{Binding AllowScreenWide}" Margin="0,0,0,8"/>
-                    <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
-                        <c:SliderRow Label="LARGE-AREA OPACITY CAP" Value="{Binding MaxLargeAreaOpacity}" Minimum="5" Maximum="50" Unit="%" LabelWidth="210"
-                                     Hint="Any element covering more than 10% of a display is limited to this opacity."/>
-                        <c:SliderRow Label="LARGE ONSETS / SECOND" Value="{Binding MaxFlashesPerSecond}" Minimum="0" Maximum="3" LabelWidth="210"
-                                     Hint="Maximum number of large-area effects allowed to begin within any one second. Hard limit: 3 (WCAG general flash threshold)."/>
-                    </StackPanel>
-                    <TextBlock Style="{StaticResource T.Body}" Margin="0,8,0,0"
-                               Text="Always enforced: no full-screen flashes, minimum fade times for large elements, a hard ceiling on per-element opacity, and click-through overlays that never take focus or input."/>
-                </StackPanel>
-            </c:ChamferBorder>
-
-            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
-                <StackPanel>
-                    <TextBlock Text="// GENERAL" Style="{StaticResource T.Section}"/>
-                    <CheckBox Content="Launch at Windows sign-in (opt-in; starts minimised with effects OFF)" IsChecked="{Binding LaunchAtStartup}" Margin="0,2,0,8"/>
+                    <TextBlock Text="Startup and tray" Style="{StaticResource T.Heading}"/>
+                    <CheckBox Content="Launch at Windows sign-in (opt-in; starts minimised with effects off)" IsChecked="{Binding LaunchAtStartup}" Margin="0,2,0,8"/>
                     <CheckBox Content="Close button minimises to the system tray" IsChecked="{Binding CloseToTray}" Margin="0,0,0,8"/>
                     <CheckBox Content="Start minimised to tray" IsChecked="{Binding StartMinimized}" Margin="0,0,0,8"/>
                     <CheckBox Content="Show tray notifications" IsChecked="{Binding ShowTrayNotifications}"/>
+                    <TextBlock Text="{Binding StartupProfileText}" Style="{StaticResource T.Caption}" Margin="0,12,0,0"/>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource T.Success}" Margin="0,8,0,0" Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
                 </StackPanel>
             </c:ChamferBorder>
-
-            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+            <c:ChamferBorder Style="{StaticResource Panel}">
                 <StackPanel>
-                    <TextBlock Text="// DATA" Style="{StaticResource T.Section}"/>
-                    <WrapPanel>
-                        <ComboBox ItemsSource="{Binding LegacyAudioNames}" SelectedItem="{Binding SelectedLegacyAudio}" MinWidth="140" ToolTip="Old profiles with saved audio"/>
-                        <Button Content="USE LEGACY AUDIO" Command="{Binding AdoptAudioCommand}" Margin="6,0" Visibility="{Binding SelectedLegacyAudio, Converter={StaticResource StrVis}}"/>
-                        <Button Content="OPEN MIGRATION REPORT" Command="{Binding OpenMigrationReportCommand}" Visibility="{Binding MigrationReport, Converter={StaticResource StrVis}}"/>
-                    </WrapPanel>
-                    <WrapPanel>
-                        <Button Content="EXPORT SETTINGS…" Command="{Binding ExportSettingsCommand}" Margin="0,0,8,8"/>
-                        <Button Content="IMPORT SETTINGS…" Command="{Binding ImportSettingsCommand}" Margin="0,0,8,8"/>
-                        <Button Content="RESET ALL EFFECTS" Style="{StaticResource Btn.Primary}" Command="{Binding ResetAllEffectsCommand}" Margin="0,0,8,8"/>
-                        <Button Content="RESET EVERYTHING" Style="{StaticResource Btn.Primary}" Command="{Binding ResetEverythingCommand}" Margin="0,0,8,8"/>
-                        <Button Content="OPEN DATA FOLDER" Style="{StaticResource Btn.Ghost}" Command="{Binding OpenDataFolderCommand}" Margin="0,0,8,8"/>
-                    </WrapPanel>
-                    <TextBlock Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.TextFaint}"><Run Text="DATA FOLDER  "/><Run Text="{Binding DataFolder, Mode=OneWay}"/></TextBlock>
-                    <TextBlock Text="{Binding Status}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="0,8,0,0" Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
+                    <TextBlock Text="Interface" Style="{StaticResource T.Heading}"/>
+                    <TextBlock Style="{StaticResource T.Body}" Foreground="{StaticResource B.Text}" Margin="0,0,0,8"
+                               Text="Simple Mode shows the essentials; Advanced Mode shows every tab and detailed control. Switch with the Simple / Advanced control at the bottom of the sidebar."/>
+                    <TextBlock Style="{StaticResource T.Caption}" Text="Switching only changes what is shown. Hidden settings keep their values and keep working, and the choice is remembered between launches."/>
+                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,8,0,0" Text="Keyboard: Ctrl+1 … Ctrl+6 open the six sections in either mode."/>
                 </StackPanel>
             </c:ChamferBorder>
+        </c:AdaptiveGrid>
+    </DataTemplate>
 
-            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
+    <!-- ===================================================== SETTINGS · SESSION & SAFETY -->
+    <DataTemplate x:Key="Settings.Session">
+        <c:AdaptiveGrid Columns="2" MinColumnWidth="420" MaxWidth="1200" HorizontalAlignment="Left">
+            <c:ChamferBorder Style="{StaticResource Panel}">
                 <StackPanel>
-                    <TextBlock Text="// PRIVACY" Style="{StaticResource T.Section}"/>
-                    <TextBlock Style="{StaticResource T.Body}" Foreground="{StaticResource B.Text}"
-                               Text="CYBERPSYCHOSIS sends nothing anywhere: no telemetry, no network access, no analytics. It does not capture or read your screen or other applications' contents. Settings, profiles, logs and the shader cache are plain local files in the data folder above. Screen-capture distortion (Phase 7) will be opt-in, use the Windows capture consent prompt, and keep frames in GPU memory only."/>
+                    <TextBlock Text="Session duration" Style="{StaticResource T.Heading}"/>
+                    <ContentControl Content="{Binding Duration}" Focusable="False"/>
                 </StackPanel>
             </c:ChamferBorder>
+            <c:ChamferBorder Style="{StaticResource Panel.Hot}">
+                <StackPanel>
+                    <TextBlock Text="Safety and accessibility" Style="{StaticResource T.Heading}"/>
+                    <CheckBox Content="Reduced motion (no jitter or scrolling, slower and softer animation)" IsChecked="{Binding ReducedMotion}" Margin="0,2,0,8"/>
+                    <CheckBox Content="Allow screen-wide effects (scanlines, neural pulse, peripheral interference)" IsChecked="{Binding AllowScreenWide}" Margin="0,0,0,8"/>
+                    <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                        <c:SliderRow Label="Large-area opacity cap" Value="{Binding MaxLargeAreaOpacity}" Minimum="5" Maximum="50" Unit="%" LabelWidth="190"
+                                     Hint="Any element covering more than 10% of a display is limited to this opacity."/>
+                        <c:SliderRow Label="Large onsets / second" Value="{Binding MaxFlashesPerSecond}" Minimum="0" Maximum="3" LabelWidth="190"
+                                     Hint="Maximum number of large-area effects allowed to begin within any one second. Hard limit: 3 (WCAG general flash threshold)."/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,8,0,0"
+                               Text="Always enforced: no full-screen flashes, minimum fade times for large elements, a hard ceiling on per-element opacity, and click-through overlays that never take focus or input."/>
+                </StackPanel>
+            </c:ChamferBorder>
+        </c:AdaptiveGrid>
+    </DataTemplate>
 
-            <c:ChamferBorder Style="{StaticResource Panel}" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+    <!-- ===================================================== SETTINGS · HOTKEYS -->
+    <DataTemplate x:Key="Settings.Hotkeys">
+        <c:AdaptiveGrid Columns="2" MinColumnWidth="420" MaxWidth="1200" HorizontalAlignment="Left">
+            <c:ChamferBorder Style="{StaticResource Panel.Hot}">
+                <StackPanel>
+                    <TextBlock Text="Emergency stop" Style="{StaticResource T.Heading}"/>
+                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,0,0,10"
+                               Text="Instantly removes every effect and overlay window from any application. It runs on its own thread, so it works even if the renderer stalls."/>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Active" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding ActiveHotkey}" Style="{StaticResource T.Value}" FontSize="15" Foreground="{StaticResource B.Crimson}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="New" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                        <c:HotkeyBox Grid.Column="1" Hotkey="{Binding CandidateHotkey}" AutomationProperties.Name="New emergency hotkey"/>
+                        <Button Grid.Column="2" Content="Apply" Style="{StaticResource Btn.Cyan}" Command="{Binding ApplyHotkeyCommand}" Margin="8,0,0,0"/>
+                        <Button Grid.Column="3" Content="Default" Style="{StaticResource Btn.Ghost}" Command="{Binding RestoreDefaultHotkeyCommand}" Margin="8,0,0,0"/>
+                    </Grid>
+                    <TextBlock Text="{Binding HotkeyStatus}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="80,6,0,0" Visibility="{Binding HotkeyStatus, Converter={StaticResource StrVis}}"/>
+                </StackPanel>
+            </c:ChamferBorder>
+            <c:ChamferBorder Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Text="Pause / resume" Style="{StaticResource T.Heading}"/>
+                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,0,0,10" Text="Hides effects instantly and freezes the session; press again to continue."/>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Active" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding ActivePauseHotkey}" Style="{StaticResource T.Value}" FontSize="15" Foreground="{StaticResource B.Cyan}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="New" Style="{StaticResource T.Label}" VerticalAlignment="Center"/>
+                        <c:HotkeyBox Grid.Column="1" Hotkey="{Binding CandidatePauseHotkey}" AutomationProperties.Name="New pause hotkey"/>
+                        <Button Grid.Column="2" Content="Apply" Style="{StaticResource Btn.Cyan}" Command="{Binding ApplyPauseHotkeyCommand}" Margin="8,0,0,0"/>
+                    </Grid>
+                    <TextBlock Text="{Binding PauseHotkeyStatus}" Style="{StaticResource T.Body}" Foreground="{StaticResource B.Cyan}" Margin="80,6,0,0" Visibility="{Binding PauseHotkeyStatus, Converter={StaticResource StrVis}}"/>
+                </StackPanel>
+            </c:ChamferBorder>
+            <c:ChamferBorder Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Text="Sandevistan" Style="{StaticResource T.Heading}"/>
+                    <TextBlock Style="{StaticResource T.Value}" Foreground="{StaticResource B.Cyan}" Text="{Binding SandevistanHotkeyText}" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,0,0,8" Text="Set, enable or disable the activation hotkey next to the other Sandevistan controls. It can never take the emergency-stop or pause combination."/>
+                    <Button Content="Open Sandevistan settings" Style="{StaticResource Btn.Link}" Command="{Binding GoCommand}" CommandParameter="sandevistan" HorizontalAlignment="Left"/>
+                </StackPanel>
+            </c:ChamferBorder>
+        </c:AdaptiveGrid>
+    </DataTemplate>
+
+    <!-- ===================================================== SETTINGS · AUDIO DEVICES (AudioViewModel) -->
+    <DataTemplate x:Key="Settings.AudioDevices">
+        <c:ChamferBorder Style="{StaticResource Panel}" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel>
+                <Grid>
+                    <TextBlock Text="Output device" Style="{StaticResource T.Heading}"/>
+                    <Button Content="Refresh" Style="{StaticResource Btn.Ghost}" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding RefreshDevicesCommand}"/>
+                </Grid>
+                <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" DisplayMemberPath="Name" Margin="0,0,0,10" AutomationProperties.Name="Output device"
+                          ToolTip="Shared mode only: other apps keep playing; Windows volume is never changed."/>
+                <c:SliderRow Label="Buffer" Value="{Binding BufferMs}" Minimum="20" Maximum="200" Step="10" Unit="ms" LabelWidth="120"
+                             Hint="Larger = fewer dropouts on slow devices, more latency between visuals and sound."/>
+                <TextBlock Style="{StaticResource T.Caption}" Margin="0,10,0,0" Text="Part of the global audio settings: the same for every visual profile. Levels and mixing live in the Audio studio."/>
+                <TextBlock Style="{StaticResource T.Meta}" Margin="0,8,0,0" Text="{Binding StatusText}"/>
+            </StackPanel>
+        </c:ChamferBorder>
+    </DataTemplate>
+
+    <!-- ===================================================== SETTINGS · ADVANCED -->
+    <DataTemplate x:Key="Settings.Advanced">
+        <c:AdaptiveGrid Columns="2" MinColumnWidth="420" MaxWidth="1200" HorizontalAlignment="Left">
+            <c:ChamferBorder Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Text="Settings data" Style="{StaticResource T.Heading}"/>
+                    <WrapPanel>
+                        <Button Content="Export settings…" Command="{Binding ExportSettingsCommand}" Margin="0,0,8,8"/>
+                        <Button Content="Import settings…" Command="{Binding ImportSettingsCommand}" Margin="0,0,8,8"/>
+                        <Button Content="Open data folder" Style="{StaticResource Btn.Ghost}" Command="{Binding OpenDataFolderCommand}" Margin="0,0,8,8"/>
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource T.Meta}" TextWrapping="Wrap"><Run Text="Data folder  "/><Run Text="{Binding DataFolder, Mode=OneWay}"/></TextBlock>
+                    <TextBlock Text="Reset" Style="{StaticResource T.Subheading}" Margin="0,14,0,6"/>
+                    <WrapPanel>
+                        <Button Content="Reset all effects" Style="{StaticResource Btn.Primary}" Command="{Binding ResetAllEffectsCommand}" Margin="0,0,8,8"/>
+                        <Button Content="Reset everything" Style="{StaticResource Btn.Primary}" Command="{Binding ResetEverythingCommand}" Margin="0,0,8,8"/>
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource T.Caption}" Text="Both ask first. Saved profiles are never deleted; the emergency hotkey and startup choice are kept."/>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource T.Success}" Margin="0,8,0,0" Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
+                </StackPanel>
+            </c:ChamferBorder>
+            <c:ChamferBorder Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Text="Audio migration (v0.11)" Style="{StaticResource T.Heading}"/>
+                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,0,0,8" Text="Audio became global in v0.11. If an old custom profile had a different audio mix, you can adopt it as the global audio here."/>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ComboBox ItemsSource="{Binding LegacyAudioNames}" SelectedItem="{Binding SelectedLegacyAudio}" AutomationProperties.Name="Old profile audio" ToolTip="Old profiles with saved audio"/>
+                        <Button Grid.Column="1" Content="Use legacy audio" Command="{Binding AdoptAudioCommand}" Margin="8,0,0,0" Visibility="{Binding SelectedLegacyAudio, Converter={StaticResource StrVis}}"/>
+                    </Grid>
+                    <Button Content="Open migration report" Style="{StaticResource Btn.Ghost}" Command="{Binding OpenMigrationReportCommand}" HorizontalAlignment="Left"
+                            Visibility="{Binding MigrationReport, Converter={StaticResource StrVis}}"/>
+                </StackPanel>
+            </c:ChamferBorder>
+        </c:AdaptiveGrid>
+    </DataTemplate>
+
+    <!-- ===================================================== SETTINGS · ABOUT -->
+    <DataTemplate x:Key="Settings.About">
+        <StackPanel MaxWidth="1200" HorizontalAlignment="Left">
+            <c:AdaptiveGrid Columns="2" MinColumnWidth="420" Margin="0,0,0,16">
+                <c:ChamferBorder Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="CYBERPSYCHOSIS" Style="{StaticResource T.Heading}"/>
+                        <TextBlock Text="{Binding VersionText}" Style="{StaticResource T.Value}" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource T.Body}" Text="A non-destructive cyberpunk visual overlay for Windows. Every effect is drawn in its own click-through windows; nothing touches other applications, files or settings."/>
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="0,8,0,0" Text="Original effects and sounds. Third-party components and their licences are listed in THIRD-PARTY-NOTICES.md next to the app."/>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="Privacy" Style="{StaticResource T.Heading}"/>
+                        <TextBlock Style="{StaticResource T.Body}" Foreground="{StaticResource B.Text}"
+                                   Text="CYBERPSYCHOSIS sends nothing anywhere: no telemetry, no network access, no analytics. It does not capture or read your screen or other applications' contents. Settings, profiles, logs and the shader cache are plain local files in the data folder."/>
+                    </StackPanel>
+                </c:ChamferBorder>
+            </c:AdaptiveGrid>
+            <c:ChamferBorder Style="{StaticResource Panel}">
                 <StackPanel>
                     <Grid>
-                        <TextBlock Text="// DIAGNOSTICS" Style="{StaticResource T.Section}"/>
-                        <Button Content="COPY DIAGNOSTICS" Style="{StaticResource Btn.Ghost}" HorizontalAlignment="Right" Command="{Binding CopyDiagnosticsCommand}" Margin="0,-6,0,0"/>
+                        <TextBlock Text="Diagnostics" Style="{StaticResource T.Heading}"/>
+                        <Button Content="Copy diagnostics" Style="{StaticResource Btn.Ghost}" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding CopyDiagnosticsCommand}"
+                                ToolTip="Copies version, OS, GPU, display layout and recent log lines to the clipboard. No screen content or personal data."/>
                     </Grid>
-                    <TextBlock Style="{StaticResource T.Mono}" FontSize="11" Foreground="{StaticResource B.TextFaint}" Margin="0,0,0,8"><Run Text="LOG  "/><Run Text="{Binding LogFile, Mode=OneWay}"/></TextBlock>
-                    <TextBox Text="{Binding RecentLog, Mode=OneWay}" IsReadOnly="True" Height="220" TextWrapping="NoWrap" VerticalContentAlignment="Top"
-                             HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" FontSize="11" Foreground="{StaticResource B.TextMuted}"/>
+                    <TextBlock Style="{StaticResource T.Meta}" Margin="0,0,0,8" TextWrapping="Wrap"><Run Text="Log  "/><Run Text="{Binding LogFile, Mode=OneWay}"/></TextBlock>
+                    <Expander Header="Recent log">
+                        <TextBox Text="{Binding RecentLog, Mode=OneWay}" IsReadOnly="True" Height="220" TextWrapping="NoWrap" VerticalContentAlignment="Top" FontFamily="{StaticResource F.Mono}"
+                                 HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" FontSize="11" Foreground="{StaticResource B.TextMuted}"/>
+                    </Expander>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource T.Success}" Margin="0,8,0,0" Visibility="{Binding Status, Converter={StaticResource StrVis}}"/>
                 </StackPanel>
             </c:ChamferBorder>
         </StackPanel>
+    </DataTemplate>
+
+    <!-- ===================================================== SETTINGS FACET (chooses one of the templates above) -->
+    <DataTemplate DataType="{x:Type vm:SettingsFacetViewModel}">
+        <ContentControl Content="{Binding Owner}" Focusable="False">
+            <ContentControl.Style>
+                <Style TargetType="ContentControl">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Kind}" Value="session"><Setter Property="ContentTemplate" Value="{StaticResource Settings.Session}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Kind}" Value="hotkeys"><Setter Property="ContentTemplate" Value="{StaticResource Settings.Hotkeys}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Kind}" Value="audiodevices"><Setter Property="ContentTemplate" Value="{StaticResource Settings.AudioDevices}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Kind}" Value="advanced"><Setter Property="ContentTemplate" Value="{StaticResource Settings.Advanced}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Kind}" Value="about"><Setter Property="ContentTemplate" Value="{StaticResource Settings.About}"/></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ContentControl.Style>
+        </ContentControl>
     </DataTemplate>
 </ResourceDictionary>

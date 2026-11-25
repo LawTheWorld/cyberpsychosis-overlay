@@ -39,6 +39,10 @@ public sealed partial class MainViewModel : ObservableObject
         Dashboard = new DashboardViewModel(host);
         Effects = new EffectsViewModel(host);
         Placeholder = new AdvancedPlaceholderViewModel(host, () => AdvancedMode = true);
+        Graphics = new GraphicsQualityViewModel(host);
+        Gaming = new GamingModeViewModel(host);
+        var audio = new AudioViewModel(host);
+        var settings = new SettingsViewModel(host);
         // Six sections. Roots come first in each group; the rest are that section's tabs.
         _allNav =
         [
@@ -49,15 +53,24 @@ public sealed partial class MainViewModel : ObservableObject
             new("episodes", "Episodes", new EpisodeEditorViewModel(host)) { Section = "timeline", AdvancedOnly = true },
             new("sandevistan", "Sandevistan", new SandevistanViewModel(host, Effects)) { Section = "timeline" },
             new("instability", "Automation", new InstabilityViewModel(host)) { Section = "timeline", AdvancedOnly = true },
-            new("audio", "Audio", new AudioViewModel(host)) { TabLabel = "Audio studio", Icon = "" },
-            new("settings", "Settings", new SettingsViewModel(host)) { TabLabel = "General & safety", Icon = "" },
-            new("graphics", "Graphics", new GraphicsQualityViewModel(host)) { Section = "settings" },
-            new("performance", "Performance", new PerformanceViewModel(host)) { Section = "settings", AdvancedOnly = true },
-            new("gaming", "Game mode", new GamingModeViewModel(host)) { Section = "settings", AdvancedOnly = true },
-            new("displays", "Displays", new DisplaysViewModel(host)) { Section = "settings", AdvancedOnly = true },
+            new("audio", "Audio", audio) { TabLabel = "Audio studio", Icon = "" },
+            new("settings", "Settings", settings) { TabLabel = "General", Icon = "" },
+            new("display", "Display", new DisplaysViewModel(host) { Gaming = Gaming }) { Section = "settings" },
+            new("performance", "Performance", new PerformanceViewModel(host) { Graphics = Graphics }) { Section = "settings" },
+            new("session", "Session", new SettingsFacetViewModel(host, "session", "SESSION & SAFETY",
+                "How long sessions run, and the photosensitivity and motion limits that always apply.", settings)) { Section = "settings" },
+            new("hotkeys", "Hotkeys", new SettingsFacetViewModel(host, "hotkeys", "HOTKEYS",
+                "Global shortcuts. Registered with RegisterHotKey: they never intercept other keys.", settings)) { Section = "settings" },
+            new("audiodevices", "Audio devices", new SettingsFacetViewModel(host, "audiodevices", "AUDIO DEVICES",
+                "Where CYBERPSYCHOSIS plays its sound. Shared mode only; Windows volume is never changed.", audio)) { Section = "settings" },
+            new("advanced", "Advanced", new SettingsFacetViewModel(host, "advanced", "ADVANCED",
+                "Import, export and reset settings, legacy audio migration and the data folder.", settings)) { Section = "settings", AdvancedOnly = true },
+            new("about", "About", new SettingsFacetViewModel(host, "about", "ABOUT",
+                "Version, privacy and diagnostics.", settings)) { Section = "settings" },
         ];
-        Dashboard.Attach(_allNav.Select(n => n.Page).OfType<AudioViewModel>().Single(),
-                         _allNav.Select(n => n.Page).OfType<SandevistanViewModel>().Single(), key => Navigate(key));
+        var sandevistan = _allNav.Select(n => n.Page).OfType<SandevistanViewModel>().Single();
+        Dashboard.Attach(audio, sandevistan, key => Navigate(key));
+        settings.Attach(sandevistan, key => Navigate(key));
         _nav = BuildNav();
         _selectedNav = _nav[0];
         host.SessionStateChanged += OnSessionChanged;
@@ -68,12 +81,17 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     public DashboardViewModel Dashboard { get; }
+    /// <summary>Embedded in Settings › Performance.</summary>
+    public GraphicsQualityViewModel Graphics { get; }
+    /// <summary>Embedded in Settings › Display (game mode rules).</summary>
+    public GamingModeViewModel Gaming { get; }
     public EffectsViewModel Effects { get; }
     /// <summary>Stands in for an Advanced-only tab while Simple Mode is on.</summary>
     public AdvancedPlaceholderViewModel Placeholder { get; }
 
     /// <summary>Destinations whose every control is available in Simple Mode (the rest show the Advanced placeholder).</summary>
-    public static readonly IReadOnlySet<string> SimpleKeys = new HashSet<string> { "dashboard", "effects", "profiles", "timeline", "sandevistan", "audio", "settings", "graphics" };
+    public static readonly IReadOnlySet<string> SimpleKeys = new HashSet<string>
+        { "dashboard", "effects", "profiles", "timeline", "sandevistan", "audio", "settings", "display", "performance", "session", "hotkeys", "audiodevices", "about" };
 
     private readonly List<NavEntry> _allNav;
     private IReadOnlyList<NavEntry> _nav;
@@ -134,6 +152,8 @@ public sealed partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(Nav));
             OnPropertyChanged(nameof(Sections));
             foreach (var n in _allNav) n.Page.OnModeChanged();
+            Graphics.OnModeChanged();
+            Gaming.OnModeChanged();
             // Same destination, new entry (its ADV tag changed): the page switches between placeholder and real view.
             SelectedNav = _nav.First(n => n.Key == key);
             OnPropertyChanged(string.Empty);
