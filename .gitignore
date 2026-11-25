@@ -12,3 +12,6 @@ stills/
 audio-review/*.wav
 audio-review/original/
 audio-review/level-matched/
+# Ambient soundtrack review candidates (under review / rejected takes): kept locally for comparison, never bundled.
+# Only approved tracks are copied into audio/ambient.
+audio-review/ambient/candidates/

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "_comment": "Bundled adaptive ambient soundtrack. The app plays a band in sessions ONLY when its status is APPROVED and the file exists. Status mirrors docs/AMBIENT_AUDIO_APPROVAL.md; only the project owner approves a track.",
+  "bands": [
+    { "band": 1, "name": "STABLE SIGNAL", "file": "ambient_band1_stable_signal.flac", "status": "APPROVED", "durationSeconds": 77.0, "model": "eleven_music_v2_5", "license": "Original, generated for CYBERPSYCHOSIS (ElevenLabs free tier - see docs/AMBIENT_AUDIO_APPROVAL.md)" },
+    { "band": 2, "name": "NEURAL INTERFERENCE", "file": "ambient_band2_neural_interference.flac", "status": "APPROVED", "durationSeconds": 86.0, "model": "eleven_music_v2_5", "license": "Original, generated for CYBERPSYCHOSIS (ElevenLabs free tier - see docs/AMBIENT_AUDIO_APPROVAL.md)" },
+    { "band": 3, "name": "SIGNAL INSTABILITY", "file": "ambient_band3_signal_instability.flac", "status": "APPROVED", "durationSeconds": 84.0, "model": "eleven_music_v2_5", "license": "Original, generated for CYBERPSYCHOSIS (ElevenLabs free tier - see docs/AMBIENT_AUDIO_APPROVAL.md)" },
+    { "band": 4, "name": "CRITICAL NEURAL STATE", "file": "ambient_band4_critical_neural_state.flac", "status": "APPROVED", "durationSeconds": 83.5, "model": "eleven_music_v2_5", "license": "Original, generated for CYBERPSYCHOSIS (ElevenLabs free tier - see docs/AMBIENT_AUDIO_APPROVAL.md)" },
+    { "band": 5, "name": "CYBERPSYCHO", "file": "ambient_band5_cyberpsycho.flac", "status": "APPROVED", "durationSeconds": 59.5, "model": "eleven_music_v2_5", "license": "Original, generated for CYBERPSYCHOSIS (ElevenLabs free tier - see docs/AMBIENT_AUDIO_APPROVAL.md)" }
+  ]
+}
