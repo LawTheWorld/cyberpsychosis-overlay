@@ -24,12 +24,11 @@ public sealed class FrameMultiplicationEffect : EffectDefinition
     {
         Id = Id, Code = "X23", Name = "Frame Multiplication", Category = EffectCategory.ScreenDistortion,
         Description = "A region of the frame source — the live screen, your image or the procedural skyline — repeats in overlapping copies that grow into a chain and collapse.",
-        ScreenWide = true, SupportsSoundReview = true,
+        ScreenWide = true, SupportsSoundReview = true, UsesFrameSource = true,
         Parameters = [
             ParameterDescriptor.StrengthParam(), ParameterDescriptor.FrequencyParam(1),
             ParameterDescriptor.DurationParam(2.6, 0.8, 8), ParameterDescriptor.CooldownParam(8),
             ParameterDescriptor.OpacityParam(), ParameterDescriptor.SpeedParam() with { Label = "Duplication speed" },
-            FrameSourceParameter.Descriptor,
             new() { Key = "copies", Label = "Copy count", Min = 2, Max = MaxCopies, Default = 9, Step = 1 },
             new() { Key = "direction", Label = "Direction", Kind = ParameterKind.Choice, Default = 2, Choices = Directions },
             new() { Key = "spacing", Label = "Copy spacing", Min = 0.04, Max = 1.1, Default = 0.26, DisplayScale = 100, Unit = "%",
@@ -123,7 +122,7 @@ public sealed class FrameMultiplicationEffect : EffectDefinition
             var jitter = motion ? ctx.Get("jitter") * ctx.Dpi : 0;
             var fade = ctx.Get("fade");
             var source = _rects[0];
-            var procedural = FrameSourceParameter.ForcesProcedural(ctx);
+            var sourceFlag = FrameSourceParameter.ShaderFlag(ctx);
             var delayMs = motion ? ctx.Get("delay") : 0;
             for (var i = 0; i < placed; i++)
             {
@@ -137,7 +136,7 @@ public sealed class FrameMultiplicationEffect : EffectDefinition
                     Rect = new Vector4(corner, r.Z, r.W),
                     Color = new Vector4(1, 1, 1, MathF.Max(0.2f, 0.88f - fade * i)),
                     Color2 = source, // every copy shows the same source rectangle
-                    Params = new Vector4(ctx.Get("rgb") * ctx.Dpi, (float)ctx.Quality, i * delayMs, procedural ? 2 : 0),
+                    Params = new Vector4(ctx.Get("rgb") * ctx.Dpi, (float)ctx.Quality, i * delayMs, sourceFlag),
                     Params2 = new Vector4((int)ShaderMode.FrameCopy, Seed, 0, time),
                 });
             }

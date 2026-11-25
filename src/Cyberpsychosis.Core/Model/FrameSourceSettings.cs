@@ -27,13 +27,54 @@ public enum LiveRegion
 
 /// <summary>
 /// Global frame-source settings (machine-level, not part of a visual profile, never touched by profile switches).
-/// Live capture needs <see cref="LiveConsent"/>; nothing is captured until the user grants it in the app.
-/// Captured frames stay in GPU memory and are never saved or uploaded.
+/// <see cref="Mode"/> is the global source every compatible effect inherits; <see cref="Overrides"/> holds the
+/// explicit per-effect choices (Advanced Mode). Live capture needs <see cref="LiveConsent"/>: a Live Screen preference
+/// alone never captures anything. Captured frames stay in GPU memory and are never saved or uploaded.
 /// </summary>
 public sealed class FrameSourceSettings
 {
-    /// <summary>New users start on Procedural: safe, no capture, no file needed.</summary>
-    public FrameSourceMode Mode { get; set; } = FrameSourceMode.Procedural;
+    /// <summary>
+    /// The global (preferred) source. New configurations prefer Live Screen; capture still waits for
+    /// <see cref="LiveConsent"/>, and until then effects show procedural imagery with a status explaining why.
+    /// A saved choice is never changed by this default.
+    /// </summary>
+    public FrameSourceMode Mode { get; set; } = FrameSourceMode.LiveScreen;
+
+    /// <summary>
+    /// Explicit per-effect sources (effect id → mode). An effect without an entry uses the global <see cref="Mode"/>.
+    /// Only frame-based effects read this; entries for other effects are ignored.
+    /// </summary>
+    public Dictionary<string, FrameSourceMode> Overrides { get; set; } = new(StringComparer.Ordinal);
+    public const int MaxOverrides = 64;
+
+    /// <summary>The source an effect uses: its override, else the global mode.</summary>
+    public FrameSourceMode Effective(string effectId) => Overrides.TryGetValue(effectId, out var m) ? m : Mode;
+
+    /// <summary>True when the global source or any override uses <paramref name="mode"/>.</summary>
+    public bool Needs(FrameSourceMode mode)
+    {
+        if (Mode == mode) return true;
+        foreach (var m in Overrides.Values) if (m == mode) return true;
+        return false;
+    }
+
+    /// <summary>Live capture may run: something uses Live Screen and the user allowed capture.</summary>
+    public bool WantsLiveCapture => LiveConsent && Needs(FrameSourceMode.LiveScreen);
+
+    /// <summary>Sets (or, with null, clears) an effect's explicit source.</summary>
+    public void SetOverride(string effectId, FrameSourceMode? mode)
+    {
+        if (mode is { } m) Overrides[effectId] = m;
+        else Overrides.Remove(effectId);
+    }
+
+    /// <summary>"Apply to all": every effect inherits the global source again. Returns how many overrides were replaced.</summary>
+    public int ApplyGlobalToAll()
+    {
+        var n = Overrides.Count;
+        Overrides.Clear();
+        return n;
+    }
 
     // ---- Custom image
     /// <summary>Absolute path of the user's image. Referenced only; empty = none.</summary>
@@ -63,12 +104,21 @@ public sealed class FrameSourceSettings
     public const int MaxHistoryFrames = 4;
     public const int MaxImageDimension = 4096;
 
-    public FrameSourceSettings Clone() => (FrameSourceSettings)MemberwiseClone();
+    public FrameSourceSettings Clone()
+    {
+        var c = (FrameSourceSettings)MemberwiseClone();
+        c.Overrides = new Dictionary<string, FrameSourceMode>(Overrides ?? new(), StringComparer.Ordinal);
+        return c;
+    }
 
     /// <summary>Clamps every value into range (NaN → default). Returns the same instance.</summary>
     public FrameSourceSettings Sanitize()
     {
         if (!Enum.IsDefined(Mode)) Mode = FrameSourceMode.Procedural;
+        var overrides = new Dictionary<string, FrameSourceMode>(StringComparer.Ordinal);
+        foreach (var (id, m) in Overrides ?? new())
+            if (!string.IsNullOrWhiteSpace(id) && Enum.IsDefined(m) && overrides.Count < MaxOverrides) overrides[id] = m;
+        Overrides = overrides;
         if (!Enum.IsDefined(Fit)) Fit = ImageFit.Fill;
         if (!Enum.IsDefined(Background)) Background = ImageBackground.Transparent;
         if (!Enum.IsDefined(LiveRegion)) LiveRegion = LiveRegion.UnderEffect;

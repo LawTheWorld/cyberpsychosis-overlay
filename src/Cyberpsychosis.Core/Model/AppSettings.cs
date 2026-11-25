@@ -8,7 +8,7 @@ namespace Cyberpsychosis.Core.Model;
 public sealed class AppSettings
 {
     /// <summary>5: audio moved out of the visual profile into <see cref="Audio"/> (v0.11).</summary>
-    public const int CurrentSchemaVersion = 5;
+    public const int CurrentSchemaVersion = 6;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     /// <summary>Name of the profile the current experience was loaded from.</summary>

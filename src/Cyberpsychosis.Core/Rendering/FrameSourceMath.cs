@@ -3,11 +3,15 @@ using Cyberpsychosis.Core.Model;
 
 namespace Cyberpsychosis.Core.Rendering;
 
-/// <summary>Source kind as seen by the shader (cbuffer <c>SourceKind</c>).</summary>
+/// <summary>
+/// What the live-capture binding holds, as seen by the shader (cbuffer <c>SourceKind</c>). The custom image has its
+/// own binding (<c>PictureReady</c>), so both can be available in one draw.
+/// </summary>
 public enum FrameSourceKind
 {
+    /// <summary>No live capture bound.</summary>
     Procedural = 0,
-    /// <summary>A whole picture (custom image or a picked window) fitted into each copy.</summary>
+    /// <summary>A picked window or display, fitted into each copy like a picture.</summary>
     Picture = 1,
     /// <summary>A captured display sampled at the screen position of each copy's source rectangle.</summary>
     Screen = 2,

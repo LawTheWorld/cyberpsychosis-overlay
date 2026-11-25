@@ -26,6 +26,7 @@ public sealed class TemporalStutterEffect : EffectDefinition
         Name = "Temporal Stutter",
         Description = "A window drops frames: frozen holds alternate with bursts of stroboscopic copies snapping through fixed positions, a held data slab, dropped-frame ticks and a skipping timecode.",
         Category = EffectCategory.ScreenDistortion,
+        UsesFrameSource = true,
         MinInstability = 10,
         Weight = 1.0,
         Parameters =
@@ -38,7 +39,6 @@ public sealed class TemporalStutterEffect : EffectDefinition
             ParameterDescriptor.SpeedParam(),
             ParameterDescriptor.ColorParam(ParamKeys.PrimaryColor, "Copy A", "#FF2A4D"),
             ParameterDescriptor.ColorParam(ParamKeys.SecondaryColor, "Copy B", "#29F3FF"),
-            FrameSourceParameter.Descriptor,
             new() { Key = "copies", Label = "Strobe copies", Min = 2, Max = MaxCopies, Default = 4, Step = 1, DisplayFormat = "0", Description = "Stroboscopic frame copies during a skip burst (scaled by temporal detail)." },
             new() { Key = "skip", Label = "Skip distance", Min = 4, Max = 120, Default = 34, Step = 1, Unit = "px", DisplayFormat = "0", Description = "Offset between stutter positions at full strength." },
             new() { Key = "rate", Label = "Skip rate", Min = 8, Max = 40, Default = 24, Step = 1, Unit = "Hz", DisplayFormat = "0", Description = "Snap rate inside a skip burst." },
@@ -96,9 +96,9 @@ public sealed class TemporalStutterEffect : EffectDefinition
                 {
                     var f = k / (float)stutterCopies;
                     ctx.Add(FrameSourceParameter.Copy(r.Offset(off.X - _dir.X * skip * k * 0.5f, off.Y - _dir.Y * skip * k * 0.5f), r,
-                        0.45f * (1 - f) + 0.1f, 0, t, Seed + 60 + k, k * 1000f / MathF.Max(rate, 1)));
+                        0.45f * (1 - f) + 0.1f, 0, t, Seed + 60 + k, FrameSourceParameter.ShaderFlag(ctx), k * 1000f / MathF.Max(rate, 1)));
                 }
-                if (pos != 0) ctx.Add(FrameSourceParameter.Copy(r.Offset(off.X, off.Y), r, 0.9f, burst ? (2 + 4 * s) * dpi : 0, t, Seed + 70));
+                if (pos != 0) ctx.Add(FrameSourceParameter.Copy(r.Offset(off.X, off.Y), r, 0.9f, burst ? (2 + 4 * s) * dpi : 0, t, Seed + 70, FrameSourceParameter.ShaderFlag(ctx)));
             }
 
             // Held data slab: frozen during the hold, re-rolled at every snap.

@@ -20,11 +20,10 @@ internal sealed class RegionSignalEffect : EffectDefinition
         ParameterDescriptor[] edgeControls = mode == ShaderMode.EdgeLeakage
             ? [new() { Key = "edge", Label = "Leak direction", Kind = ParameterKind.Choice, Choices = ["Auto", "Right", "Left", "Down", "Up"] }]
             : [];
-        ParameterDescriptor[] sourceControls = UsesFrameSource(mode) ? [FrameSourceParameter.Descriptor] : [];
         Metadata = new()
         {
             Code = $"X{(int)mode + 10}", Id = id, Name = name, Category = category, Description = description,
-            SupportsSoundReview = true, Parameters = [
+            SupportsSoundReview = true, UsesFrameSource = UsesFrameSource(mode), Parameters = [
                 ParameterDescriptor.StrengthParam(), ParameterDescriptor.FrequencyParam(1),
                 ParameterDescriptor.DurationParam(2.2, 0.8, 6), ParameterDescriptor.CooldownParam(9),
                 ParameterDescriptor.OpacityParam(), ParameterDescriptor.SpeedParam(),
@@ -32,7 +31,6 @@ internal sealed class RegionSignalEffect : EffectDefinition
                 new() { Key = "originX", Label = "Horizontal origin", Default = 0.5, DisplayScale = 100, Unit = "%" },
                 new() { Key = "originY", Label = "Vertical origin", Default = 0.5, DisplayScale = 100, Unit = "%" },
                 .. edgeControls,
-                .. sourceControls,
             ],
         };
     }
@@ -113,7 +111,7 @@ internal sealed class RegionSignalEffect : EffectDefinition
                 Color = new(1, 1, 1, 0.32f + 0.5f * ctx.Strength),
                 Color2 = usesSource ? new(x, y, width, height) : default, // source = the screen under the region
                 Params = new(ctx.Strength, (float)ctx.Quality, parameterZ,
-                             usesSource ? (FrameSourceParameter.ForcesProcedural(ctx) ? 2 : 0) : ctx.Get("originY")),
+                             usesSource ? FrameSourceParameter.ShaderFlag(ctx) : ctx.Get("originY")),
                 Params2 = new((int)_mode, Seed, 0, ctx.ReducedMotion ? 0.65f : ctx.Time),
             });
         }

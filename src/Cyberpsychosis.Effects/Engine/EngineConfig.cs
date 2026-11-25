@@ -11,9 +11,11 @@ public sealed class ResolvedEffectConfig
 {
     private readonly Dictionary<string, double> _values;
 
-    public ResolvedEffectConfig(EffectMetadata meta, EffectSettings settings, double masterIntensity)
+    public ResolvedEffectConfig(EffectMetadata meta, EffectSettings settings, double masterIntensity,
+                                FrameSourceMode frameSource = FrameSourceMode.Procedural)
     {
         Metadata = meta;
+        FrameSource = meta.UsesFrameSource ? frameSource : FrameSourceMode.Procedural;
         var s = meta.Normalize(settings.Clone());
         Enabled = s.Enabled;
         _values = new Dictionary<string, double>(s.Values, StringComparer.Ordinal);
@@ -40,6 +42,11 @@ public sealed class ResolvedEffectConfig
     public double Speed { get; }
     public Vector4 Primary { get; }
     public Vector4 Secondary { get; }
+    /// <summary>
+    /// The frame source this effect draws from: its override or the global source (always Procedural for effects
+    /// that do not use frame sources). Whether that source is actually available is decided on the render thread.
+    /// </summary>
+    public FrameSourceMode FrameSource { get; }
 
     public double Get(string key, double fallback = 0) => _values.TryGetValue(key, out var v) ? v : fallback;
 }
@@ -59,11 +66,6 @@ public sealed class EngineConfig
     public bool AllowScreenWide { get; init; } = true;
     /// <summary>Gaming Mode rules (applied while the foreground is borderless fullscreen).</summary>
     public GamingSettings Gaming { get; init; } = new();
-    /// <summary>
-    /// True when the frame source is not Procedural (custom image or live screen). Effects whose own look is
-    /// procedural (Temporal Stutter, Frame Dislocation) add source-content copies only then.
-    /// </summary>
-    public bool FrameSourceActive { get; init; }
     public double SessionLimitSeconds { get; init; }
     public EventSettings Events { get; init; } = new();
     public double Coverage { get; init; } = 0.5;
@@ -80,10 +82,12 @@ public sealed class EngineConfig
         var exp = settings.Experience;
         var safety = settings.Global.Safety;
         var dict = new Dictionary<string, ResolvedEffectConfig>(StringComparer.Ordinal);
+        var frameSource = settings.Global.FrameSource ?? new FrameSourceSettings();
         foreach (var def in registry.All)
         {
             exp.Effects.TryGetValue(def.Metadata.Id, out var s);
-            dict[def.Metadata.Id] = new ResolvedEffectConfig(def.Metadata, s ?? def.Metadata.CreateDefaultSettings(), exp.MasterIntensity);
+            dict[def.Metadata.Id] = new ResolvedEffectConfig(def.Metadata, s ?? def.Metadata.CreateDefaultSettings(), exp.MasterIntensity,
+                                                             frameSource.Effective(def.Metadata.Id));
         }
         return new EngineConfig
         {
@@ -98,7 +102,6 @@ public sealed class EngineConfig
             MaxFlashesPerSecond = Math.Clamp(safety.MaxFlashesPerSecond, 0, FlashGuard.HardMaxPerSecond),
             AllowScreenWide = safety.AllowScreenWideEffects,
             Gaming = (settings.Global.Gaming ?? new()).Clone().Sanitize(),
-            FrameSourceActive = (settings.Global.FrameSource?.Mode ?? FrameSourceMode.Procedural) != FrameSourceMode.Procedural,
             SessionLimitSeconds = Math.Max(0, safety.SessionLimitMinutes) * 60,
             Events = (exp.Events ?? new EventSettings()).Clone(),
             Coverage = Math.Clamp(exp.Coverage, 0.1, 1),

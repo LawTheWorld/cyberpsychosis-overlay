@@ -16,11 +16,13 @@ public class FrameSourceTests
     // ---- Settings and persistence
 
     [Fact]
-    public void NewUsers_StartProcedural_WithoutCaptureConsent()
+    public void NewUsers_PreferLiveScreen_WithoutCaptureConsent()
     {
         var s = new AppSettings().Global.FrameSource;
-        Assert.Equal(FrameSourceMode.Procedural, s.Mode);
+        Assert.Equal(FrameSourceMode.LiveScreen, s.Mode);
         Assert.False(s.LiveConsent);
+        Assert.False(s.WantsLiveCapture);
+        Assert.Empty(s.Overrides);
         Assert.Equal("", s.ImagePath);
         Assert.Equal(ImageFit.Fill, s.Fit);
     }
@@ -67,11 +69,12 @@ public class FrameSourceTests
     }
 
     [Fact]
-    public void OlderSettingsFiles_GetASafeFrameSource()
+    public void OlderSettingsWithoutAFrameSource_PreferLiveScreen_ButCaptureNothing()
     {
-        var loaded = SettingsStore.Deserialize("""{"schemaVersion":5,"global":{"general":{"advancedMode":true}}}""");
-        Assert.Equal(FrameSourceMode.Procedural, loaded.Global.FrameSource.Mode);
+        var loaded = SettingsStore.Deserialize("""{"schemaVersion":4,"global":{"general":{"advancedMode":true}}}""");
+        Assert.Equal(FrameSourceMode.LiveScreen, loaded.Global.FrameSource.Mode);
         Assert.False(loaded.Global.FrameSource.LiveConsent);
+        Assert.False(loaded.Global.FrameSource.WantsLiveCapture);
     }
 
     [Fact]
@@ -227,12 +230,13 @@ public class FrameSourceTests
     }
 
     [Fact]
-    public void EngineConfig_ReportsWhetherANonProceduralSourceIsActive()
+    public void EngineConfig_ResolvesTheGlobalSourceForFrameEffectsOnly()
     {
         var settings = TestHelpers.DefaultSettings(Registry);
-        Assert.False(EngineConfig.Build(settings, Registry).FrameSourceActive);
         settings.Global.FrameSource.Mode = FrameSourceMode.CustomImage;
-        Assert.True(EngineConfig.Build(settings, Registry).FrameSourceActive);
+        var cfg = EngineConfig.Build(settings, Registry);
+        Assert.Equal(FrameSourceMode.CustomImage, cfg.Effects[FrameMultiplicationEffect.Id].FrameSource);
+        Assert.Equal(FrameSourceMode.Procedural, cfg.Effects["hud-corruption"].FrameSource);
     }
 
     private static QuadInstance[] RenderPreview(AppSettings settings, string id, double seconds)
@@ -256,7 +260,7 @@ public class FrameSourceTests
         Assert.True(quads.Length >= 2);
         Assert.All(quads, q => Assert.Equal(quads[0].Color2, q.Color2));
         Assert.Equal(quads[0].Rect, quads[0].Color2);           // copy 0 sits exactly on its source
-        Assert.All(quads, q => Assert.Equal(0, q.Params.W));      // uses the shared source by default
+        Assert.All(quads, q => Assert.Equal(FrameSourceParameter.LiveFlag, q.Params.W)); // the global source (Live Screen by default)
         for (var i = 1; i < quads.Length; i++) Assert.True(quads[i].Params.Z > quads[i - 1].Params.Z);
     }
 
@@ -264,9 +268,9 @@ public class FrameSourceTests
     public void PerEffectProcedural_FlagsTheQuads()
     {
         var settings = TestHelpers.DefaultSettings(Registry);
-        settings.Experience.Effects[FrameMultiplicationEffect.Id].Values[FrameSourceParameter.Key] = 1;
+        settings.Global.FrameSource.SetOverride(FrameMultiplicationEffect.Id, FrameSourceMode.Procedural);
         var quads = RenderPreview(settings, FrameMultiplicationEffect.Id, 0.4);
-        Assert.All(quads, q => Assert.Equal(2, q.Params.W));
+        Assert.All(quads, q => Assert.Equal(FrameSourceParameter.ProceduralFlag, q.Params.W));
     }
 
     [Fact]
@@ -288,6 +292,7 @@ public class FrameSourceTests
             return total;
         }
         var procedural = TestHelpers.DefaultSettings(Registry);
+        procedural.Global.FrameSource.Mode = FrameSourceMode.Procedural;
         Assert.Equal(0, FrameCopies(procedural));
         var image = TestHelpers.DefaultSettings(Registry);
         image.Global.FrameSource.Mode = FrameSourceMode.CustomImage;

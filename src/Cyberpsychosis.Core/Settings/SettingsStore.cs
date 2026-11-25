@@ -168,6 +168,8 @@ public sealed class SettingsStore
         g.Performance.ParticleDetail = Clamp(g.Performance.ParticleDetail, 0, 100, 80);
         g.Performance.TemporalQuality = Clamp(g.Performance.TemporalQuality, 0, 100, 80);
         if (!Enum.IsDefined(g.Performance.AntiAliasing)) g.Performance.AntiAliasing = Rendering.AntiAliasingMode.X4;
+        g.FrameSource ??= new();
+        if (s.SchemaVersion < 6) MigrateFrameSourceOverrides(s);
         s.SchemaVersion = AppSettings.CurrentSchemaVersion;
         g.Safety.MaxLargeAreaOpacity = Clamp(g.Safety.MaxLargeAreaOpacity, 0.05, 0.5, 0.3);
         g.Safety.MaxFlashesPerSecond = Clamp(g.Safety.MaxFlashesPerSecond, 0, 3, 2);
@@ -189,6 +191,22 @@ public sealed class SettingsStore
     /// pre-migration backup) but it is never applied by a profile switch; <see cref="AudioMigration"/> reports differences.
     /// A v5 document always keeps its own <c>audio</c> section; a stray legacy section in it is ignored.
     /// </summary>
+    private static void MigrateFrameSourceOverrides(AppSettings s)
+    {
+        // Schema ≤ 5 → 6: the per-effect "source" parameter (0 = shared source, 1 = Procedural) was saved in the visual
+        // profile. It becomes a global per-effect override, so profile switches no longer change it. The global mode,
+        // image path and image settings are kept exactly as saved. Saved profile files keep the old value but it is
+        // no longer read (the parameter no longer exists).
+        foreach (var (id, effect) in s.Experience.Effects)
+        {
+            if (effect?.Values is null || !effect.Values.Remove(LegacySourceKey, out var v)) continue;
+            if (v >= 0.5) s.Global.FrameSource.Overrides.TryAdd(id, FrameSourceMode.Procedural);
+        }
+    }
+
+    /// <summary>The pre-schema-6 per-effect frame-source parameter key.</summary>
+    public const string LegacySourceKey = "source";
+
     private static void MigrateAudio(AppSettings s)
     {
         var g = s.Global;

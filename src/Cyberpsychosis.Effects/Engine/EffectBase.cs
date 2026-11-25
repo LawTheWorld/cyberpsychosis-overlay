@@ -156,8 +156,6 @@ public sealed class EffectRenderContext
     public WindowSnapshot Windows { get; private set; } = WindowSnapshot.Empty;
     /// <summary>Screen coverage 0.1..1.</summary>
     public float Coverage { get; private set; } = 0.5f;
-    /// <summary>A non-procedural frame source (custom image or live screen) is selected.</summary>
-    public bool FrameSourceActive { get; internal set; }
 
     private float _alphaScale;
 

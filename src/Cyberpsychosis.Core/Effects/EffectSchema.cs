@@ -131,6 +131,11 @@ public sealed class EffectMetadata
     /// </summary>
     public bool DefaultEnabled { get; init; } = true;
     public bool SupportsSoundReview { get; init; }
+    /// <summary>
+    /// Shows apparent screen imagery and therefore takes the global frame source (live screen, custom image or
+    /// procedural) or the effect's override in <c>Global.FrameSource.Overrides</c>. Procedural-only effects leave it false.
+    /// </summary>
+    public bool UsesFrameSource { get; init; }
     /// <summary>Covers a whole display; subject to the "allow screen-wide effects" safety switch.</summary>
     public bool ScreenWide { get; init; }
     /// <summary>The scheduler will not spawn this effect below this instability level (previews ignore it).</summary>
