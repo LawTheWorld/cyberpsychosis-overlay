@@ -151,6 +151,13 @@ Stage spawns skip cooldowns but still obey the flash guard and a hard cap of max
   red/cyan afterimage, screen fragment shuffle, digital recovery (Phase 4 remainder).
 - Capture-based distortion (Phase 7, opt-in only).
 
+## Library groups (UI 2.0)
+
+The Effects page groups effects for browsing: Frame manipulation, Temporal distortion, Optical corruption,
+Neural / HUD and Digital interference (`Effects/Library/EffectLibraryGroups.cs`). This is display only — the
+engine's `EffectCategory` metadata is unchanged. A new effect lands in **Other** until it is added to the map, so it
+is never hidden; `EffectLibraryGroupTests` fails if a registered effect is unmapped.
+
 ## Adding an effect
 
 1. Create a class in `src/Cyberpsychosis.Effects/Library/` deriving from `EffectDefinition`.

@@ -1,6 +1,50 @@
 # Changelog
 
-## Unreleased
+## v0.12.0-beta.1 — UI 2.0
+
+A redesigned control panel: the same features, organised so a new user can choose a profile and start effects from
+one page, while every advanced control stays one switch away.
+
+### Changed
+- **Navigation**: six sections — Dashboard, Effects, Profiles, Studio, Audio, Settings — with in-page tabs. Ctrl+1…6
+  open sections in either mode and a section reopens its last tab. A status bar on every page shows the session
+  state, active profile, auto-stop or remaining time, overlay FPS and audio, with Pause, Stop and an always-visible
+  Emergency stop.
+- **Simple / Advanced Mode**: a segmented switch in the sidebar. Simple Mode no longer hides destinations or flips
+  the mode when you navigate; Advanced-only tabs (Episodes, Automation, Settings › Advanced) show an explanation
+  and a switch. The choice is remembered and never resets settings.
+- **Dashboard**: session control (START/STOP, Pause, Emergency stop, live level), visual profile (official preset
+  tiles, any-profile picker, intensity, visual quality), session duration, a global audio card (mode, master
+  volume, current song with play/pause and next) and a Sandevistan card (state, engage, automatic activation), plus
+  live status. "Sound effects" is now "Audio on", which is what it always controlled.
+- **Effects**: one virtualised list of all 48 effects grouped into Frame manipulation, Temporal distortion, Optical
+  corruption, Neural / HUD and Digital interference, with search, an All / Enabled / Disabled / Favourites filter,
+  favourites, inline strength and a Preview/Stop toggle. Selecting an effect loops it in the in-app monitor and opens
+  the inspector (strength in Simple Mode, every parameter in Advanced Mode). Colour palettes moved here.
+- **Profiles**: Official presets, Creative profiles and Your profiles as clear sections; Create profile and Blank
+  profile up front; a details pane with Use this profile, Duplicate, Export, Rename, Delete and Load at launch;
+  names are asked for in a prompt instead of a shared text box.
+- **Audio studio**: a persistent GLOBAL AUDIO SETTINGS header with audio on and master volume, then Overview,
+  Music, Ambience, Reactive & takeover and (Advanced) Advanced sections. Effect sounds volume is visible in Simple Mode.
+- **Studio**: Timeline, Episodes, Sandevistan and Automation tabs with plain-language labels.
+- **Settings**: General, Display (with game mode), Performance (with graphics quality), Session (duration and safety
+  limits), Hotkeys (emergency stop, pause, Sandevistan), Audio devices, Advanced (data, reset, legacy audio) and About
+  (version, privacy, diagnostics).
+- **Design system**: charcoal surfaces, restrained crimson and muted cyan, sentence-case labels, a consistent type
+  scale, editable slider values (type a number, Enter applies, Esc reverts), status badges, a page fade and a brief
+  "Saved" confirmation — all without motion when reduced motion is on.
+
+### Added
+- Profile episode scheduling (on/off, frequency, intensity, complexity, recovery) in Studio › Episodes; it had no
+  GUI before.
+- Favourite effects (a global UI preference).
+
+### Notes
+- All settings, profiles and effect ids are unchanged; the only new setting is the favourites list.
+- Visual review used off-screen renders of every page at full and minimum size, 100/125/150 % scaling. Hover states,
+  live sessions and real high-DPI hardware were not reviewed on screen.
+
+## Unreleased (before UI 2.0)
 
 - Added twelve frame, optical and signal effects with per-monitor previews, advanced controls and profile automation. Frame Multiplication uses the generated-content fallback on this branch.
 - All twelve expansion effects now use their approved ElevenLabs recordings in the default Library pack. Advanced Audio Studio supports per-effect enable, volume, Preview/Stop Preview, replacement, frequency and animation timing.

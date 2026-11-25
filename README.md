@@ -20,7 +20,11 @@ Stop it (or close it) and every trace disappears instantly.
 
 ## Status
 
-**v0.11.0-beta.2 release candidate.** Audio settings apply to all visual profiles. The Audio page includes reactive volume and previews for Cinematic, Glitch Cut and Total Breakdown. See [the listening walkthrough](docs/AUDIO.md#listening-review).
+**v0.12.0-beta.1 — UI 2.0.** A redesigned control panel: six sections (Dashboard, Effects, Profiles, Studio, Audio,
+Settings), a Dashboard that gets you from launch to effects in one page, a grouped Effects library with a live
+inspector, and a sectioned Audio studio. Every earlier feature is still there ([parity checklist](docs/UI_2_FEATURE_INVENTORY.md)).
+
+**v0.11.0-beta.2.** Audio settings apply to all visual profiles. The Audio page includes reactive volume and previews for Cinematic, Glitch Cut and Total Breakdown. See [the listening walkthrough](docs/AUDIO.md#listening-review).
 
 **v0.10.0-beta.1 — adaptive audio draft.** Adds adaptive audio: an intensity-following ambient soundtrack, your own music with
 real-time distortion synced to the visuals, a Hybrid mix, and automatic Sandevistan activation. Tested on Windows 11
@@ -29,20 +33,21 @@ plans: [ROADMAP.md](ROADMAP.md).
 
 ## Features
 
-- **36 effects** (Effects page): RGB desync, block corruption, data tearing, chromatic shockwave, neural fracture,
-  reality shatter, signal cascade, perception collapse, temporal echo/stutter and more. Each has strength,
-  frequency, duration, cooldown, opacity, speed and colours, with live preview. See [EFFECTS.md](EFFECTS.md).
+- **48 effects** (Effects page), grouped into frame manipulation, temporal distortion, optical corruption,
+  neural / HUD and digital interference: RGB desync, frame multiplication, chromatic shockwave, neural fracture,
+  reality shatter, signal cascade, time skip and more. Search, filter, favourite, set strength inline and preview
+  each one; Advanced Mode exposes every parameter. See [EFFECTS.md](EFFECTS.md).
 - **Four official presets** — LOW, MEDIUM, HIGH, CYBERPSYCHO ([PRESETS.md](PRESETS.md)) — plus creative profiles
   (Neural Breakdown, Sandevistan Overdrive, Optical Failure, Ghost Protocol, Blackout Protocol, Unstable Chrome…)
   and unlimited custom profiles (save, duplicate, rename, export, import).
-- **Simple Mode / Advanced Settings.** New users see one dashboard: preset, profile, effect strength, visual
-  quality, session duration, sound on/off and volume. The **ADVANCED SETTINGS** switch reveals every page and
-  control. Switching only changes what is shown — nothing is reset.
+- **Simple and Advanced Mode.** New users get one Dashboard: profile, intensity, visual quality, session duration,
+  audio and Start. The Simple / Advanced switch in the sidebar reveals every detailed control. Switching only changes
+  what is shown — nothing is reset.
 - **Configurable session duration**: 15 min, 30 min, 1 h, 2 h (default), 4 h, custom (1 min–24 h) or unlimited,
   with remaining time, pause and restart.
-- **Studio** (Advanced): Intensity Timeline (keyframed master and per-effect intensity, e.g. 100 → 70 → 100 → 40 %),
-  Episode Studio (author your own audiovisual episodes), Sandevistan (hotkey-triggered time slow), Instability
-  (manual / progressive / randomized), anomaly director with staged events.
+- **Studio**: Intensity timeline (keyframed master and per-effect intensity, e.g. 100 → 70 → 100 → 40 %),
+  Sandevistan (hotkey or automatic time slow), and in Advanced Mode the Episode studio (author audiovisual episodes and
+  set how often the profile schedules them) and Automation (instability modes and the anomaly director).
 - **Audio** (off by default): two sound packs — LIBRARY (original sounds generated for this project) and ORIGINAL
   (synthesised in code) — synchronised with the visuals, quiet mode, per-category/effect volume, own clips.
   Never changes the Windows or device volume.
@@ -51,7 +56,11 @@ plans: [ROADMAP.md](ROADMAP.md).
 - **Safety**: emergency stop hotkey that works from any application, pause hotkey, photosensitivity limits that
   cannot be turned off (see [Privacy and safety](#privacy-and-safety)).
 
-![Episode Studio (Advanced Settings)](docs/images/episode-studio.png)
+![Effects library](docs/images/effects-library.png)
+
+![Audio studio](docs/images/audio-studio.png)
+
+![Episode studio (Advanced Mode)](docs/images/episode-studio.png)
 
 ## System requirements
 
@@ -76,20 +85,21 @@ it off first.
 
 ## Using it
 
-1. Choose a preset (LOW → CYBERPSYCHO) or any profile in the PROFILE list.
-2. Adjust **EFFECT STRENGTH** (how strong effects look) and **VISUAL QUALITY** (rendering detail; lower it on slow
-   PCs — it never changes intensity).
-3. Pick a **SESSION DURATION**.
+1. On the **Dashboard**, pick a preset tile (LOW → CYBERPSYCHO) or any profile in **Any profile**.
+2. Adjust **Intensity** (how strong effects look) and **Visual quality** (rendering detail; lower it on slow PCs —
+   it never changes intensity).
+3. Pick a **Session duration**.
 4. Press **START EFFECTS**. Effects never start by themselves — not even at Windows sign-in.
-5. **PAUSE** hides everything instantly and freezes the session (and its timer); **RESUME** continues.
-6. Stop with **STOP EFFECTS**, the **■ STOP** button in the title bar, the tray icon, or the emergency hotkey.
+5. **Pause** hides everything instantly and freezes the session (and its timer); **Resume** continues.
+6. Stop with **STOP EFFECTS**, **Stop** in the status bar, the tray icon, or **Emergency stop** (status bar,
+   Dashboard or hotkey).
 
 | Hotkey (default, changeable in Settings) | Action |
 |---|---|
 | **Ctrl + Alt + Shift + F12** | **Emergency stop** — removes every overlay window and silences audio, from any app |
 | Ctrl + Alt + Shift + F10 | Pause / resume |
 | Ctrl + Alt + Shift + F9 | Sandevistan (when enabled) |
-| Ctrl + 1…9 (in the app) | Jump to a page |
+| Ctrl + 1…6 (in the app) | Open Dashboard, Effects, Profiles, Studio, Audio, Settings |
 
 Closing the window keeps the app in the tray (configurable); exit from the tray menu.
 
@@ -113,12 +123,11 @@ auto-stop — emergency stop, pause, photosensitivity limits and resource limits
 
 ### Simple Mode and Advanced Settings
 
-| Simple Mode (default for new installs) | Advanced Settings |
+| Simple Mode (default for new installs) | Advanced Mode |
 |---|---|
-| Dashboard, Profiles, Audio, Settings | + Effects, Intensity Timeline, Episode Studio, Sandevistan, Instability, Graphics Quality, Performance, Gaming Mode, Displays & Look |
-| Essential controls on each page | Every control: per-effect settings, frequency, cooldowns, timelines, mixer, hotkeys, data, diagnostics |
+| All six sections; essential controls on each page. Episodes, Automation and Settings › Advanced show a short explanation and a switch. | Every control: per-effect parameters, scheduling, cooldowns, episode authoring, DSP and mixing envelopes, game mode, frame rate, data and diagnostics |
 
-Hidden settings keep their values and keep working. Settings files from earlier builds open in Advanced Settings so
+Hidden settings keep their values and keep working. Settings files from earlier builds open in Advanced Mode so
 nothing you used disappears.
 
 ## Troubleshooting

@@ -1,5 +1,12 @@
 # Roadmap
 
+## UI 2.0 ✅ (v0.12.0-beta.1)
+
+Six-section navigation with tabs and a persistent status bar, Simple/Advanced as visibility only, redesigned Dashboard,
+grouped Effects library with inspector, Profiles sections and details pane, sectioned Audio studio, eight Settings
+categories, profile episode scheduling UI, design system (docs/UI_2_DESIGN_SYSTEM.md). Parity checklist:
+docs/UI_2_FEATURE_INVENTORY.md. Open: on-screen review of hover/live states, real 125–200 % DPI hardware, high-contrast theme.
+
 ## Frame and signal expansion
 
 The twelve synthetic effects and global sound-candidate review controls are implemented. The generation metadata and hashes are in `audio-review/effect-candidates.json`. All twelve recordings are approved and integrated. Live multi-monitor testing and desktop-content reproduction remain open. Current visual evidence is from offscreen D3D rendering.
@@ -178,7 +185,8 @@ docs/INTEGRATION_SESSION_B.md.
 - ✅ GUI self-test (`--selftest`, 60 checks) and off-screen page rendering (`--render-pages`)
 - ⬜ Per-effect preview on a selectable safe sub-region
 - ⬜ GPU usage indicator (GPU engine performance counters)
-- 🟡 Keyboard shortcuts inside the app (Ctrl+1…9 pages, Ctrl+P episode preview, timeline editing keys); high-contrast theme check pending
+- 🟡 Keyboard shortcuts inside the app (Ctrl+1…6 sections, Ctrl+P episode preview, timeline editing keys); high-contrast theme check pending
+- ✅ UI 2.0 redesign (see the UI 2.0 section above)
 
 ## Phase 7 — Optional capture-based distortion ⬜
 

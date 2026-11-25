@@ -27,8 +27,13 @@ Advanced Mode or into an inspector, but they stay reachable.
 | Inventory | done | `85b1afd` |
 | Design system | done | `3923aeb` |
 | Navigation shell (six sections, tabs, status bar) | done | `92c96c9` |
-| Dashboard | done: §2.2 rows verified by `--selftest` and off-screen renders (wide, compact, 125/150 %) | this commit |
-| Effects, Profiles, Audio, Studio, Settings | pending (pages keep their pre-2.0 layout under the new styling) | — |
+| Dashboard | done | `86ab220` |
+| Effects library | done | `6219ada` |
+| Profiles | done | `d55b1c9` |
+| Audio studio | done | `97e0ced` |
+| Studio + Settings (eight categories, profile episode scheduling) | done | `64ee65e` |
+| Microinteractions, compact sidebar | done | `9f7564a` |
+| Docs, version 0.12.0-beta.1 | done | release commit |
 
 ### Scope legend
 
@@ -331,7 +336,7 @@ Each row gives: the feature; the current page › control; the setting or comman
 | ☐ | Large-area opacity cap, large onsets/second | Sliders (A) | `Global.Safety.MaxLargeAreaOpacity`, `MaxFlashesPerSecond` | G | A | Settings › Session & safety › Advanced |
 | ☐ | Always-enforced safety text | Text | — | — | S | Settings › Session & safety |
 | ☐ | Displays receiving effects | Monitor list (enable each), REFRESH | `Global.Display.DisabledMonitors` | G | A | Settings › Display |
-| ☐ | Window awareness | Checkbox (Displays and Gaming) | `Global.Display.TrackWindows` | G | A | Settings › Display (one place) |
+| ☐ | Window awareness | Checkbox (Displays and Gaming) | `Global.Display.TrackWindows` | G | A | Settings › Display (one place) ✔ |
 | ☐ | Graphics tier buttons ×5 | PERFORMANCE / BALANCED / HIGH / ULTRA / CINEMATIC | `SetQualityCommand` | G | A | Settings › Performance |
 | ☐ | Visual quality slider + tier + resolved text | Slider | `Global.Performance.VisualQuality` | G | A | Settings › Performance |
 | ☐ | Resolved rendering meters ×5, fine layers, live quality | Meters / text | `Meter*`, `FineLayersText`, `LiveQuality` | R | A | Settings › Performance |
@@ -476,18 +481,23 @@ The unit-test project cannot host WPF. Planned coverage:
 
 ---
 
-## 5. Parity sign-off (fill in when UI 2.0 lands)
+## 5. Parity sign-off (UI 2.0, v0.12.0-beta.1)
+
+Verified with `dotnet test` (720 tests), `--selftest` (416 checks in an isolated data folder) and off-screen
+`--render-pages` (every destination in Simple and Advanced Mode, every Audio section, Dashboard and Audio at minimum
+size at 100/125/150 %, profile-list wheel scrolling at two widths × three scales). Not verified on screen: hover
+states, a live session, real 125–200 % DPI hardware, high contrast.
 
 | Area | Verified by | Result |
 |---|---|---|
-| All 48 effects listed, enable + strength + preview + advanced params | unit (group mapping) + selftest + render | ☐ |
-| 4 presets, 7 creative, custom profiles: load, save, save as, new ×2, duplicate, rename, delete, import, export, startup | selftest | ☐ |
-| Profile switch leaves all audio untouched; song not restarted | selftest (existing release-critical check) | ☐ |
-| Timeline: edit, playback, loop, speed, mapping, persistence | selftest + TimelineTests | ☐ |
-| Episodes: library CRUD, preview, scheduling, profile scheduling (new) | selftest + EpisodeStudioTests | ☐ |
-| Sandevistan: engage, end, previews, auto settings, hotkey | selftest + Sandevistan tests | ☐ |
-| Audio: master, mode, music player, playlists, ambience, distortion, reactive, takeover ×3, previews toggle + single | selftest + audio tests | ☐ |
-| Session duration, graphics quality, performance, gaming, displays, safety caps, hotkeys, data, diagnostics | selftest | ☐ |
-| Emergency stop from Dashboard, shell, tray, hotkey | selftest + existing tests | ☐ |
-| Simple/Advanced: visibility only, persisted, safety controls always visible | selftest | ☐ |
-| Layout: small / medium / maximised; 100/125/150 % DPI; one scroll owner per page | render-pages + visual review | ☐ |
+| All 48 effects listed once, enable + inline strength + preview toggle + all parameters (Advanced) | `EffectLibraryGroupTests` + selftest (cards, groups, filters, favourites, monitor) + render | ☑ |
+| 4 presets, 7 creative, custom profiles: use, save, save as, create ×2, duplicate, rename, delete, import, export, load at launch | selftest (existing profile checks drive the same commands) | ☑ |
+| Profile switch leaves all audio untouched; song not restarted | selftest release-critical check (unchanged) + dashboard volume isolation check | ☑ |
+| Timeline: edit, playback, loop, speed, mapping, persistence | selftest + TimelineTests | ☑ |
+| Episodes: library CRUD, preview, scheduling, **profile scheduling (new)** | selftest + EpisodeStudioTests | ☑ |
+| Sandevistan: engage, end, previews, auto settings, hotkey | selftest + Sandevistan tests | ☑ |
+| Audio: master, mode, player, playlists, ambience, distortion, reactive, takeover ×3, preview toggles (single preview) | selftest + audio tests; sections render | ☑ |
+| Session duration, graphics quality, performance, game mode, displays, safety caps, hotkeys, data, diagnostics | selftest (eight Settings categories, embedding) + render | ☑ |
+| Emergency stop from Dashboard, status bar, tray, hotkey | same `EmergencyStop` path; selftest + existing tests | ☑ |
+| Simple/Advanced: visibility only, persisted, never flipped by navigation, safety controls visible in both | selftest (placeholder, mode toggle keeps settings) | ☑ |
+| Layout: small / medium / maximised; 100/125/150 %; one scroll owner per page | render-pages + profile scroll report | ☑ (off-screen) |
