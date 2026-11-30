@@ -151,7 +151,8 @@ public sealed class FrameSourceService
             "Frame effects will copy what is on your displays, so the screen itself appears to duplicate and glitch.\n\n"
             + "• Capture runs only while effects or a preview are on screen.\n"
             + "• Frames stay in GPU memory: nothing is saved, recorded or uploaded.\n"
-            + "• Live Screen excludes the app's own overlays. Show Effects in Screen Shares lets compatible display shares include them.\n"
+            + "• Live Screen excludes the app's own overlays. Show Effects in Screen Shares lets entire-screen shares include them.\n"
+            + "• The optional Stream View uses this same permission while it is open (Settings › Display › Streaming).\n"
             + "• Protected content stays protected; Windows may show a border around captured content.\n\n"
             + "If you cancel, frame effects show procedural imagery until you allow it or pick Custom image or Procedural.", "Allow");
         if (!ok)

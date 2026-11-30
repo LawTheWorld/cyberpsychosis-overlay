@@ -1611,9 +1611,26 @@
             <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="Streaming" Style="{StaticResource T.Heading}"/>
-                    <CheckBox Content="Show Effects in Screen Shares" IsChecked="{Binding ShowEffectsInScreenShares}"/>
-                    <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap" Text="Share the entire display to include effects. Live Screen needs automatic per-display capture and Windows support for filtering overlays. Otherwise Live Screen stays protected. Custom Image and Procedural can also be shared."/>
-                    <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap" Text="{Binding CaptureVisibility}" Margin="0,6,0,0"/>
+                    <CheckBox Content="Show Effects in Discord / Screen Shares" IsChecked="{Binding ShowEffectsInScreenShares}" AutomationProperties.Name="Show Effects in Screen Shares"/>
+                    <TextBlock Style="{StaticResource T.Label}" Text="Streaming status" Margin="0,8,0,2"/>
+                    <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap" Text="{Binding StreamingStatus}"/>
+                    <Button Content="Test Streaming Compatibility" Style="{StaticResource Btn.Cyan}" Command="{Binding TestStreamingCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                    <TextBlock Style="{StaticResource T.Mono}" TextWrapping="Wrap" Text="{Binding StreamingTestResult}" Margin="0,6,0,0"
+                               Visibility="{Binding StreamingTestResult, Converter={StaticResource NullVis}}"/>
+                    <StackPanel Margin="0,12,0,0" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolVis}}">
+                        <TextBlock Style="{StaticResource T.Label}" Text="Capture compatibility mode" Margin="0,0,0,2"/>
+                        <CheckBox Content="Stream View window (for Discord application / game-window shares)" IsChecked="{Binding StreamViewEnabled}"/>
+                        <TextBlock Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="0,2,0,6"
+                                   Text="A game-window share only contains that window, never the separate overlay. Stream View is a normal window that shows the chosen display with the effects on top: share it as an application in Discord. It opens behind your windows while effects run; keep it restored (not minimised). It copies the display on the GPU like Live Screen and needs the same permission. Close it to turn it off."/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource T.Body}" Text="Stream View display" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" Margin="8,0,0,0" ItemsSource="{Binding StreamViewDisplays}" SelectedValuePath="Key" DisplayMemberPath="Value"
+                                      SelectedValue="{Binding StreamViewDisplay}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Stream View display"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource T.Label}" Text="Capture diagnostics" Margin="0,8,0,2"/>
+                        <TextBlock Style="{StaticResource T.Caption}" TextWrapping="Wrap" Text="{Binding CaptureVisibility}"/>
+                    </StackPanel>
                 </StackPanel>
             </c:ChamferBorder>
             <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">

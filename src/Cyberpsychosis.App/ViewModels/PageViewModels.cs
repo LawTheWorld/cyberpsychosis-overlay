@@ -798,12 +798,94 @@ public sealed partial class DisplaysViewModel : PageViewModel
     public override string Subtitle => "Which displays receive effects, how effects follow windows, and game mode.";
     /// <summary>Game mode rules, shown on this page in Advanced Mode.</summary>
     public GamingModeViewModel? Gaming { get; init; }
-    public override void Refresh() { base.Refresh(); Gaming?.Refresh(); OnPropertyChanged(nameof(CaptureVisibility)); }
+    public override void Refresh()
+    {
+        base.Refresh();
+        Gaming?.Refresh();
+        OnPropertyChanged(nameof(CaptureVisibility));
+        OnPropertyChanged(nameof(StreamingStatus));
+        OnPropertyChanged(nameof(StreamViewEnabled)); // closing the Stream View window turns it off
+    }
+
+    // ---- Streaming (docs/SCREEN_SHARING.md). Simple Mode: the switch, the status and the test. Advanced: Stream View.
     public string CaptureVisibility => Host.Overlay.CaptureVisibility;
+    public string StreamingStatus => StreamingDiagnostics.StatusLine(StreamingSnapshotNow());
+
     public bool ShowEffectsInScreenShares
     {
         get => Host.Settings.Global.Display.ShowEffectsInScreenShares;
-        set { Host.Settings.Global.Display.ShowEffectsInScreenShares = value; Host.OnGlobalChanged(); OnPropertyChanged(); }
+        set
+        {
+            Host.Settings.Global.Display.ShowEffectsInScreenShares = value;
+            Host.OnGlobalChanged();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(StreamViewEnabled));
+            OnPropertyChanged(nameof(StreamingStatus));
+        }
+    }
+
+    /// <summary>Advanced "capture compatibility mode": also open the Stream View window for application-window shares.</summary>
+    public bool StreamViewEnabled
+    {
+        get => Host.Settings.Global.Display is { ShowEffectsInScreenShares: true, StreamingMode: StreamingMode.StreamView };
+        set
+        {
+            var d = Host.Settings.Global.Display;
+            // The Stream View copies a display, so it uses the same explicit capture permission as Live Screen.
+            if (value && !Host.Settings.Global.FrameSource.LiveConsent && Host.FrameSources?.AskLiveConsent() != true)
+            {
+                OnPropertyChanged();
+                return;
+            }
+            d.StreamingMode = value ? StreamingMode.StreamView : StreamingMode.EntireScreen;
+            if (value) d.ShowEffectsInScreenShares = true;
+            Host.OnGlobalChanged();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowEffectsInScreenShares));
+            OnPropertyChanged(nameof(StreamingStatus));
+        }
+    }
+
+    public IReadOnlyList<KeyValuePair<string, string>> StreamViewDisplays
+    {
+        get
+        {
+            var list = new List<KeyValuePair<string, string>> { new("", "Primary display") };
+            var mons = Platform.Windows.Monitors.Enumerate();
+            for (var i = 0; i < mons.Count; i++) list.Add(new(mons[i].DeviceName, mons[i].DisplayLabel(i)));
+            return list;
+        }
+    }
+
+    public string StreamViewDisplay
+    {
+        get => Host.Settings.Global.Display.StreamViewDisplay;
+        set { Host.Settings.Global.Display.StreamViewDisplay = value ?? ""; Host.OnGlobalChanged(); OnPropertyChanged(); }
+    }
+
+    [ObservableProperty] private string? _streamingTestResult;
+
+    /// <summary>Counters from the running overlay, or the settings-only view when nothing runs.</summary>
+    private StreamingSnapshot StreamingSnapshotNow()
+    {
+        var live = Host.Overlay.Streaming;
+        if (live.OverlayRunning) return live;
+        var g = Host.Settings.Global;
+        var plan = StreamingPlan.From(g.Display, g.FrameSource, Host.Overlay.PickedCaptureItem is not null);
+        return new StreamingSnapshot { SettingOn = g.Display.ShowEffectsInScreenShares, Mode = g.Display.StreamingMode, StreamViewBlocker = plan.StreamViewBlocker };
+    }
+
+    /// <summary>
+    /// Test Streaming Compatibility: reports each verification level separately from the running overlay's counters.
+    /// It never reads the screen; levels 3 and 4 need the capture probe and a real Discord viewer.
+    /// </summary>
+    [RelayCommand]
+    private void TestStreaming()
+    {
+        var checks = StreamingDiagnostics.Evaluate(StreamingSnapshotNow());
+        StreamingTestResult = StreamingDiagnostics.Summary(checks)
+            + "\n\nTo confirm level 4: start effects, share in Discord, and ask a viewer (or a second Discord account on another device) whether the glitches appear.";
+        Log.Info("Streaming test:\n" + StreamingTestResult);
     }
 
     public ObservableCollection<MonitorItem> Monitors { get; } = new();

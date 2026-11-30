@@ -119,6 +119,14 @@ public sealed class ApplicationHost : IDisposable
         ReportAudioMigration();
         Overlay = new OverlayManager(Engine, OverlayOptions.From(Settings.Global));
         Overlay.StateChanged += OnOverlayStateChanged;
+        Overlay.StreamViewClosedByUser += () => _ui.BeginInvoke(() =>
+        {
+            // Closing the window is the off switch: the overlay stays, display shares keep working.
+            if (Settings.Global.Display.StreamingMode != StreamingMode.StreamView) return;
+            Settings.Global.Display.StreamingMode = StreamingMode.EntireScreen;
+            OnGlobalChanged();
+            Notification?.Invoke("Stream View closed", "Turn Stream View on again under Settings › Display › Streaming.");
+        });
         FrameSources = new FrameSourceService(this);
         _ = FrameSources.ReloadAsync();
         SettingsReplaced += () => _ = FrameSources.ReloadAsync(); // import / reset may change the image path
