@@ -86,8 +86,9 @@ Frame-based effects (Frame Multiplication, Recursive Window Echo, Time Skip, …
   saved, recorded or uploaded. After an idle stretch the history is discarded so stale pixels never appear.
 - **No self-capture.** Every overlay window is excluded from capture (`WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004+)
   before capture starts; if any window cannot be excluded, Live screen is refused and effects use procedural
-  imagery. While Live screen is on, the overlay therefore also does not appear in your own screenshots or recordings;
-  switching to another source restores that.
+  imagery. With **Show Effects in Screen Shares** enabled, automatic display capture can switch to
+  per-session exclusion once every session confirms its full list. Compatible display shares and
+  recordings can then include the overlay. A picked source keeps global exclusion.
 - **Custom image**: only the file's location is saved. The file is read, never modified, copied or uploaded; a moved,
   renamed, damaged or deleted file is reported and effects fall back to procedural imagery until you choose again.
   Images are limited to 4096 px per side in GPU memory.

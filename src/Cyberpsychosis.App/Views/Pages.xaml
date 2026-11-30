@@ -1608,6 +1608,14 @@
     <!-- ===================================================== DISPLAYS / APPEARANCE -->
     <DataTemplate DataType="{x:Type vm:DisplaysViewModel}">
         <StackPanel MaxWidth="1100" HorizontalAlignment="Left">
+            <c:ChamferBorder Style="{StaticResource Panel}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Streaming" Style="{StaticResource T.Heading}"/>
+                    <CheckBox Content="Show Effects in Screen Shares" IsChecked="{Binding ShowEffectsInScreenShares}"/>
+                    <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap" Text="Share the entire display to include effects. Live Screen needs automatic per-display capture and Windows support for filtering overlays. Otherwise Live Screen stays protected. Custom Image and Procedural can also be shared."/>
+                    <TextBlock Style="{StaticResource T.Body}" TextWrapping="Wrap" Text="{Binding CaptureVisibility}" Margin="0,6,0,0"/>
+                </StackPanel>
+            </c:ChamferBorder>
             <c:ChamferBorder Style="{StaticResource Panel.Hot}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="Window awareness" Style="{StaticResource T.Heading}"/>

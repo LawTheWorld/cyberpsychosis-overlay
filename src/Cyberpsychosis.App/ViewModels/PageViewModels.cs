@@ -798,7 +798,13 @@ public sealed partial class DisplaysViewModel : PageViewModel
     public override string Subtitle => "Which displays receive effects, how effects follow windows, and game mode.";
     /// <summary>Game mode rules, shown on this page in Advanced Mode.</summary>
     public GamingModeViewModel? Gaming { get; init; }
-    public override void Refresh() { base.Refresh(); Gaming?.Refresh(); }
+    public override void Refresh() { base.Refresh(); Gaming?.Refresh(); OnPropertyChanged(nameof(CaptureVisibility)); }
+    public string CaptureVisibility => Host.Overlay.CaptureVisibility;
+    public bool ShowEffectsInScreenShares
+    {
+        get => Host.Settings.Global.Display.ShowEffectsInScreenShares;
+        set { Host.Settings.Global.Display.ShowEffectsInScreenShares = value; Host.OnGlobalChanged(); OnPropertyChanged(); }
+    }
 
     public ObservableCollection<MonitorItem> Monitors { get; } = new();
 

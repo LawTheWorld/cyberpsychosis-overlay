@@ -9,11 +9,9 @@ namespace Cyberpsychosis.App.Services;
 
 /// <summary>
 /// <c>--live-check &lt;file&gt;</c>: on-screen verification of the Live screen frame source with the real overlay and
-/// Windows Graphics Capture. Owner-approved, about 20 seconds, isolated <c>CYBERPSYCHOSIS_HOME</c> only. The overlay is
-/// excluded from capture, so screenshots cannot show the effect; the check uses the renderer's counters instead
-/// (frames received, captured size, draws that sampled the live screen, excluded overlay windows) — never pixels.
-/// Nothing captured is saved. Sequence: Live screen + consent → Frame Multiplication previews for ~16 s →
-/// switch to Procedural (captures released, exclusion lifted) → emergency stop.
+/// Windows Graphics Capture. Owner-approved, about 20 seconds, isolated <c>CYBERPSYCHOSIS_HOME</c> only.
+/// Compares global and session exclusion during live previews, switches to Procedural and exercises
+/// emergency stop. Records counters and affinity only. Nothing captured is saved.
 /// </summary>
 public static class LiveCaptureCheck
 {
@@ -34,6 +32,7 @@ public static class LiveCaptureCheck
 
         // Live screen with consent (isolated test home; the owner approved this on-screen test).
         var fs = host.Settings.Global.FrameSource;
+        host.Settings.Global.Display.ShowEffectsInScreenShares = false;
         fs.Mode = FrameSourceMode.LiveScreen;
         fs.LiveConsent = true;
         fs.CaptureFps = 30;
@@ -58,9 +57,25 @@ public static class LiveCaptureCheck
         string? liveStatus = null;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var nextPreview = 0.0;
+        string[] previews = ["frame-multiplication", "recursive-window-echo", "frame-dislocation", "temporal-stutter"];
+        var previewIndex = 0;
+        bool sharing = false;
         while (clock.Elapsed.TotalSeconds < 16)
         {
-            if (clock.Elapsed.TotalSeconds >= nextPreview) { host.Preview("frame-multiplication"); nextPreview += 2.5; }
+            if (!sharing && clock.Elapsed.TotalSeconds >= 5)
+            {
+                var normal = host.Overlay.FrameSourceCounters;
+                Check("normal Live Screen verifies global exclusion", normal.ActiveCaptures > 0 &&
+                    normal.ExcludedWindows == normal.ActiveCaptures, host.Overlay.CaptureVisibility);
+                host.Settings.Global.Display.ShowEffectsInScreenShares = true;
+                host.OnGlobalChanged();
+                sharing = true;
+            }
+            if (clock.Elapsed.TotalSeconds >= nextPreview)
+            {
+                host.Preview(previews[previewIndex++ % previews.Length]);
+                nextPreview += 2.5;
+            }
             await Task.Delay(250);
             var st = host.Overlay.FrameSourceCounters;
             if (st.FramesCopied > 0) first ??= st;
@@ -81,8 +96,11 @@ public static class LiveCaptureCheck
             last is not null && monitors.Any(m => m.Bounds.Width == last.CaptureWidth && m.Bounds.Height == last.CaptureHeight), size);
         Check("frame copies sampled the live screen", (last?.ScreenDraws ?? 0) > 50,
             $"{last?.ScreenDraws} live draws, {last?.ProceduralDraws} procedural (only before the first frame), {last?.PictureDraws} picture");
-        Check("every overlay window excluded from capture (no self-capture)", (last?.ExcludedWindows ?? 0) >= 1 && last!.ExcludedWindows == last.ActiveCaptures,
-            $"{last?.ExcludedWindows} excluded, {last?.ActiveCaptures} capture(s)");
+        Check("sharing uses verified session filters or retains global exclusion",
+            last is { ActiveCaptures: > 0 } && (last.DisplaySessionsFiltered
+                ? last.EligibleWindows == last.ActiveCaptures
+                : last.ExcludedWindows == last.ActiveCaptures),
+            $"Session filters: {last?.DisplaySessionsFiltered}. {host.Overlay.CaptureVisibility}");
         if (fpsSamples.Count > 0)
             Info($"overlay while capturing: {fpsSamples.Average():0} fps average, CPU {cpuSamples.Average():0.00} ms/frame (max {cpuSamples.Max():0.00})");
         Check("renderer stays responsive while capturing", cpuSamples.Count > 0 && cpuSamples.Average() < 8, cpuSamples.Count > 0 ? $"{cpuSamples.Average():0.00} ms" : "no samples");

@@ -76,7 +76,8 @@ own single-instance lock, so QA runs work while the user's copy is open.
   in the shader (live at t1, image at t2, both may be bound). The consent dialog appears only in interactive runs
   (`FrameSourceService.PromptForConsent`; never in QA modes, over games or from hotkeys). Live capture needs `LiveConsent`,
   runs only in `FrameSourceRuntime` on the render thread (GPU-only history), and is refused unless every overlay
-  window is excluded from capture. Never read capture frames back to the CPU or save them.
+  window is excluded from internal capture. Sharing may lift window-wide affinity only after every
+  automatic display session verifies its exclusion list. Never read capture frames back to the CPU or save them.
 - Graphics quality is not intensity: effects scale element counts with `ctx.Quality` (render detail) and
   afterimage/echo samples with `ctx.Temporal`, never strength/frequency. Engine `Quality` is only the adaptive
   scheduling-density factor. Settings JSON is camelCase (write test JSON that way).

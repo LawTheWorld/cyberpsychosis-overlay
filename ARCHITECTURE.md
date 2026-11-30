@@ -37,7 +37,7 @@ and the in-app monitor.
 | AnomalyDirector | `Effects/Engine/AnomalyDirector.cs` (event templates, focus, stabilisation/recovery, breakdown pacing) |
 | InstabilityController | `Core/Instability/InstabilityController.cs` |
 | WindowTracker | `Platform.Windows/WindowTracker.cs` → `Core/Rendering/WindowSnapshot.cs`; targeting in `Effects/Drawing/RegionTarget.cs` |
-| CaptureManager | not yet (Phase 7, opt-in) |
+| Live Screen | FrameSourceRuntime manages Windows Graphics Capture sessions and GPU history on the render thread. |
 | ProfileManager | `Core/Profiles/ProfileManager.cs`, presets in `Effects/Presets/BuiltInPresets.cs` |
 | AudioManager | not yet (Phase 8) |
 | PerformanceMonitor | `Overlay/PerformanceMonitor.cs` |
@@ -98,8 +98,11 @@ WM_NCHITTEST -> HTTRANSPARENT, WM_MOUSEACTIVATE -> MA_NOACTIVATE
 - Exclusive-fullscreen Direct3D apps bypass DWM composition. The overlay detects this
   (`SHQueryUserNotificationState`) and stops drawing until it ends. It never tries to inject into games.
   Borderless-windowed games are normal windows, so the overlay draws over them.
-- `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` is intentionally **not** used yet, so screenshots
-  and recordings include the effects. Phase 7 will use it on overlays to avoid capture recursion.
+- Live Screen first sets and verifies `WDA_EXCLUDEFROMCAPTURE` on every overlay. In the opt-in
+  sharing mode, automatic monitor sessions install and read back a WGC exclusion list before
+  capture starts. Global affinity can be lifted only after every session confirms every overlay.
+  Policy changes, display rebuilds and device recovery dispose the old sessions and surfaces.
+  See [screen sharing and viewer verification](docs/SCREEN_SHARING.md).
 
 ## Rendering pipeline
 

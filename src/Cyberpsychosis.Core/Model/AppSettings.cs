@@ -394,6 +394,7 @@ public sealed class HotkeySettings
 
 public sealed class DisplaySettings
 {
+    public bool ShowEffectsInScreenShares { get; set; }
     /// <summary>Device names (e.g. \\.\DISPLAY2) excluded from effects. Empty = all displays.</summary>
     public List<string> DisabledMonitors { get; set; } = new();
     /// <summary>Device name of the display used for previews; empty = primary.</summary>

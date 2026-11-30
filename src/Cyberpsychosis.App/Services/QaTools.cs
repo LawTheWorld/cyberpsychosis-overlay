@@ -79,7 +79,7 @@ public static class QaTools
         window.Width = window.MinWidth;
         window.Height = window.MinHeight;
         var root = (FrameworkElement)window.Content;
-        foreach (var key in new[] { "audio", "dashboard" })
+        foreach (var key in new[] { "audio", "dashboard", "display" })
         {
             vm.NavigateCommand.Execute(key);
             foreach (var percent in new[] { 100, 125, 150 })

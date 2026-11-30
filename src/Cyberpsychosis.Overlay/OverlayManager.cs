@@ -28,6 +28,7 @@ public sealed record OverlayOptions
     public bool TrackWindows { get; init; } = true;
     /// <summary>Frame source for frame-based effects (a copy; the render thread never sees the live settings object).</summary>
     public FrameSourceSettings FrameSource { get; init; } = new();
+    public bool ShowEffectsInScreenShares { get; init; }
 
     /// <param name="gaming">True while Gaming Mode rules apply (FPS cap override).</param>
     public static OverlayOptions From(GlobalSettings g, bool gaming = false) => new()
@@ -39,6 +40,7 @@ public sealed record OverlayOptions
         Quality = RenderQuality.Resolve(g.Performance),
         TrackWindows = g.Display.TrackWindows,
         FrameSource = (g.FrameSource ?? new()).Clone(),
+        ShowEffectsInScreenShares = g.Display.ShowEffectsInScreenShares,
     };
 }
 
@@ -94,9 +96,12 @@ public sealed class OverlayManager : IDisposable
 
     /// <summary>Frame-source counters for diagnostics and QA (no pixel data).</summary>
     public sealed record FrameSourceStats(long FramesCopied, long ScreenDraws, long PictureDraws, long ProceduralDraws, int ExcludedWindows,
-                                          int CaptureWidth, int CaptureHeight, int ActiveCaptures);
+                                          int CaptureWidth, int CaptureHeight, int ActiveCaptures,
+                                          int EligibleWindows = 0, bool DisplaySessionsFiltered = false);
     private volatile FrameSourceStats _frameSourceStats = new(0, 0, 0, 0, 0, 0, 0, 0);
     public FrameSourceStats FrameSourceCounters => _frameSourceStats;
+    private volatile string _captureVisibility = "No active overlay.";
+    public string CaptureVisibility => _captureVisibility;
 
     public OverlayState State => _state;
     public PerformanceSnapshot Performance => _perf;
@@ -202,11 +207,18 @@ public sealed class OverlayManager : IDisposable
             var needsClear = true;
             var consecutiveErrors = 0;
             uint frameIndex = 0;
+            LiveCaptureProtection? previousProtection = null;
 
             while (!_stopRequested)
             {
                 if (!OverlayWindow.PumpMessages()) { exitReason = "WM_QUIT"; break; }
                 var opts = _options;
+                var picked = _pickedItem;
+                var protection = LiveCapturePolicy.Resolve(opts.FrameSource, opts.ShowEffectsInScreenShares, picked is not null);
+                // Recreate windows as well as captures: never expose a previously presented
+                // frame from a picked source when transitioning to shareable surfaces.
+                if (previousProtection.HasValue && previousProtection != protection) _rebuildRequested = true;
+                previousProtection = protection;
 
                 // Effective quality: the user's request reduced by the adaptive pressure level.
                 var quality = RenderQuality.ApplyAdaptive(opts.Quality, opts.AutoQuality ? perf.AdaptiveLevel : 0);
@@ -256,7 +268,8 @@ public sealed class OverlayManager : IDisposable
                 var hasContent = _engine.HasVisibleContent && !yielding;
                 try
                 {
-                    frameSource.Sync(gd, sourceTargets, targetsVersion, opts.FrameSource, _picture, _pickedItem, _pictureProblem, hasContent, now);
+                    frameSource.Sync(gd, sourceTargets, targetsVersion, opts.FrameSource, _picture, picked, _pictureProblem, hasContent, now,
+                        protection == LiveCaptureProtection.PreferDisplaySessionFilter);
                 }
                 catch (Exception ex) when (ex is not DeviceLostException)
                 {
@@ -270,8 +283,23 @@ public sealed class OverlayManager : IDisposable
                 if (statsTimer >= 0.5)
                 {
                     statsTimer = 0;
+                    int excluded = 0, eligible = 0;
+                    foreach (var t in targets)
+                    {
+                        switch (t.Window.CaptureAffinity)
+                        {
+                            case 0: eligible++; break;
+                            case 0x11: excluded++; break;
+                        }
+                    }
+                    _captureVisibility = $"Windows affinity: {eligible} eligible, {excluded} excluded, {targets.Count - eligible - excluded} other or unknown."
+                        + (frameSource.DisplaySessionsFiltered ? " Live Screen filters its own capture sessions."
+                            : opts.ShowEffectsInScreenShares && excluded > 0
+                                ? (picked is null ? " Live Screen protection takes priority on this system." : " The picked source requires global exclusion.")
+                                : "");
                     _frameSourceStats = new FrameSourceStats(frameSource.FramesCopied, frameSource.ScreenDraws, frameSource.PictureDraws, frameSource.ProceduralDraws,
-                        frameSource.ExcludedWindows, frameSource.CaptureWidth, frameSource.CaptureHeight, frameSource.ActiveCaptures);
+                        excluded, frameSource.CaptureWidth, frameSource.CaptureHeight, frameSource.ActiveCaptures,
+                        eligible, frameSource.DisplaySessionsFiltered);
                 }
 
                 if (hasContent || needsClear)
@@ -372,6 +400,8 @@ public sealed class OverlayManager : IDisposable
             _frameSourceStatus = FrameSourceStatus.Idle;
             _pictureStatus = null;
             _liveStatus = null;
+            _captureVisibility = "No active overlay.";
+            _frameSourceStats = new(0, 0, 0, 0, 0, 0, 0, 0);
             Teardown(targets, surfaces);
             try { gd?.Dispose(); } catch (Exception ex) { Log.Warn($"Device dispose failed: {ex.Message}"); }
             _perf = PerformanceSnapshot.Empty;

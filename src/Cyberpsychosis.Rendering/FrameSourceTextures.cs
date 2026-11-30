@@ -71,12 +71,15 @@ public sealed class ScreenCapture : IDisposable
     }
 
     /// <summary>Capture of a display by its HMONITOR.</summary>
-    public static ScreenCapture ForMonitor(GraphicsDevice gd, nint monitor, int historyCount) => new(gd, CaptureInterop.ItemForMonitor(monitor), historyCount);
+    public static ScreenCapture ForMonitor(GraphicsDevice gd, nint monitor, int historyCount, Windows.UI.WindowId[]? exclusions = null)
+        => new(gd, CaptureInterop.ItemForMonitor(monitor), historyCount, exclusions);
 
     /// <summary>Capture of an item the user chose in the system picker (window or display).</summary>
     public static ScreenCapture ForItem(GraphicsDevice gd, GraphicsCaptureItem item, int historyCount) => new(gd, item, historyCount);
 
-    private ScreenCapture(GraphicsDevice gd, GraphicsCaptureItem item, int historyCount)
+    public bool SessionFiltered { get; }
+
+    private ScreenCapture(GraphicsDevice gd, GraphicsCaptureItem item, int historyCount, Windows.UI.WindowId[]? exclusions = null)
     {
         _gd = gd;
         _item = item;
@@ -84,11 +87,22 @@ public sealed class ScreenCapture : IDisposable
         _size = item.Size;
         var device = CaptureInterop.CreateWinRtDevice(gd.Device);
         _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, _size);
-        _session = _pool.CreateCaptureSession(item);
-        try { _session.IsCursorCaptureEnabled = false; } catch (Exception) { /* older Windows: cursor may be captured */ }
-        try { _session.IsBorderRequired = false; } catch (Exception) { /* border stays visible: Windows shows that capture is active */ }
-        _session.StartCapture();
-        Description = item.DisplayName;
+        try
+        {
+            _session = _pool.CreateCaptureSession(item);
+            // The caller already has global exclusion on every window. If filtering fails,
+            // the capture can still start safely and the caller retains global exclusion.
+            if (exclusions is not null)
+            {
+                try { SessionFiltered = DisplaySessionExclusion.TryApply(_session, exclusions); }
+                catch (Exception ex) { Log.Warn($"Display session exclusion unavailable: {ex.Message}"); }
+            }
+            try { _session.IsCursorCaptureEnabled = false; } catch (Exception) { /* older Windows: cursor may be captured */ }
+            try { _session.IsBorderRequired = false; } catch (Exception) { /* border stays visible: Windows shows that capture is active */ }
+            _session.StartCapture();
+            Description = item.DisplayName;
+        }
+        catch { Dispose(); throw; }
     }
 
     public string Description { get; }

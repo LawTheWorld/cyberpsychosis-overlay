@@ -24,11 +24,12 @@ public sealed record FrameSourceStatus(FrameSourceMode Mode, bool Active, string
 internal sealed class FrameSourceRuntime : IDisposable
 {
     private PictureTexture? _picture;
-    private readonly Dictionary<string, ScreenCapture> _screens = new(StringComparer.Ordinal);
+    private readonly DisplayCaptureSet<ScreenCapture> _screens = new();
     private ScreenCapture? _picked;
     private GraphicsCaptureItem? _pickedItem;
     private readonly HashSet<nint> _excluded = new();
     private bool _wasIdle = true;
+    private bool _sessionsFiltered;
     private FrameSourceSettings _settings = new();
     private int _syncedTargets = -1;             // target-list version the live captures were built for
     private (string?, int, int) _liveStatusKey;  // avoids formatting a status string every frame
@@ -51,7 +52,7 @@ internal sealed class FrameSourceRuntime : IDisposable
     public long ScreenDraws { get; private set; }
     public long PictureDraws { get; private set; }
     public long ProceduralDraws { get; private set; }
-    public int ExcludedWindows => _excluded.Count;
+    public bool DisplaySessionsFiltered => _sessionsFiltered;
     public int CaptureWidth { get; private set; }
     public int CaptureHeight { get; private set; }
 
@@ -59,12 +60,12 @@ internal sealed class FrameSourceRuntime : IDisposable
 
     /// <summary>Brings resources in line with the settings. Call once per frame before drawing.</summary>
     public void Sync(GraphicsDevice gd, IReadOnlyList<TargetInfo> targets, int targetsVersion, FrameSourceSettings settings, PictureData? picture,
-                     GraphicsCaptureItem? picked, string? pictureProblem, bool drawing, double now)
+                     GraphicsCaptureItem? picked, string? pictureProblem, bool drawing, double now, bool shareDisplays)
     {
         _settings = settings;
         if (settings.Needs(FrameSourceMode.CustomImage)) SyncPicture(gd, picture, pictureProblem);
         else ReleasePicture();
-        if (settings.Needs(FrameSourceMode.LiveScreen)) SyncLive(gd, targets, targetsVersion, settings, picked, drawing, now);
+        if (settings.Needs(FrameSourceMode.LiveScreen)) SyncLive(gd, targets, targetsVersion, settings, picked, drawing, now, shareDisplays);
         else ReleaseCaptures(targets);
         var global = StatusFor(settings.Mode);
         if (!ReferenceEquals(Status, global)) Status = global;
@@ -97,7 +98,7 @@ internal sealed class FrameSourceRuntime : IDisposable
         _liveStatus = new(FrameSourceMode.LiveScreen, active, text);
     }
 
-    private void SyncLive(GraphicsDevice gd, IReadOnlyList<TargetInfo> targets, int targetsVersion, FrameSourceSettings s, GraphicsCaptureItem? picked, bool drawing, double now)
+    private void SyncLive(GraphicsDevice gd, IReadOnlyList<TargetInfo> targets, int targetsVersion, FrameSourceSettings s, GraphicsCaptureItem? picked, bool drawing, double now, bool shareDisplays)
     {
         if (!s.LiveConsent)
         {
@@ -114,7 +115,7 @@ internal sealed class FrameSourceRuntime : IDisposable
         // Never capture ourselves: every overlay window must be excluded first, or no capture runs at all.
         foreach (var t in targets)
         {
-            if (_excluded.Contains(t.Window.Handle)) continue;
+            if (_sessionsFiltered || _excluded.Contains(t.Window.Handle)) continue;
             if (!t.Window.ExcludeFromCapture())
             {
                 ReleaseCaptures(targets);
@@ -131,8 +132,7 @@ internal sealed class FrameSourceRuntime : IDisposable
             if (!rebuild) { /* captures already match the targets */ }
             else if (picked is not null)
             {
-                foreach (var c in _screens.Values) c.Dispose();
-                _screens.Clear();
+                _screens.Dispose();
                 if (!ReferenceEquals(picked, _pickedItem) || _picked is null || _picked.Closed)
                 {
                     _picked?.Dispose();
@@ -143,13 +143,11 @@ internal sealed class FrameSourceRuntime : IDisposable
             else
             {
                 _picked?.Dispose(); _picked = null; _pickedItem = null;
-                foreach (var t in targets)
-                    if (!_screens.ContainsKey(t.Display.DeviceName))
-                        _screens[t.Display.DeviceName] = ScreenCapture.ForMonitor(gd, t.Window.MonitorHandle, s.HistoryFrames);
-                foreach (var stale in _screens.Keys.Where(k => targets.All(t => t.Display.DeviceName != k)).ToList())
+                _sessionsFiltered = RebuildDisplaySessions(gd, targets, s.HistoryFrames, shareDisplays);
+                if (_sessionsFiltered)
                 {
-                    _screens[stale].Dispose();
-                    _screens.Remove(stale);
+                    foreach (var t in targets) t.Window.IncludeInCapture();
+                    _excluded.Clear();
                 }
             }
             _syncedTargets = targetsVersion;
@@ -185,7 +183,9 @@ internal sealed class FrameSourceRuntime : IDisposable
         _liveStatusKey = key;
         SetStatus(true, _picked is not null
             ? $"Live: {(_picked.Description.Length > 0 ? _picked.Description : "picked source")} at {s.CaptureFps} fps. Overlays are excluded from capture; frames stay in GPU memory."
-            : $"Live: {_screens.Count} display(s) at {s.CaptureFps} fps. Overlays are excluded from capture; frames stay in GPU memory.");
+            : $"Live: {_screens.Count} display(s) at {s.CaptureFps} fps. " + (_sessionsFiltered
+                ? "Overlay windows are filtered inside each Live Screen session."
+                : "Overlays are excluded from capture; frames stay in GPU memory."));
     }
 
     /// <summary>
@@ -223,13 +223,20 @@ internal sealed class FrameSourceRuntime : IDisposable
 
     public int ActiveCaptures => _screens.Count + (_picked is null ? 0 : 1);
 
+    private bool RebuildDisplaySessions(GraphicsDevice gd, IReadOnlyList<TargetInfo> targets, int history, bool share)
+    {
+        var exclusions = share ? targets.Select(t => new Windows.UI.WindowId((ulong)t.Window.Handle)).ToArray() : null;
+        return _screens.Rebuild(targets, t => t.Display.DeviceName,
+            t => ScreenCapture.ForMonitor(gd, t.Window.MonitorHandle, history, exclusions), c => c.SessionFiltered);
+    }
+
     private void ReleasePicture() { _picture?.Dispose(); _picture = null; }
 
     private void ReleaseCaptures(IReadOnlyList<TargetInfo> targets)
     {
-        foreach (var c in _screens.Values) c.Dispose();
-        _screens.Clear();
+        _screens.Dispose();
         _picked?.Dispose(); _picked = null; _pickedItem = null;
+        _sessionsFiltered = false;
         if (_excluded.Count == 0) return;
         foreach (var t in targets) if (_excluded.Contains(t.Window.Handle)) t.Window.IncludeInCapture(); // recordings show the overlay again
         _excluded.Clear();
@@ -241,11 +248,11 @@ internal sealed class FrameSourceRuntime : IDisposable
     public void Release()
     {
         ReleasePicture();
-        foreach (var c in _screens.Values) c.Dispose();
-        _screens.Clear();
+        _screens.Dispose();
         _picked?.Dispose(); _picked = null; _pickedItem = null;
         _excluded.Clear();
         _wasIdle = true;
+        _sessionsFiltered = false;
         _syncedTargets = -1;
         _liveStatusKey = default;
     }

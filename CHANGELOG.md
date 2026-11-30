@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Settings → Display → Streaming adds **Show Effects in Screen Shares** and reports the Windows
+  capture affinity of active overlays. Compatible entire-display shares can include Live Screen
+  effects on systems with WGC display-session exclusion. A picked source or an unavailable filter
+  keeps Live Screen under global exclusion. [Compatibility and viewer checks](docs/SCREEN_SHARING.md)
+
 ## v0.13.0-beta.2 — Global frame source, Live Screen by default
 
 ### Changed

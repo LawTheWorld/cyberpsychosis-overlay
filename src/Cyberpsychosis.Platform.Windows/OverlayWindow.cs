@@ -72,6 +72,8 @@ public sealed class OverlayWindow : IDisposable
     /// <summary>Undoes <see cref="ExcludeFromCapture"/> (screenshots and recordings include the overlay again).</summary>
     public void IncludeInCapture() { if (Handle != 0) SetWindowDisplayAffinity(Handle, 0); }
 
+    public uint? CaptureAffinity => Handle != 0 && GetWindowDisplayAffinity(Handle, out var affinity) ? affinity : null;
+
     /// <summary>HMONITOR of the display this overlay covers.</summary>
     public nint MonitorHandle => Handle == 0 ? 0 : MonitorFromWindow(Handle, 2 /* MONITOR_DEFAULTTONEAREST */);
 
