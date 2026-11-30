@@ -12,6 +12,7 @@
     <Project Path="tests/Cyberpsychosis.Tests/Cyberpsychosis.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/Cyberpsychosis.CaptureProbe/Cyberpsychosis.CaptureProbe.csproj" />
     <Project Path="tools/Cyberpsychosis.OverlaySmoke/Cyberpsychosis.OverlaySmoke.csproj" />
     <Project Path="tools/Cyberpsychosis.RenderStill/Cyberpsychosis.RenderStill.csproj" />
   </Folder>
