@@ -29,6 +29,10 @@ public sealed record OverlayOptions
     /// <summary>Frame source for frame-based effects (a copy; the render thread never sees the live settings object).</summary>
     public FrameSourceSettings FrameSource { get; init; } = new();
     public bool ShowEffectsInScreenShares { get; init; }
+    /// <summary>Advanced: also open the Stream View window (needs Show Effects in Screen Shares and capture consent).</summary>
+    public StreamingMode StreamingMode { get; init; }
+    /// <summary>Display the Stream View mirrors (device name; empty = primary).</summary>
+    public string StreamViewDisplay { get; init; } = "";
 
     /// <param name="gaming">True while Gaming Mode rules apply (FPS cap override).</param>
     public static OverlayOptions From(GlobalSettings g, bool gaming = false) => new()
@@ -41,6 +45,8 @@ public sealed record OverlayOptions
         TrackWindows = g.Display.TrackWindows,
         FrameSource = (g.FrameSource ?? new()).Clone(),
         ShowEffectsInScreenShares = g.Display.ShowEffectsInScreenShares,
+        StreamingMode = g.Display.StreamingMode,
+        StreamViewDisplay = g.Display.StreamViewDisplay ?? "",
     };
 }
 
@@ -102,6 +108,17 @@ public sealed class OverlayManager : IDisposable
     public FrameSourceStats FrameSourceCounters => _frameSourceStats;
     private volatile string _captureVisibility = "No active overlay.";
     public string CaptureVisibility => _captureVisibility;
+
+    private volatile StreamingSnapshot _streaming = new();
+    /// <summary>Screen-sharing counters of the running overlay (affinity readback, session filters, Stream View). No pixels.</summary>
+    public StreamingSnapshot Streaming => _streaming;
+
+    /// <summary>Raised on the render thread when the user closes the Stream View window; the host turns the option off.</summary>
+    public event Action? StreamViewClosedByUser;
+
+    /// <summary>Window handle of the open Stream View (0 = none). Diagnostics and QA only.</summary>
+    public nint StreamViewHandle => _streamViewHandle;
+    private volatile nint _streamViewHandle;
 
     public OverlayState State => _state;
     public PerformanceSnapshot Performance => _perf;
@@ -208,13 +225,36 @@ public sealed class OverlayManager : IDisposable
             var consecutiveErrors = 0;
             uint frameIndex = 0;
             LiveCaptureProtection? previousProtection = null;
+            StreamViewWindow? streamWindow = null;
+            WindowSurface? streamSurface = null;
+            OverlayOptions? streamClosedFor = null; // options in force when the user closed the Stream View (do not reopen)
+            OverlayOptions? streamFailedFor = null; // options in force when the Stream View failed to open (no retry each frame)
+            var plan = new StreamingPlan(false, false, null);
+            OverlayOptions? planFor = null;
+            Windows.Graphics.Capture.GraphicsCaptureItem? planPicked = null;
+            void CloseStream()
+            {
+                try { streamSurface?.Dispose(); } catch (Exception ex) { Log.Warn($"Stream View surface dispose: {ex.Message}"); }
+                streamSurface = null;
+                try { streamWindow?.Dispose(); } catch (Exception ex) { Log.Warn($"Stream View dispose: {ex.Message}"); }
+                streamWindow = null;
+                _streamViewHandle = 0;
+            }
+            _streamCleanup = CloseStream;
 
             while (!_stopRequested)
             {
                 if (!OverlayWindow.PumpMessages()) { exitReason = "WM_QUIT"; break; }
                 var opts = _options;
                 var picked = _pickedItem;
-                var protection = LiveCapturePolicy.Resolve(opts.FrameSource, opts.ShowEffectsInScreenShares, picked is not null);
+                // Recomputed only when the options or the picked source change (no per-frame allocation).
+                if (!ReferenceEquals(opts, planFor) || !ReferenceEquals(picked, planPicked))
+                {
+                    plan = StreamingPlan.From(opts.ShowEffectsInScreenShares, opts.StreamingMode, opts.FrameSource, picked is not null);
+                    planFor = opts;
+                    planPicked = picked;
+                }
+                var protection = LiveCapturePolicy.Resolve(opts.FrameSource, opts.ShowEffectsInScreenShares, picked is not null, plan.StreamView);
                 // Recreate windows as well as captures: never expose a previously presented
                 // frame from a picked source when transitioning to shareable surfaces.
                 if (previousProtection.HasValue && previousProtection != protection) _rebuildRequested = true;
@@ -232,6 +272,41 @@ public sealed class OverlayManager : IDisposable
                     Build(gd, targets, surfaces);
                     RefreshSourceTargets(targets, sourceTargets, ref targetsVersion);
                     needsClear = true;
+                }
+
+                // ---- Stream View lifecycle. The window survives overlay rebuilds (render scale, policy changes) so a
+                // Discord share of it keeps working; only its swap chain follows the device.
+                if (streamWindow is { CloseRequested: true })
+                {
+                    Log.Info("Stream View closed by the user.");
+                    CloseStream();
+                    streamClosedFor = opts;
+                    try { StreamViewClosedByUser?.Invoke(); } catch (Exception ex) { Log.Error("StreamViewClosedByUser handler failed", ex); }
+                }
+                var streamTarget = plan.StreamView ? PickStreamTarget(targets, opts.StreamViewDisplay) : null;
+                if (streamWindow is not null && (streamTarget is null || streamWindow.Monitor.DeviceName != streamTarget.Display.DeviceName)) CloseStream();
+                if (streamWindow is null && streamTarget is not null && !ReferenceEquals(opts, streamClosedFor) && !ReferenceEquals(opts, streamFailedFor))
+                {
+                    try
+                    {
+                        var monitor = Monitors.Enumerate().First(m => m.DeviceName == streamTarget.Display.DeviceName);
+                        streamWindow = new StreamViewWindow(monitor);
+                        streamSurface = new WindowSurface(gd, streamWindow.Handle, monitor.Bounds.Width, monitor.Bounds.Height);
+                        streamWindow.ShowBehind();
+                        _streamViewHandle = streamWindow.Handle;
+                        Log.Info($"Stream View opened for {monitor.DeviceName} ({monitor.Bounds.Width}x{monitor.Bounds.Height}), behind other windows.");
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn($"Stream View could not open: {ex.Message}");
+                        CloseStream();
+                        streamFailedFor = opts;
+                    }
+                }
+                if (streamWindow is not null && streamSurface is null)
+                {
+                    try { streamSurface = new WindowSurface(gd, streamWindow.Handle, streamWindow.Monitor.Bounds.Width, streamWindow.Monitor.Bounds.Height); }
+                    catch (Exception ex) { Log.Warn($"Stream View surface failed: {ex.Message}"); CloseStream(); streamFailedFor = opts; }
                 }
 
                 var now = clock.Elapsed.TotalSeconds;
@@ -269,7 +344,7 @@ public sealed class OverlayManager : IDisposable
                 try
                 {
                     frameSource.Sync(gd, sourceTargets, targetsVersion, opts.FrameSource, _picture, picked, _pictureProblem, hasContent, now,
-                        protection == LiveCaptureProtection.PreferDisplaySessionFilter);
+                        protection == LiveCaptureProtection.PreferDisplaySessionFilter, streamWindow?.Handle ?? 0);
                 }
                 catch (Exception ex) when (ex is not DeviceLostException)
                 {
@@ -297,29 +372,61 @@ public sealed class OverlayManager : IDisposable
                             : opts.ShowEffectsInScreenShares && excluded > 0
                                 ? (picked is null ? " Live Screen protection takes priority on this system." : " The picked source requires global exclusion.")
                                 : "");
+                    _streaming = new StreamingSnapshot
+                    {
+                        SettingOn = opts.ShowEffectsInScreenShares,
+                        Mode = opts.StreamingMode,
+                        OverlayRunning = true,
+                        DrawingEffects = hasContent,
+                        Overlays = targets.Count,
+                        EligibleOverlays = eligible,
+                        ExcludedOverlays = excluded,
+                        LiveCaptureActive = frameSource.ActiveCaptures > 0,
+                        SessionsFiltered = frameSource.DisplaySessionsFiltered,
+                        PickedSource = picked is not null,
+                        StreamViewBlocker = plan.StreamViewBlocker ?? (streamWindow is { IsMinimized: true }
+                            ? "The Stream View is minimised, so Windows cannot capture it. Restore it; it can stay behind other windows." : null),
+                        StreamViewOpen = streamWindow is not null,
+                        StreamViewFiltered = frameSource.StreamViewFiltered,
+                        StreamViewFrames = streamSurface?.DesktopFrames ?? 0,
+                    };
                     _frameSourceStats = new FrameSourceStats(frameSource.FramesCopied, frameSource.ScreenDraws, frameSource.PictureDraws, frameSource.ProceduralDraws,
                         excluded, frameSource.CaptureWidth, frameSource.CaptureHeight, frameSource.ActiveCaptures,
                         eligible, frameSource.DisplaySessionsFiltered);
                 }
 
-                if (hasContent || needsClear)
+                var renderStream = streamSurface is not null && streamWindow is { IsMinimized: false };
+                if (hasContent || needsClear || renderStream)
                 {
                     var frameStart = clock.Elapsed.TotalMilliseconds;
                     var quads = 0;
                     frameIndex++;
                     try
                     {
+                        var presentOverlays = hasContent || needsClear;
                         foreach (var t in targets)
                         {
+                            var isStream = renderStream && t.Display.DeviceName == streamWindow!.Monitor.DeviceName;
+                            if (!presentOverlays && !isStream) continue;
                             batch.Clear();
                             if (hasContent) quads += _engine.Render(t.Display, batch);
                             var (sourceConstants, liveView, pictureView) = frameSource.Resolve(t.Display);
-                            var r = t.Surface.RenderAndPresent(batch.AsSpan(), new Vector2(t.Display.Bounds.X, t.Display.Bounds.Y), (float)now, quality, frameIndex,
-                                1f, sourceConstants, liveView, pictureView);
-                            if (r.Failure)
+                            var origin = new Vector2(t.Display.Bounds.X, t.Display.Bounds.Y);
+                            if (presentOverlays)
                             {
-                                if (GraphicsDevice.IsDeviceLost(r)) throw new DeviceLostException(r);
-                                Log.Warn($"Present returned 0x{r.Code:X8}.");
+                                var r = t.Surface.RenderAndPresent(batch.AsSpan(), origin, (float)now, quality, frameIndex, 1f, sourceConstants, liveView, pictureView);
+                                if (r.Failure)
+                                {
+                                    if (GraphicsDevice.IsDeviceLost(r)) throw new DeviceLostException(r);
+                                    Log.Warn($"Present returned 0x{r.Code:X8}.");
+                                }
+                            }
+                            if (isStream)
+                            {
+                                // Same quads as the overlay, composited over the filtered desktop copy of this display.
+                                var r = streamSurface!.RenderAndPresent(frameSource.StreamDesktop(t.Display.DeviceName), batch.AsSpan(), origin,
+                                    (int)t.Display.Bounds.Width, (int)t.Display.Bounds.Height, (float)now, quality, frameIndex, sourceConstants, liveView, pictureView);
+                                if (r.Failure && GraphicsDevice.IsDeviceLost(r)) throw new DeviceLostException(r);
                             }
                         }
                         consecutiveErrors = 0;
@@ -333,6 +440,8 @@ public sealed class OverlayManager : IDisposable
                         while (deviceLossTimes.Count > 0 && now - deviceLossTimes.Peek() > 60) deviceLossTimes.Dequeue();
                         if (deviceLossTimes.Count > 3) throw new InvalidOperationException("Graphics device lost repeatedly; stopping overlay safely.", ex);
                         frameSource.Release(); // captures and the picture belong to the lost device
+                        try { streamSurface?.Dispose(); } catch (Exception) { /* lost device */ }
+                        streamSurface = null;  // the window stays; its swap chain is recreated on the new device
                         Teardown(targets, surfaces);
                         gd.Dispose();
                         gd = null;
@@ -385,7 +494,7 @@ public sealed class OverlayManager : IDisposable
 
                 var frameBudget = 1.0 / Math.Max(15, opts.FpsCap);
                 var spent = clock.Elapsed.TotalSeconds - now;
-                timer.Wait(hasContent ? frameBudget - spent : 0.1);
+                timer.Wait(hasContent || renderStream ? frameBudget - spent : 0.1);
             }
         }
         catch (Exception ex)
@@ -396,6 +505,10 @@ public sealed class OverlayManager : IDisposable
         }
         finally
         {
+            try { _streamCleanup?.Invoke(); } catch (Exception ex) { Log.Warn($"Stream View cleanup failed: {ex.Message}"); }
+            _streamCleanup = null;
+            _streamViewHandle = 0;
+            _streaming = new StreamingSnapshot();
             try { frameSource.Release(); } catch (Exception ex) { Log.Warn($"Frame source release failed: {ex.Message}"); }
             _frameSourceStatus = FrameSourceStatus.Idle;
             _pictureStatus = null;
@@ -431,6 +544,17 @@ public sealed class OverlayManager : IDisposable
             YieldingToFullscreen = yielding,
             Idle = idle,
         };
+    }
+
+    private Action? _streamCleanup;
+
+    /// <summary>The overlay target the Stream View mirrors: the chosen display, else the primary, else the first.</summary>
+    private static Target? PickStreamTarget(List<Target> targets, string device)
+    {
+        if (targets.Count == 0) return null;
+        foreach (var t in targets) if (device.Length > 0 && t.Display.DeviceName == device) return t;
+        foreach (var t in targets) if (t.Display.IsPrimary) return t;
+        return targets[0];
     }
 
     private float _builtScale = -1;

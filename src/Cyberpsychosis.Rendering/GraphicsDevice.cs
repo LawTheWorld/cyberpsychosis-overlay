@@ -182,15 +182,16 @@ public sealed class GraphicsDevice : IDisposable
     }
 
     /// <summary>
-    /// Draws the quads into <paramref name="rtv"/> (cleared to transparent first). <paramref name="live"/> is the live
+    /// Draws the quads into <paramref name="rtv"/> (cleared to transparent first unless <paramref name="clear"/> is false,
+    /// which composites them over what the target already holds, e.g. the Stream View's desktop copy). <paramref name="live"/> is the live
     /// capture history (t1), <paramref name="picture"/> the custom image (t2); a missing view forces its flag off, so
     /// effects asking for that source draw procedural imagery.
     /// </summary>
     public unsafe void Draw(ID3D11RenderTargetView rtv, int targetWidth, int targetHeight, ReadOnlySpan<QuadInstance> quads, in FrameConstants frame,
-                            ID3D11ShaderResourceView? live = null, ID3D11ShaderResourceView? picture = null)
+                            ID3D11ShaderResourceView? live = null, ID3D11ShaderResourceView? picture = null, bool clear = true)
     {
         var ctx = Context;
-        ctx.ClearRenderTargetView(rtv, new Vortice.Mathematics.Color4(0, 0, 0, 0));
+        if (clear) ctx.ClearRenderTargetView(rtv, new Vortice.Mathematics.Color4(0, 0, 0, 0));
         if (quads.Length == 0) return;
 
         EnsureInstanceCapacity(quads.Length);

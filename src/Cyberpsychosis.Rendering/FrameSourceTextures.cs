@@ -155,6 +155,21 @@ public sealed class ScreenCapture : IDisposable
         _lastCopy = now;
     }
 
+    /// <summary>
+    /// GPU copy of the newest frame into <paramref name="destination"/> (same format, top-left aligned, clipped to the
+    /// smaller size). Returns false when no frame is ready. Nothing is read back to the CPU.
+    /// </summary>
+    public bool CopyLatestTo(ID3D11Texture2D destination, int destWidth, int destHeight)
+    {
+        if (_history is null || Filled == 0) return false;
+        var w = Math.Min(destWidth, _size.Width);
+        var h = Math.Min(destHeight, _size.Height);
+        if (w <= 0 || h <= 0) return false;
+        _gd.Context.CopySubresourceRegion(destination, 0, 0, 0, 0, _history, D3D11.CalculateSubResourceIndex(0, (uint)Head, 1),
+            new Vortice.Mathematics.Box(0, 0, 0, w, h, 1));
+        return true;
+    }
+
     private void EnsureHistory()
     {
         if (_history is not null) return;

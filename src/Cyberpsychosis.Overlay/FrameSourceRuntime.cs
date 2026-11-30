@@ -29,7 +29,10 @@ internal sealed class FrameSourceRuntime : IDisposable
     private GraphicsCaptureItem? _pickedItem;
     private readonly HashSet<nint> _excluded = new();
     private bool _wasIdle = true;
-    private bool _sessionsFiltered;
+    private bool _sessionsFiltered;   // every display session verified its exclusion list
+    private bool _overlaysLifted;     // overlays had window-wide exclusion removed (sharing + verified sessions)
+    private nint _streamWindow;       // Stream View handle the sessions were built to exclude (0 = none)
+    private bool _shareApplied;
     private FrameSourceSettings _settings = new();
     private int _syncedTargets = -1;             // target-list version the live captures were built for
     private (string?, int, int) _liveStatusKey;  // avoids formatting a status string every frame
@@ -53,19 +56,25 @@ internal sealed class FrameSourceRuntime : IDisposable
     public long PictureDraws { get; private set; }
     public long ProceduralDraws { get; private set; }
     public bool DisplaySessionsFiltered => _sessionsFiltered;
+    /// <summary>True when the Stream View may show the desktop: every session verified that it filters the Stream View out.</summary>
+    public bool StreamViewFiltered => _streamWindow != 0 && _sessionsFiltered;
     public int CaptureWidth { get; private set; }
     public int CaptureHeight { get; private set; }
 
     public sealed record TargetInfo(OverlayWindow Window, DisplaySurface Display);
 
     /// <summary>Brings resources in line with the settings. Call once per frame before drawing.</summary>
+    /// <param name="shareDisplays">Show Effects in Screen Shares: lift the overlays' window-wide exclusion once every session filters them.</param>
+    /// <param name="streamWindow">Open Stream View window (0 = none). It needs display captures that filter it out, even without Live Screen effects.</param>
     public void Sync(GraphicsDevice gd, IReadOnlyList<TargetInfo> targets, int targetsVersion, FrameSourceSettings settings, PictureData? picture,
-                     GraphicsCaptureItem? picked, string? pictureProblem, bool drawing, double now, bool shareDisplays)
+                     GraphicsCaptureItem? picked, string? pictureProblem, bool drawing, double now, bool shareDisplays, nint streamWindow = 0)
     {
         _settings = settings;
         if (settings.Needs(FrameSourceMode.CustomImage)) SyncPicture(gd, picture, pictureProblem);
         else ReleasePicture();
-        if (settings.Needs(FrameSourceMode.LiveScreen)) SyncLive(gd, targets, targetsVersion, settings, picked, drawing, now, shareDisplays);
+        var streamView = streamWindow != 0 && picked is null;
+        if (settings.Needs(FrameSourceMode.LiveScreen) || streamView)
+            SyncLive(gd, targets, targetsVersion, settings, picked, drawing || streamView, now, shareDisplays, streamView ? streamWindow : 0);
         else ReleaseCaptures(targets);
         var global = StatusFor(settings.Mode);
         if (!ReferenceEquals(Status, global)) Status = global;
@@ -98,7 +107,8 @@ internal sealed class FrameSourceRuntime : IDisposable
         _liveStatus = new(FrameSourceMode.LiveScreen, active, text);
     }
 
-    private void SyncLive(GraphicsDevice gd, IReadOnlyList<TargetInfo> targets, int targetsVersion, FrameSourceSettings s, GraphicsCaptureItem? picked, bool drawing, double now, bool shareDisplays)
+    private void SyncLive(GraphicsDevice gd, IReadOnlyList<TargetInfo> targets, int targetsVersion, FrameSourceSettings s, GraphicsCaptureItem? picked, bool drawing, double now,
+                          bool shareDisplays, nint streamWindow)
     {
         if (!s.LiveConsent)
         {
@@ -115,7 +125,7 @@ internal sealed class FrameSourceRuntime : IDisposable
         // Never capture ourselves: every overlay window must be excluded first, or no capture runs at all.
         foreach (var t in targets)
         {
-            if (_sessionsFiltered || _excluded.Contains(t.Window.Handle)) continue;
+            if (_overlaysLifted || _excluded.Contains(t.Window.Handle)) continue;
             if (!t.Window.ExcludeFromCapture())
             {
                 ReleaseCaptures(targets);
@@ -128,7 +138,8 @@ internal sealed class FrameSourceRuntime : IDisposable
 
         try
         {
-            var rebuild = _syncedTargets != targetsVersion || !ReferenceEquals(picked, _pickedItem) || (picked is null && _screens.Count == 0) || (picked is not null && _picked is null);
+            var rebuild = _syncedTargets != targetsVersion || !ReferenceEquals(picked, _pickedItem) || (picked is null && _screens.Count == 0) || (picked is not null && _picked is null)
+                          || (picked is null && (streamWindow != _streamWindow || shareDisplays != _shareApplied));
             if (!rebuild) { /* captures already match the targets */ }
             else if (picked is not null)
             {
@@ -143,11 +154,21 @@ internal sealed class FrameSourceRuntime : IDisposable
             else
             {
                 _picked?.Dispose(); _picked = null; _pickedItem = null;
-                _sessionsFiltered = RebuildDisplaySessions(gd, targets, s.HistoryFrames, shareDisplays);
-                if (_sessionsFiltered)
+                // Overlays still carry window-wide exclusion here (loop above), so a session that fails to verify
+                // can never capture them. Lift it only after every session verified the full list.
+                if (_overlaysLifted)
+                {
+                    _overlaysLifted = false;
+                    foreach (var t in targets) if (t.Window.ExcludeFromCapture()) _excluded.Add(t.Window.Handle);
+                }
+                _streamWindow = streamWindow;
+                _shareApplied = shareDisplays;
+                _sessionsFiltered = RebuildDisplaySessions(gd, targets, s.HistoryFrames, shareDisplays, streamWindow);
+                if (_sessionsFiltered && shareDisplays)
                 {
                     foreach (var t in targets) t.Window.IncludeInCapture();
                     _excluded.Clear();
+                    _overlaysLifted = true;
                 }
             }
             _syncedTargets = targetsVersion;
@@ -183,7 +204,7 @@ internal sealed class FrameSourceRuntime : IDisposable
         _liveStatusKey = key;
         SetStatus(true, _picked is not null
             ? $"Live: {(_picked.Description.Length > 0 ? _picked.Description : "picked source")} at {s.CaptureFps} fps. Overlays are excluded from capture; frames stay in GPU memory."
-            : $"Live: {_screens.Count} display(s) at {s.CaptureFps} fps. " + (_sessionsFiltered
+            : $"Live: {_screens.Count} display(s) at {s.CaptureFps} fps. " + (_overlaysLifted
                 ? "Overlay windows are filtered inside each Live Screen session."
                 : "Overlays are excluded from capture; frames stay in GPU memory."));
     }
@@ -210,7 +231,8 @@ internal sealed class FrameSourceRuntime : IDisposable
             };
             live = pv;
         }
-        else if (_screens.TryGetValue(display.DeviceName, out var cap) && cap is { Filled: > 0, View: { } sv })
+        else if (_settings.Needs(FrameSourceMode.LiveScreen) // a capture kept only for the Stream View never feeds effects
+                 && _screens.TryGetValue(display.DeviceName, out var cap) && cap is { Filled: > 0, View: { } sv })
         {
             c = c with { Live = FrameSourceKind.Screen, HistoryHead = cap.Head, HistoryCount = cap.Filled, HistoryIntervalMs = (float)cap.IntervalMs };
             live = sv;
@@ -223,9 +245,15 @@ internal sealed class FrameSourceRuntime : IDisposable
 
     public int ActiveCaptures => _screens.Count + (_picked is null ? 0 : 1);
 
-    private bool RebuildDisplaySessions(GraphicsDevice gd, IReadOnlyList<TargetInfo> targets, int history, bool share)
+    /// <summary>The newest desktop frame of <paramref name="device"/> for the Stream View, or null when the sessions could not
+    /// verify that they filter the Stream View out (it then shows effects on black, never a feedback loop).</summary>
+    public ScreenCapture? StreamDesktop(string device)
+        => StreamViewFiltered && _picked is null && _screens.TryGetValue(device, out var cap) ? cap : null;
+
+    private bool RebuildDisplaySessions(GraphicsDevice gd, IReadOnlyList<TargetInfo> targets, int history, bool share, nint streamWindow)
     {
-        var exclusions = share ? targets.Select(t => new Windows.UI.WindowId((ulong)t.Window.Handle)).ToArray() : null;
+        var list = LiveCapturePolicy.SessionExclusions(targets.Select(t => t.Window.Handle), share, streamWindow);
+        var exclusions = list.Count > 0 ? list.Select(h => new Windows.UI.WindowId((ulong)h)).ToArray() : null;
         return _screens.Rebuild(targets, t => t.Display.DeviceName,
             t => ScreenCapture.ForMonitor(gd, t.Window.MonitorHandle, history, exclusions), c => c.SessionFiltered);
     }
@@ -237,6 +265,9 @@ internal sealed class FrameSourceRuntime : IDisposable
         _screens.Dispose();
         _picked?.Dispose(); _picked = null; _pickedItem = null;
         _sessionsFiltered = false;
+        _overlaysLifted = false;
+        _streamWindow = 0;
+        _syncedTargets = -1;
         if (_excluded.Count == 0) return;
         foreach (var t in targets) if (_excluded.Contains(t.Window.Handle)) t.Window.IncludeInCapture(); // recordings show the overlay again
         _excluded.Clear();
@@ -253,6 +284,8 @@ internal sealed class FrameSourceRuntime : IDisposable
         _excluded.Clear();
         _wasIdle = true;
         _sessionsFiltered = false;
+        _overlaysLifted = false;
+        _streamWindow = 0;
         _syncedTargets = -1;
         _liveStatusKey = default;
     }
