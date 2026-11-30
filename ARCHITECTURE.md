@@ -102,7 +102,10 @@ WM_NCHITTEST -> HTTRANSPARENT, WM_MOUSEACTIVATE -> MA_NOACTIVATE
   sharing mode, automatic monitor sessions install and read back a WGC exclusion list before
   capture starts. Global affinity can be lifted only after every session confirms every overlay.
   Policy changes, display rebuilds and device recovery dispose the old sessions and surfaces.
-  See [screen sharing and viewer verification](docs/SCREEN_SHARING.md).
+  The optional Stream View (`StreamViewWindow` on its own message thread, `WindowSurface` flip swap chain) is always
+  on that list; the render loop copies the filtered display frame into it (`ScreenCapture.CopyLatestTo`) and draws
+  the same quad batch on top. `StreamingPlan`/`StreamingDiagnostics` (Core) hold the policy and the four
+  verification levels. See [screen sharing and viewer verification](docs/SCREEN_SHARING.md).
 
 ## Rendering pipeline
 

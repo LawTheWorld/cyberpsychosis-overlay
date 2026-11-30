@@ -89,6 +89,10 @@ Frame-based effects (Frame Multiplication, Recursive Window Echo, Time Skip, …
   imagery. With **Show Effects in Screen Shares** enabled, automatic display capture can switch to
   per-session exclusion once every session confirms its full list. Compatible display shares and
   recordings can then include the overlay. A picked source keeps global exclusion.
+- **Stream View** (opt-in, Advanced) is an ordinary window that mirrors one display plus the effects for
+  application-window shares. It uses the same consent and GPU-only capture as Live Screen, runs while effects run,
+  is always on its own sessions' exclusion list (no feedback loop; without a verified list it shows effects on black),
+  never becomes topmost or click-through, and closes with Stop, Emergency Stop and exit. It never starts a share.
 - **Custom image**: only the file's location is saved. The file is read, never modified, copied or uploaded; a moved,
   renamed, damaged or deleted file is reported and effects fall back to procedural imagery until you choose again.
   Images are limited to 4096 px per side in GPU memory.

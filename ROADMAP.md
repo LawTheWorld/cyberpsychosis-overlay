@@ -205,6 +205,9 @@ docs/INTEGRATION_SESSION_B.md.
   the live screen, overlay excluded, released on source switch, emergency stop in 60 ms, nothing written to disk.
 - ⬜ Not yet verified: multi-monitor capture, mixed DPI, the window picker path, protected content, and capture during
   exclusive-fullscreen games.
+- ✅ Screen sharing: Show Effects in Screen Shares (verified per-session exclusion), Stream View window for
+  application shares, Streaming status + Test Streaming Compatibility, capture probe (18/18 locally on build 26200).
+- ⬜ Remote Discord viewer confirmation (entire screen and Stream View); multi-monitor Stream View.
 
 ## Phase 8 — Audio and polish ⬜
 

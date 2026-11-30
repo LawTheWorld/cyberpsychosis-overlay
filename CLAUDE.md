@@ -23,6 +23,7 @@ dotnet test tests/Cyberpsychosis.Tests
 dotnet run --project src/Cyberpsychosis.App
 dotnet run --project tools/Cyberpsychosis.OverlaySmoke -- --seconds 5 --shot overlay.png   # draws on screen; --effects id1,id2, --quality N, --timeline
 dotnet run --project tools/Cyberpsychosis.RenderStill -- --out stills --quality 100 --effects id1  # off-screen PNGs, no desktop capture
+dotnet run --project tools/Cyberpsychosis.CaptureProbe -- --out probe.txt   # ON SCREEN ~40 s, captures small regions; approval only
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --audio-check a.txt    # silent device check
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --export-sounds .\snd   # sound pack as WAV
 src/Cyberpsychosis.App/bin/Debug/net10.0-windows10.0.22621.0/Cyberpsychosis.exe --selftest out.txt     # GUI → engine checks
@@ -78,6 +79,10 @@ own single-instance lock, so QA runs work while the user's copy is open.
   runs only in `FrameSourceRuntime` on the render thread (GPU-only history), and is refused unless every overlay
   window is excluded from internal capture. Sharing may lift window-wide affinity only after every
   automatic display session verifies its exclusion list. Never read capture frames back to the CPU or save them.
+- Screen sharing (docs/SCREEN_SHARING.md): `StreamingPlan`/`StreamingDiagnostics` in Core. The Stream View window is
+  always on every display session's exclusion list and shows the desktop only when `StreamViewFiltered`; it lives on
+  its own message thread (never the render thread) and survives overlay rebuilds. Never report the remote-viewer
+  level as passed. Only the QA capture probe reads back small regions, in a separate process, with approval.
 - Graphics quality is not intensity: effects scale element counts with `ctx.Quality` (render detail) and
   afterimage/echo samples with `ctx.Temporal`, never strength/frequency. Engine `Quality` is only the adaptive
   scheduling-density factor. Settings JSON is camelCase (write test JSON that way).

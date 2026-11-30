@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Why Discord still showed no effects:** the copy of the app used for the Discord test was a 2026-11-25 build
+  without the sharing switch; with Live Screen it hides the overlays from every capturer. A Discord *application /
+  game-window* share also can never contain the separate overlay windows.
+- **Stream View** (Settings → Display → Streaming, Advanced): a normal window, "CYBERPSYCHOSIS Stream View", that
+  shows the chosen display with the effects on top, for Discord application-window shares. GPU-only, filtered out of
+  its own capture (no feedback loop), opens behind other windows, survives overlay rebuilds, closes with Stop and
+  Emergency Stop.
+- **Streaming status** and **Test Streaming Compatibility** report four separate levels: visible locally,
+  capture-eligible, present in a captured frame, remote viewer. The app never marks the remote level as passed.
+- `tools/Cyberpsychosis.CaptureProbe`: owner-approved level-3 check in a separate process (DXGI Desktop Duplication,
+  Windows Graphics Capture, GDI, Stream View window). 18/18 on build 26200.
 - Settings → Display → Streaming adds **Show Effects in Screen Shares** and reports the Windows
   capture affinity of active overlays. Compatible entire-display shares can include Live Screen
   effects on systems with WGC display-session exclusion. A picked source or an unavailable filter
