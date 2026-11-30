@@ -394,7 +394,13 @@ public sealed class HotkeySettings
 
 public sealed class DisplaySettings
 {
+    /// <summary>Master switch: let Discord / screen shares show the effects (see docs/SCREEN_SHARING.md).</summary>
     public bool ShowEffectsInScreenShares { get; set; }
+    /// <summary>How shares receive the effects (Advanced). EntireScreen: overlays become eligible for display capture.
+    /// StreamView: additionally opens a window showing desktop + effects, for application-window shares.</summary>
+    public StreamingMode StreamingMode { get; set; } = StreamingMode.EntireScreen;
+    /// <summary>Device name of the display the Stream View mirrors; empty = primary.</summary>
+    public string StreamViewDisplay { get; set; } = "";
     /// <summary>Device names (e.g. \\.\DISPLAY2) excluded from effects. Empty = all displays.</summary>
     public List<string> DisabledMonitors { get; set; } = new();
     /// <summary>Device name of the display used for previews; empty = primary.</summary>
